@@ -23,6 +23,21 @@
         <h1 class="login-card__title"><span>Log in</span></h1>
         <p class="login-card__subtitle">Sign in to contribute, curate, and explore the community disc database.</p>
 
+        @if (LocalAuthentication.Enabled)
+        {
+            <form action="Account/LocalLogin" method="post" class="login-card__form local-login">
+                <AntiforgeryToken />
+                <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+                <p>Local development only. These accounts use the configured database and integrations.</p>
+                <button type="submit" name="persona" value="contributor" class="login-btn login-btn--local">
+                    Sign in as local contributor
+                </button>
+                <button type="submit" name="persona" value="administrator" class="login-btn login-btn--local">
+                    Sign in as local administrator
+                </button>
+            </form>
+        }
+
         <form action="Account/PerformExternalLogin" method="post" class="login-card__form">
             <AntiforgeryToken />
             <input type="hidden" name="ReturnUrl" value="@ReturnUrl" />

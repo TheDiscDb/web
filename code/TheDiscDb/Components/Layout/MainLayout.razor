@@ -1,9 +1,18 @@
 ﻿@inherits LayoutComponentBase
 @using TheDiscDb.Client.Controls
+@using Microsoft.AspNetCore.Components.Authorization
 
 @if (UsePopupShell)
 {
     <main class="main-content popup-main-content">
+        @if (LocalAuthentication.Enabled)
+        {
+            <div class="local-auth-warning">
+                Local development sign-in enabled. Writes and integrations are real.
+                <AuthorizeView><Authorized>Signed in as @context.User.Identity?.Name.</Authorized></AuthorizeView>
+                <a href="Account/Login" data-enhance-nav="false">Choose local account</a>
+            </div>
+        }
         @Body
     </main>
 }
@@ -12,6 +21,14 @@ else
     <div>
         <NavMenu />
         <main class="main-content">
+            @if (LocalAuthentication.Enabled)
+            {
+                <div class="local-auth-warning">
+                    Local development sign-in enabled. Writes and integrations are real.
+                    <AuthorizeView><Authorized>Signed in as @context.User.Identity?.Name.</Authorized></AuthorizeView>
+                    <a href="Account/Login" data-enhance-nav="false">Choose local account</a>
+                </div>
+            }
             @Body
         </main>
         <!-- Build Number Here -->

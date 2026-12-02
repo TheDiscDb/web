@@ -1,10 +1,12 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Primitives;
 using TheDiscDb.Web.Data;
+using TheDiscDb.Web.Authentication;
 
 namespace Microsoft.AspNetCore.Routing
 {
@@ -19,6 +21,42 @@ namespace Microsoft.AspNetCore.Routing
             ArgumentNullException.ThrowIfNull(endpoints);
 
             var accountGroup = endpoints.MapGroup("/Account");
+
+            var localOptions = endpoints.ServiceProvider.GetRequiredService<LocalDevelopmentAuthenticationOptions>();
+            if (localOptions.Enabled)
+            {
+                accountGroup.MapPost("/LocalLogin", async (
+                    HttpContext context,
+                    [FromServices] IHostEnvironment environment,
+                    [FromServices] LocalDevelopmentSignIn localSignIn,
+                    [FromServices] ILogger<LocalDevelopmentSignIn> logger,
+                    [FromForm] string persona,
+                    [FromForm] string? returnUrl) =>
+                {
+                    if (!localOptions.Allows(context, environment))
+                    {
+                        logger.LogWarning("Rejected nonlocal development sign-in request.");
+                        return Results.StatusCode(StatusCodes.Status403Forbidden);
+                    }
+
+                    if (!LocalDevelopmentSignIn.IsPersona(persona))
+                    {
+                        logger.LogWarning("Rejected unknown local sign-in persona.");
+                        return Results.BadRequest("Unknown local development persona.");
+                    }
+
+                    var redirect = string.IsNullOrEmpty(returnUrl) ? "~/" : returnUrl;
+                    if (!RedirectHttpResult.IsLocalUrl(redirect))
+                    {
+                        logger.LogWarning("Rejected nonlocal development sign-in return URL.");
+                        return Results.BadRequest("Return URL must be local.");
+                    }
+
+                    await localSignIn.SignInAsync(persona);
+                    logger.LogInformation("Signed in as local development {Persona}.", persona);
+                    return Results.LocalRedirect(redirect);
+                });
+            }
 
             accountGroup.MapPost("/PerformExternalLogin", (
                 HttpContext context,

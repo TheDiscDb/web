@@ -18,6 +18,7 @@ var publicApiKey = ResolveApiKey(builder, "PublicApiKey", ".public-apikey");
 var gruvPid = builder.Configuration["Gruv:Pid"] ?? "";
 var gruvAdvertiserId = builder.Configuration["Gruv:AdvertiserId"] ?? "";
 var syncfusionLicenseKey = builder.Configuration["Syncfusion:LicenseKey"];
+var localAuthenticationEnabled = builder.Configuration["Authentication:LocalDevelopment:Enabled"];
 
 var useExternalSql = string.Equals(builder.Configuration["UseExternalSql"], "true", StringComparison.OrdinalIgnoreCase);
 var useAzureFileShare = string.Equals(builder.Configuration["UseAzureFileShare"], "true", StringComparison.OrdinalIgnoreCase);
@@ -55,6 +56,11 @@ var backend = builder.AddDotnetProject("thediscdb-web", Path.Combine("..", "TheD
     .WithEnvironment("ContributionImport__DataRepositoryPath", dataDirectoryRoot)
     .WithEnvironment("ContributionImport__WorkspacePath", workspacePath)
     .WithEnvironment("Syncfusion__LicenseKey", syncfusionLicenseKey);
+
+if (localAuthenticationEnabled is not null)
+{
+    backend.WithEnvironment("Authentication__LocalDevelopment__Enabled", localAuthenticationEnabled);
+}
 
 // Forward Gruv affiliate IDs only when both are set on the AppHost. Aspire's
 // .WithEnvironment overrides lower-precedence providers, so unconditionally forwarding empty
