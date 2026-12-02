@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
+using TheDiscDb.Web.Authentication;
 
 namespace TheDiscDb.Components.Layout;
 
@@ -7,6 +8,9 @@ public partial class MainLayout : LayoutComponentBase
 {
     [Inject]
     private NavigationManager NavigationManager { get; set; } = null!;
+
+    [Inject]
+    private LocalDevelopmentAuthenticationOptions LocalAuthentication { get; set; } = null!;
 
     private bool UsePopupShell => IsNamingPopupRoute();
 

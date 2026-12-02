@@ -1,0 +1,12 @@
+.local-login {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid currentColor;
+}
+
+.login-btn--local {
+    justify-content: center;
+    color: #3b2b00;
+    background: #fff3cd;
+    border: 1px solid #856404;
+}

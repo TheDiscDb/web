@@ -134,6 +134,9 @@ builder.Services.AddIdentity<TheDiscDbUser, IdentityRole>()
     .AddEntityFrameworkStores<SqlServerDataContext>()
     .AddDefaultTokenProviders();
 
+var localAuthentication = LocalDevelopmentAuthenticationOptions.Create(builder.Configuration, builder.Environment);
+LocalDevelopmentSignIn.Register(builder.Services, localAuthentication);
+
 builder.Services.AddQuickGridEntityFrameworkAdapter();
 
 builder.Services.AddAuthorizationCore(b =>
@@ -454,6 +457,11 @@ app.MapDefaultEndpoints();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
+    if (localAuthentication.Enabled)
+    {
+        app.Logger.LogWarning("LOCAL DEVELOPMENT SIGN-IN IS ENABLED. Synthetic accounts can write to the configured database, storage, and integrations.");
+    }
+
     app.UseWebAssemblyDebugging();
 }
 else

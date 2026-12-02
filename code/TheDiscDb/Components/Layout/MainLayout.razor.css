@@ -8,6 +8,19 @@ main {
     flex: 1;
 }
 
+.local-auth-warning {
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+    color: #3b2b00;
+    background: #fff3cd;
+    border: 1px solid #856404;
+}
+
+.local-auth-warning a {
+    color: inherit;
+    text-decoration: underline;
+}
+
 ::deep .main-content {
     margin-top: 80px;
     padding-left: 12px;

@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Identity;
 using TheDiscDb.Web.Data;
+using TheDiscDb.Web.Authentication;
 
 namespace TheDiscDb.Components.Account;
 
@@ -14,6 +15,9 @@ public partial class Login : ComponentBase
 
     [Inject]
     public SignInManager<TheDiscDbUser> SignInManager { get; set; } = default!;
+
+    [Inject]
+    private LocalDevelopmentAuthenticationOptions LocalAuthentication { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {

@@ -32,6 +32,44 @@ To run the site locally, you'll need the following tools installed:
 
 **TODO: Provide a command line only way to clone and run the site**
 
+### Local development sign-in
+
+To test contributions and admin scenarios without GitHub OAuth callback/port setup,
+explicitly enable local sign-in for an Aspire launch in PowerShell:
+
+```powershell
+Set-Location code\TheDiscDb.AppHost
+$env:Authentication__LocalDevelopment__Enabled = "true"
+aspire start --isolated --non-interactive
+Remove-Item Env:\Authentication__LocalDevelopment__Enabled
+```
+
+Open the website endpoint shown by Aspire and use **Sign in as local contributor**
+or **Sign in as local administrator** on the login page. No GitHub credentials are
+needed. Browsing starts anonymously; existing logout returns to anonymous browsing.
+Use **Choose local account** in the warning banner to switch accounts. Configured
+external sign-in providers remain available.
+
+The mode defaults off and refuses to start outside `Development`. Sign-in and
+synthetic cookie authentication require a loopback connection and a loopback
+hostname (`localhost`, `127.0.0.1`, or `[::1]`); LAN/tunnel access is unsupported.
+Forms require antiforgery protection. Synthetic sessions use a worktree-specific
+cookie/protection scope separate from normal-mode sessions. Restart without the
+enable setting to turn the mode off; old local-mode cookies do not sign you in
+when the mode is disabled. Cookies are not scoped by port, so instances launched
+from the same worktree share a local-mode cookie scope.
+
+The two reserved passwordless users (`local-development-contributor` and
+`local-development-administrator`, with matching `@thediscdb.invalid` addresses)
+are created in the configured database on first local sign-in and retained for
+repeatable ownership tests. They are not real GitHub accounts.
+
+**This is not a data sandbox.** Use only a development database, development
+storage, and safe integration settings. Contributions/admin actions write real
+data, and configured email notifications or import/publishing integrations can
+still execute. This feature does not isolate SQL/blob storage, change Aspire's
+port configuration, or test the actual GitHub OAuth flow.
+
 ### Six Labors license
 
 Release builds require a valid Six Labors license. For local builds, set the
