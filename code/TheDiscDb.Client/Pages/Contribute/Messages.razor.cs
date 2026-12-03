@@ -20,26 +20,28 @@ public partial class Messages : CancellableComponentBase
     private List<IGetMessageThreads_MessageThreads>? threads;
     private bool isLoading = true;
     private string? loadError;
+    private bool isMarkingRead;
+    private bool refreshRequired;
+    private string? readError;
+
+    private bool CanMarkAllAsRead => !isLoading && !isMarkingRead && loadError == null &&
+        (refreshRequired || threads?.Any(t => t.UnreadCount > 0) == true);
 
     protected override async Task OnInitializedAsync()
     {
+        var token = this.CancellationToken;
         this.isAdmin = (await this.AuthProvider.GetAuthenticationStateAsync()).User.IsInRole("Administrator");
+        if (token.IsCancellationRequested)
+            return;
         breadcrumbItems = [
             this.isAdmin ? ("Admin", "/admin") : BreadCrumbHelper.GetRootContributionLink()
         ];
 
         try
         {
-            var result = await ContributionClient.GetMessageThreads.ExecuteAsync(this.CancellationToken);
-            if (result.IsSuccessResult() && result.Data != null)
-            {
-                threads = result.Data.MessageThreads.ToList();
-            }
-            else
-            {
-                loadError = "Failed to load messages.";
-            }
+            await this.LoadMessages(token);
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception)
         {
             loadError = "Failed to load messages. Please try again.";
@@ -47,6 +49,51 @@ public partial class Messages : CancellableComponentBase
         finally
         {
             isLoading = false;
+        }
+    }
+
+    private async Task LoadMessages(CancellationToken cancellationToken)
+    {
+        var result = await this.ContributionClient.GetMessageThreads.ExecuteAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!result.IsSuccessResult() || result.Data == null)
+            throw new InvalidOperationException("Failed to load messages.");
+        this.threads = result.Data.MessageThreads.ToList();
+    }
+
+    private async Task MarkAllAsRead()
+    {
+        if (!this.CanMarkAllAsRead)
+            return;
+
+        var token = this.CancellationToken;
+        this.isMarkingRead = true;
+        this.readError = null;
+        try
+        {
+            if (!this.refreshRequired)
+            {
+                var result = await this.ContributionClient.MarkAllMessagesAsRead.ExecuteAsync(token);
+                token.ThrowIfCancellationRequested();
+                if (!result.IsSuccessResult() || result.Data?.MarkAllMessagesAsRead?.Boolean != true ||
+                    (result.Data.MarkAllMessagesAsRead.Errors?.Any() ?? false))
+                    throw new InvalidOperationException("Read acknowledgement failed.");
+                this.refreshRequired = true;
+            }
+
+            await this.LoadMessages(token);
+            this.refreshRequired = false;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            this.readError = this.refreshRequired
+                ? "Messages were marked as read, but the inbox could not be refreshed. Select Refresh messages to try again."
+                : "Messages could not be marked as read. Please try again.";
+        }
+        finally
+        {
+            this.isMarkingRead = false;
         }
     }
 
