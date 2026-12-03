@@ -1,6 +1,7 @@
 ﻿using HotChocolate.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using TheDiscDb.Contributions.OpticalDiscManifest;
 using TheDiscDb.GraphQL.Contribute.Exceptions;
 using TheDiscDb.Web.Data;
 
@@ -15,7 +16,7 @@ public partial class ContributionMutations
     [Error(typeof(InvalidIdException))]
     [Error(typeof(InvalidOwnershipException))]
     [Authorize]
-    public async Task<UserContributionChapter> AddChapterToItem(string contributionId, string discId, string itemId, int chapterIndex, string chapterName, SqlServerDataContext database, UserManager<TheDiscDbUser> userManager, CancellationToken cancellationToken)
+    public async Task<UserContributionChapter> AddChapterToItem(string contributionId, string discId, string itemId, int chapterIndex, string chapterName, SqlServerDataContext database, UserManager<TheDiscDbUser> userManager, [Service] ILogger<ContributionMutations> logger, CancellationToken cancellationToken)
     {
         var chapter = new UserContributionChapter
         {
@@ -52,14 +53,37 @@ public partial class ContributionMutations
         if (existingChapter != null)
         {
             existingChapter.Title = chapter.Title;
-            await database.SaveChangesAsync(cancellationToken);
-            return existingChapter;
+            chapter = existingChapter;
         }
         else
         {
             item.Chapters.Add(chapter);
-            await database.SaveChangesAsync(cancellationToken);
-            return chapter;
         }
+
+        string manifestPath = ContributionDiscAssets.ManifestPath(contributionId, discId);
+        if (await this.assetStore.Exists(manifestPath, cancellationToken))
+        {
+            var blob = await this.assetStore.Download(manifestPath, cancellationToken);
+            var parsed = new OpticalDiscManifestValidator().Parse(blob.ToString());
+            int chapterCount = Math.Max(item.ChapterCount, item.Chapters.Max(c => c.Index));
+            var timing = parsed.IsValid
+                ? OpticalDiscManifestChapterTimings.Match(
+                    parsed.Document!, disc.ContentHash, item.Source, chapterCount, item.Duration, item.SegmentMap)
+                : new ChapterTimingMatch(null, $"Chapter timestamps for '{item.Source}' are unknown: the stored ODM is invalid ({parsed.Error}). Chapter names have been kept.");
+            foreach (var savedChapter in item.Chapters)
+            {
+                savedChapter.StartSeconds = timing.Starts is { } starts && savedChapter.Index > 0 && savedChapter.Index <= starts.Count
+                    ? starts[savedChapter.Index - 1]
+                    : null;
+            }
+
+            if (timing.Warning is not null)
+            {
+                logger.LogWarning("{Warning}", timing.Warning);
+            }
+        }
+
+        await database.SaveChangesAsync(cancellationToken);
+        return chapter;
     }
 }

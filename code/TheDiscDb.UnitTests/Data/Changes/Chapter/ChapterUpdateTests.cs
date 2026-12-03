@@ -47,6 +47,7 @@ public class ChapterUpdateTests
     {
         using var db = ChangeTestSeed.CreateDbContext();
         var seed = ChangeTestSeed.Seed(db);
+        seed.Chapter.StartSeconds = 123.456;
         var snapshot = JsonSerializer.Serialize(
             ChapterUpdate.SnapshotFrom(seed.Chapter, ChangeTestSeed.MediaItemSlug, null, ChangeTestSeed.ReleaseSlug, ChangeTestSeed.DiscSlug, ChangeTestSeed.TitleIndex),
             JsonOptions);
@@ -58,6 +59,7 @@ public class ChapterUpdateTests
         var reloaded = await db.Set<TheDiscDb.InputModels.Chapter>().FirstAsync(c => c.Index == ChangeTestSeed.ChapterIndex);
         await Assert.That(reloaded.Title).IsEqualTo("New Chapter Title");
         await Assert.That(reloaded.Index).IsEqualTo(ChangeTestSeed.ChapterIndex);
+        await Assert.That(reloaded.StartSeconds).IsEqualTo(123.456d);
     }
 
     [Test]

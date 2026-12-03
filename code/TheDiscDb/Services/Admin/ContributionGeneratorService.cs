@@ -511,7 +511,7 @@ public class ContributionGeneratorService
                 }
             }
 
-            var manifestDiscInfo = await this.TryGenerateManifestFiles(
+            var manifest = await this.TryGenerateManifestFiles(
                 encodedContributionId,
                 encodedDiscId,
                 releaseFolder,
@@ -525,7 +525,7 @@ public class ContributionGeneratorService
                 // A contributor can describe a disc with an Optical Disc Manifest instead of a
                 // MakeMKV log. Publish the manifest itself rather than synthesizing a log, and map
                 // it so the disc file is populated the same way either upload would populate it.
-                discInfo = manifestDiscInfo;
+                discInfo = manifest is not null ? OpticalDiscManifestMapper.ToDiscInfo(manifest) : null;
             }
 
             var discItems = await dbContext.UserContributionDiscItems
@@ -568,6 +568,14 @@ public class ContributionGeneratorService
                 DiscFileFinalizer.Map(discJsonFile, discFile, discInfo);
             }
 
+            if (manifest is not null && discInfo is not null)
+            {
+                foreach (string warning in OpticalDiscManifestChapterTimings.ApplyToDisc(manifest, discJsonFile, discInfo))
+                {
+                    log(warning);
+                }
+            }
+
             await this.fileSystem.File.WriteAllText(discJsonFilePath, JsonSerializer.Serialize(discJsonFile, JsonHelper.JsonOptions));
             generatedFiles.Add(discJsonFilePath);
             log($"Generated disc files: {discName.Name}");
@@ -575,10 +583,9 @@ public class ContributionGeneratorService
     }
 
     /// <summary>
-    /// Writes the contributor's Optical Disc Manifest into the release folder and maps it to disc
-    /// info, or returns null when the disc has no manifest.
+    /// Writes and returns the contributor's Optical Disc Manifest, or returns null when unavailable.
     /// </summary>
-    private async Task<MakeMkv.DiscInfo?> TryGenerateManifestFiles(
+    private async Task<OpticalDiscManifestDocument?> TryGenerateManifestFiles(
         string encodedContributionId,
         string encodedDiscId,
         string releaseFolder,
@@ -609,7 +616,7 @@ public class ContributionGeneratorService
         await this.fileSystem.File.WriteAllText(manifestFilePath, manifestJson);
         generatedFiles.Add(manifestFilePath);
 
-        return OpticalDiscManifestMapper.ToDiscInfo(parsed.Document!);
+        return parsed.Document;
     }
 
     private async Task TryAppendHashInfo(string logFile, DiscHashInfo hashInfo, ICollection<string> generatedFiles, CancellationToken cancellationToken)

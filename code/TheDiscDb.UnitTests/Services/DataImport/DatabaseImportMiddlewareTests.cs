@@ -9,6 +9,55 @@ using TheDiscDb.Web.Data;
 public class DatabaseImportMiddlewareTests
 {
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Process_ExistingCanonicalDisc_ImportsChapterStarts(bool hasChapters)
+    {
+        var factory = new InMemoryContextFactory();
+        await using var middleware = CreateMiddleware(factory);
+        var original = CreateItem("test-movie", "disc-id", "disc-hash");
+        original.MediaItem.Releases.Single().Discs.Single().Disc!.Titles.Add(new Title
+        {
+            Index = 0,
+            SourceFile = "00001.mpls",
+            Duration = "0:20:00",
+            SegmentMap = "1",
+            Item = new DiscItemReference
+            {
+                Chapters = hasChapters ? [
+                    new Chapter { Index = 1, Title = "Opening" },
+                    new Chapter { Index = 2, Title = "Ending" }
+                ] : []
+            }
+        });
+        await middleware.Process(original, default);
+        var update = CreateItem("test-movie", "disc-id", "disc-hash");
+        update.MediaItem.Releases.Single().Discs.Single().Disc!.Titles.Add(new Title
+        {
+            Index = 0,
+            SourceFile = "00001.mpls",
+            Duration = "0:20:00",
+            SegmentMap = "1",
+            Item = new DiscItemReference
+            {
+                Chapters = [
+                    new Chapter { Index = 1, Title = "Opening", StartSeconds = 0 },
+                    new Chapter { Index = 2, Title = "Ending", StartSeconds = 450.123456789 }
+                ]
+            }
+        });
+
+        await middleware.Process(update, default);
+
+        await using var database = factory.CreateDbContext();
+        var chapters = await database.Chapters.OrderBy(c => c.Index).ToListAsync();
+        await Assert.That(chapters.Count).IsEqualTo(2);
+        await Assert.That(chapters[0].StartSeconds).IsEqualTo(0d);
+        await Assert.That(chapters[1].StartSeconds).IsEqualTo(450.123456789d);
+        await Assert.That(chapters[1].Title).IsEqualTo("Ending");
+    }
+
+    [Test]
     public async Task Process_SingleReleaseImports_PreservesAllNineReleases()
     {
         var factory = new InMemoryContextFactory();

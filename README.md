@@ -106,6 +106,23 @@ and re-import the media item's complete directory from the data repository.
 The site's media-item detail cache can retain the old result for up to 12 hours;
 restart the web app after repair to refresh it immediately.
 
+### Chapter timestamps
+
+Chapters optionally store `StartSeconds`, measured from the beginning of their title.
+`null` (or an omitted JSON property) means unknown; `0` is a known start at the beginning.
+Existing chapter JSON remains valid, and database rebuilds retain timestamps from disc JSON.
+
+New disc contributions derive timestamps from the uploaded Optical Disc Manifest (ODM)
+when chapter names are saved and when release files are published. Matching requires the
+same disc content hash, unambiguous playlist/DVD title, runtime, segment map, and chapter
+count. Starts retain the ODM's fractional seconds; DVD display runtimes are not used to
+rescale them. Publication requires contiguous, 1-based chapter indices.
+
+Missing ODMs leave timestamps unknown. Missing timings, mismatches, and invalid timelines
+preserve the chapter names and log a server-side/admin warning instead of guessing timestamps. This
+includes extra menu-only labels such as Criterion's trailing "Color bars"; no label is
+automatically deleted. This change does not backfill existing releases or change exports.
+
 ### Search index rebuilds
 
 Full search rebuilds load 100 parent items at a time using untracked split queries,
