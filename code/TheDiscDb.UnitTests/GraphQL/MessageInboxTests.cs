@@ -230,6 +230,107 @@ public class MessageInboxTests
     }
 
     [Test]
+    [Arguments("owner", false)]
+    [Arguments("admin-a", true)]
+    [Arguments("admin-b", true)]
+    [Arguments("outsider", false)]
+    public async Task BulkRead_OnlyAcknowledgesTheViewersInboxAndIsRepeatable(string id, bool isAdmin)
+    {
+        await using var fixture = await Fixture.Create();
+        int foreignReplyId;
+        await using (var seed = fixture.Factory.CreateDbContext())
+        {
+            var otherContribution = new UserContribution { UserId = "other-owner", Created = DateTimeOffset.UtcNow };
+            var reply = new UserMessage
+            {
+                Contribution = otherContribution,
+                FromUserId = "admin-a",
+                ToUserId = "other-owner",
+                Message = "Another owner's reply",
+                CreatedAt = DateTimeOffset.UtcNow,
+                Type = UserMessageType.AdminMessage
+            };
+            seed.UserMessages.Add(reply);
+            await seed.SaveChangesAsync();
+            foreignReplyId = reply.Id;
+        }
+
+        var user = User(id, isAdmin);
+        var store = new UnusedAssetStore();
+        var mutation = new ContributionMutations(Encoder, new TestPrincipal(user), store, store);
+        await Assert.That(await mutation.MarkAllMessagesAsRead(fixture.Service, CancellationToken.None)).IsTrue();
+        await fixture.Service.MarkAllMessagesAsReadAsync(user);
+
+        await using var db = fixture.Factory.CreateDbContext();
+        foreach (var message in fixture.Messages)
+        {
+            var expected = isAdmin
+                ? message.Type == UserMessageType.UserMessage
+                : id == "owner" && message.Type == UserMessageType.AdminMessage;
+            await Assert.That((await db.UserMessages.FindAsync(message.Id))!.IsRead).IsEqualTo(expected);
+        }
+        await Assert.That((await db.UserMessages.FindAsync(foreignReplyId))!.IsRead).IsFalse();
+        await Assert.That(await db.UserMessages.AnyAsync(m => m.ContributionId == null && m.BoxsetId == null && m.IsRead)).IsFalse();
+        var query = new ContributionQuery(Encoder);
+        await Assert.That(await query.HasUnreadMessages(db, user)).IsFalse();
+        await Assert.That(await query.HasUnreadMessages(db, User("admin-a", true))).IsEqualTo(!isAdmin);
+        await Assert.That(await query.HasUnreadMessages(db, User("admin-b", true))).IsEqualTo(!isAdmin);
+        await Assert.That(await query.HasUnreadMessages(db, User("owner"))).IsEqualTo(id != "owner");
+        await Assert.That(await query.HasUnreadMessages(db, User("other-owner"))).IsTrue();
+        await Assert.That(fixture.Notifications.Calls).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task BulkRead_AdministratorOwnerAlsoAcknowledgesPersonalReplies()
+    {
+        await using var fixture = await Fixture.Create();
+        int personalReplyId;
+        await using (var seed = fixture.Factory.CreateDbContext())
+        {
+            var contribution = new UserContribution { UserId = "admin-a", Created = DateTimeOffset.UtcNow };
+            var reply = new UserMessage
+            {
+                Contribution = contribution,
+                FromUserId = "admin-b",
+                ToUserId = "admin-a",
+                Message = "Personal admin reply",
+                CreatedAt = DateTimeOffset.UtcNow,
+                Type = UserMessageType.AdminMessage
+            };
+            seed.UserMessages.Add(reply);
+            await seed.SaveChangesAsync();
+            personalReplyId = reply.Id;
+        }
+
+        await fixture.Service.MarkAllMessagesAsReadAsync(User("admin-a", true));
+
+        await using var db = fixture.Factory.CreateDbContext();
+        await Assert.That((await db.UserMessages.FindAsync(personalReplyId))!.IsRead).IsTrue();
+        await Assert.That((await db.UserMessages.FindAsync(fixture.Messages[2].Id))!.IsRead).IsFalse();
+        await Assert.That((await db.UserMessages.FindAsync(fixture.Messages[4].Id))!.IsRead).IsFalse();
+        await Assert.That(await new ContributionQuery(Encoder).HasUnreadMessages(db, User("admin-b", true))).IsFalse();
+        await Assert.That(fixture.Notifications.Calls).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments("owner", false, false)]
+    [Arguments(null, true, true)]
+    [Arguments("", false, true)]
+    public async Task BulkRead_RejectsInvalidPrincipals(string? id, bool admin, bool authenticated)
+    {
+        await using var fixture = await Fixture.Create();
+        var user = User(id, admin, authenticated);
+        await Assert.That(() => fixture.Service.MarkAllMessagesAsReadAsync(user)).Throws<AuthenticationException>();
+        var store = new UnusedAssetStore();
+        var mutation = new ContributionMutations(Encoder, new TestPrincipal(user), store, store);
+        await Assert.That(() => mutation.MarkAllMessagesAsRead(fixture.Service, CancellationToken.None)).Throws<AuthenticationException>();
+        var missingPrincipal = new ContributionMutations(Encoder, new TestPrincipal(null), store, store);
+        await Assert.That(() => missingPrincipal.MarkAllMessagesAsRead(fixture.Service, CancellationToken.None)).Throws<AuthenticationException>();
+        await using var db = fixture.Factory.CreateDbContext();
+        await Assert.That(await db.UserMessages.CountAsync(m => m.IsRead)).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task ServerBadge_UsesAuthenticatedViewerInsteadOfServiceApiKey()
     {
         await using var fixture = await Fixture.Create();
@@ -241,7 +342,7 @@ public class MessageInboxTests
         await Assert.That(await admin.HasUnreadMessagesAsync()).IsFalse();
     }
 
-    private sealed class TestPrincipal(ClaimsPrincipal user) : IPrincipalProvider
+    private sealed class TestPrincipal(ClaimsPrincipal? user) : IPrincipalProvider
     {
         public ClaimsPrincipal? Principal => user;
     }

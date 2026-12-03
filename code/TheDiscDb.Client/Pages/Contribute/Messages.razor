@@ -10,7 +10,15 @@
     <div class="page-header">
         <h1>@(isAdmin ? "Administrator Inbox" : "Messages")</h1>
         <div class="page-header__sub">@(isAdmin ? "Shared conversations about contributions and boxsets. Reading incoming messages marks them read for the team." : "View and reply to messages about your contributions and boxsets.")</div>
+        <button type="button" class="btn btn-outline-primary mt-3" disabled="@(!CanMarkAllAsRead)" @onclick="MarkAllAsRead">
+            @(isMarkingRead ? "Updating messages..." : refreshRequired ? "Refresh messages" : "Mark all as read")
+        </button>
     </div>
+
+    @if (readError != null)
+    {
+        <div class="alert alert-danger" role="alert">@readError</div>
+    }
 
     @if (isLoading)
     {
