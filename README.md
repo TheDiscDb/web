@@ -11,8 +11,17 @@ To run the site locally, you'll need the following tools installed:
 ### Prerequisites
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) configured to run Linux containers
-- [Visual Studio 2022+](https://visualstudio.microsoft.com/) with ASP.NET and container development workloads
-- [.NET SDK 10.0](https://dotnet.microsoft.com/en-us/download)
+- A [.NET 11-compatible Visual Studio](https://visualstudio.microsoft.com/) with ASP.NET and container development workloads, or the .NET CLI and Aspire CLI
+- [.NET SDK 11.0.100](https://dotnet.microsoft.com/en-us/download) or a newer patch in the same SDK feature band (see `global.json`)
+
+All active projects require .NET 11. Shared libraries and published Core/MakeMkv
+packages no longer target .NET 8, 9, or 10; consumers must upgrade to .NET 11.
+OpticalDiscParsers retains its browser-specific build as `net11.0-browser`.
+Use a matching upgraded sibling `tools` checkout when building the tools.
+
+The deployment workflow produces a framework-dependent website. Before running it,
+configure the target Azure App Service for the .NET 11 runtime; installing the SDK
+on the build runner does not update the App Service runtime.
 
 ### Getting Started
 
@@ -172,7 +181,7 @@ The navigation button is hidden below the desktop breakpoint.
 
 | Layer             | Technology             |
 |-------------------|------------------------|
-| Backend           | ASP.NET Aspire (.NET 10.0) |
+| Backend           | ASP.NET Aspire (.NET 11.0) |
 | Frontend          | Blazor |
 | IDE               | Visual Studio          |
 
