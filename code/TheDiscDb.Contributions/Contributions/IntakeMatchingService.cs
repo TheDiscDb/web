@@ -124,7 +124,7 @@ public sealed class IntakeMatchingService(
 
         // Serialize promotions per contribution so concurrent requests cannot create competing discs or logs.
         var contributionQuery = database.Database.IsRelational()
-            ? database.UserContributions.FromSqlInterpolated(
+            ? database.UserContributions.FromSql(
                 $"SELECT * FROM [UserContributions] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {contributionId}")
             : database.UserContributions;
         var contribution = await contributionQuery
@@ -290,7 +290,7 @@ public sealed class IntakeMatchingService(
         if (finalizeTransaction is not null)
         {
             await database.UserContributions
-                .FromSqlInterpolated(
+                .FromSql(
                     $"SELECT * FROM [UserContributions] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {contributionId}")
                 .Where(c => c.UserId == userId)
                 .Select(c => c.Id)
