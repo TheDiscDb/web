@@ -5,6 +5,10 @@
 
 ## Build and Test
 
+Active projects target .NET 11 only (`net11.0-browser` is also built for the optical
+parsers). `global.json` selects SDK 11.0.100 with patch roll-forward and preserves
+Microsoft.Testing.Platform. Shared NuGet libraries no longer support older TFMs.
+
 ```shell
 # Build (NuGetAudit=false required — private ADO feed is unreachable locally)
 cd web/code

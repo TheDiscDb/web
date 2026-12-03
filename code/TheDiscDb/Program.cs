@@ -461,8 +461,6 @@ if (app.Environment.IsDevelopment())
     {
         app.Logger.LogWarning("LOCAL DEVELOPMENT SIGN-IN IS ENABLED. Synthetic accounts can write to the configured database, storage, and integrations.");
     }
-
-    app.UseWebAssemblyDebugging();
 }
 else
 {

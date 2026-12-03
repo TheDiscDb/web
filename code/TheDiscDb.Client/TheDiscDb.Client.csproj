@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
@@ -46,10 +46,10 @@
         <PackageReference Include="Fantastic.TheMovieDb" Version="2.1.2" />
         <PackageReference Include="KristofferStrube.Blazor.FileSystemAccess" Version="4.0.0" />
         <PackageReference Include="Markdig" Version="1.4.2" />
-        <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="10.0.15" />
-        <PackageReference Include="Microsoft.AspNetCore.Components.QuickGrid" Version="10.0.14" />
-        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.14" />
-        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.14" />
+        <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.0" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.QuickGrid" Version="11.0.0" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="11.0.0" />
         <PackageReference Include="Sqids" Version="3.2.1" />
         <PackageReference Include="StrawberryShake.Blazor" Version="15.1.19" />
         <ProjectReference Include="..\TheDiscDb.MakeMkv\TheDiscDb.MakeMkv.csproj" />

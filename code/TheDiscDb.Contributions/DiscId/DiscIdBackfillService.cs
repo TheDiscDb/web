@@ -158,7 +158,7 @@ public sealed class DiscIdBackfillService(
         if (transaction is not null)
         {
             // Serialize submissions for the same canonical disc across requests and app instances.
-            await database.Discs.FromSqlInterpolated(
+            await database.Discs.FromSql(
                 $"SELECT * FROM [Discs] WITH (UPDLOCK, HOLDLOCK) WHERE [ContentHash] = {contentHash}")
                 .LoadAsync(cancellationToken);
         }
