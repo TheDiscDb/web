@@ -1,0 +1,37 @@
+.contribution-reminder {
+    margin-bottom: 0.75rem;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    background: #f8f9fa;
+    color: #212529;
+    font-size: 0.875rem;
+}
+
+.reminder-strip {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.375rem 0.75rem;
+}
+
+.reminder-summary {
+    flex: 1;
+    min-width: 0;
+}
+
+.reminder-strip button {
+    flex-shrink: 0;
+}
+
+.reminder-strip .btn-link {
+    padding: 0;
+}
+
+.reminder-details {
+    padding: 0 0.75rem 0.75rem;
+    border-top: 1px solid #dee2e6;
+}
+
+.reminder-details p {
+    margin: 0.25rem 0 0.5rem;
+}

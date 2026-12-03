@@ -125,6 +125,8 @@ public partial class BoxsetDetails : ComponentBase
         }
 
         await db.SaveChangesAsync();
+        foreach (var owner in boxset.Members.Where(m => m.Disc != null).Select(m => m.Disc!.UserContribution.UserId).Distinct())
+            await this.ContributorPolicy.IsBeginnerAsync(owner);
         statusMessage = "Boxset and all member contributions marked as Imported.";
         Boxset = boxset;
     }
@@ -136,6 +138,8 @@ public partial class BoxsetDetails : ComponentBase
         adminMessage = string.Empty;
         showMessageDialog = true;
     }
+
+    [Inject] private ContributorPolicyService ContributorPolicy { get; set; } = null!;
 
     private void CancelMessageDialog()
     {

@@ -7,6 +7,7 @@
 <TheDiscDb.Client.Controls.Breadcrumb PrimaryText="Messages" Items="@breadcrumbItems" />
 
 <div class="contribute-layout">
+    <ContributionRevisionBanner ContributionId="@ContributionId" ShowConversationLink="false" />
     <div class="page-header">
         <h1>Messages</h1>
         <div class="page-header__sub">@(isAdmin ? "Review contributor messages and reply on behalf of the administrator team." : "View messages from admins and send replies about your contribution.")</div>
@@ -23,6 +24,7 @@
     else if (loadError != null && chatItems.Count == 0)
     {
         <div class="alert alert-danger">@loadError</div>
+        <a href="/contribute/my">Return to your contributions</a>
     }
     else
     {

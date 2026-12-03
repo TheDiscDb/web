@@ -9,6 +9,7 @@
 <TheDiscDb.Client.Controls.Breadcrumb PrimaryText="@(Boxset?.Title ?? "Boxset")" Items='[("Home", "/"), ("Contribute", "/contribute"), ("My Contributions", "/contribute/my")]' />
 
 <div class="contribute-layout">
+    <ContributionRevisionBanner ContributionId="@BoxsetId" IsBoxset="true" />
     @if (isLoading)
     {
         <section class="info-card">
@@ -19,6 +20,7 @@
     {
         <section class="info-card">
             <div class="alert alert-danger">Boxset not found.</div>
+            <a href="/contribute/my">Return to your contributions</a>
         </section>
     }
     else
@@ -26,15 +28,7 @@
         <section class="contribute-hero compact">
             <h1>@Boxset.Title</h1>
             <p><small class="text-white-50">@Boxset.Slug</small> &middot; Status: <span class="badge @GetStatusBadgeClass(Boxset.Status)">@Boxset.Status</span></p>
-            @if (Boxset.Status == UserContributionStatus.ChangesRequested)
-            {
-                <div class="alert alert-warning mt-2 mb-0">
-                    Changes were requested for this boxset. Review the
-                    <a href="/contribution/boxset/@BoxsetId/messages">admin's message</a>,
-                    make the requested edits, then re-submit for review.
-                </div>
-            }
-            else if (Boxset.Status == UserContributionStatus.Rejected)
+            @if (Boxset.Status == UserContributionStatus.Rejected)
             {
                 <div class="alert alert-danger mt-2 mb-0">
                     This boxset was rejected. Review the

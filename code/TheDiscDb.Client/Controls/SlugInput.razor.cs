@@ -23,6 +23,7 @@ public partial class SlugInput : InputBase<string>, IDisposable
 
     [Parameter]
     public int DebounceMs { get; set; } = 500;
+    [Parameter] public EventCallback<string> OnManualEdit { get; set; }
 
     public SlugAvailability Status { get; private set; } = SlugAvailability.Unknown;
 
@@ -58,6 +59,7 @@ public partial class SlugInput : InputBase<string>, IDisposable
     private async Task HandleInput(ChangeEventArgs args)
     {
         this.CurrentValueAsString = args.Value?.ToString();
+        await this.OnManualEdit.InvokeAsync(this.CurrentValueAsString ?? "");
         await this.ScheduleAvailabilityCheck(this.CurrentValueAsString);
     }
 

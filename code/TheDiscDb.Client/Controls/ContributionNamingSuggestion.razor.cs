@@ -15,6 +15,7 @@ public partial class ContributionNamingSuggestion
 
     [Parameter]
     public string? SuggestedSlug { get; set; }
+    [Parameter] public bool ShowSlug { get; set; } = true;
 
     [Parameter]
     public EventCallback OnApply { get; set; }

@@ -13,6 +13,7 @@ namespace TheDiscDb.Components.Pages.Contribute;
 [Authorize]
 public partial class BoxsetReview : ComponentBase
 {
+    [Inject] private ContributionSubmissionService Submission { get; set; } = null!;
     [Parameter]
     public string BoxsetId { get; set; } = string.Empty;
 
@@ -27,12 +28,6 @@ public partial class BoxsetReview : ComponentBase
 
     [Inject]
     UserManager<TheDiscDbUser> UserManager { get; set; } = null!;
-
-    [Inject]
-    IContributionHistoryService HistoryService { get; set; } = null!;
-
-    [Inject]
-    IContributionNotificationService NotificationService { get; set; } = null!;
 
     [Inject]
     NavigationManager Navigation { get; set; } = null!;
@@ -100,38 +95,10 @@ public partial class BoxsetReview : ComponentBase
             var userId = await GetCurrentUserIdAsync();
             if (string.IsNullOrEmpty(userId)) return;
 
-            await using var db = await DbFactory.CreateDbContextAsync();
-
-            var boxset = await db.UserContributionBoxsets
-                .Include(b => b.Members)
-                    .ThenInclude(m => m.Disc!)
-                        .ThenInclude(d => d.UserContribution)
-                .FirstOrDefaultAsync(b => b.Id == Boxset.Id && b.UserId == userId);
-
-            if (boxset == null) return;
-
-            if (!boxset.Status.IsEditableByOwner())
-            {
-                errorMessage = $"Boxsets in status '{boxset.Status}' cannot be submitted for review.";
-                return;
-            }
-
-            boxset.Status = UserContributionStatus.ReadyForReview;
-
-            // Auto-set all member discs' parent contributions' release slugs to match boxset slug
-            foreach (var member in boxset.Members)
-            {
-                if (member.Disc?.UserContribution != null)
-                {
-                    member.Disc.UserContribution.ReleaseSlug = boxset.Slug;
-                    member.Disc.UserContribution.Status = UserContributionStatus.ReadyForReview;
-                }
-            }
-
-            await db.SaveChangesAsync();
-
-            Navigation.NavigateTo("/contribute/my");
+            await this.Submission.SubmitBoxsetAsync(this.Boxset.Id, (await this.AuthState!).User);
+            Navigation.NavigateTo("/contribute/my?submitted=true");
         }
+        catch (InvalidOperationException ex) { errorMessage = ex.Message; }
         catch (Exception)
         {
             errorMessage = "An unexpected error occurred. Please try again.";

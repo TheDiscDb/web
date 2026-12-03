@@ -95,22 +95,27 @@
         <label>Release Title<span class="required">*</span></label>
         <InputText class="form-control" @bind-Value="form!.ReleaseTitle" @oninput="ReleaseTitleChanged" />
         <ValidationMessage For="@(() => form!.ReleaseTitle)" />
+        <p class="form-text">For example, 2024 4K UHD + Blu-ray or 2016 Blu-ray. Include the edition when useful; leave out the movie title. Use the release year, not necessarily the movie year.</p>
     </div>
     <div class="mb-3">
+        <details open="@this.ShowAdvancedSlug">
+        <summary>Advanced: edit generated URL slug</summary>
         <label>Release Slug<span class="required">*</span></label>
         <HelpPopover AccessibleLabel="What is a release slug?">
             A release slug is the URL-friendly name that identifies this specific release.
             Use lowercase words separated by hyphens, such as <strong>2016-blu-ray</strong>.
             Release slugs must be unique for all releases in a given title.
         </HelpPopover>
-        <SlugInput @ref="slugInput" class="form-control" @bind-Value="form!.ReleaseSlug" CheckAvailability="CheckReleaseSlugAvailability" />
+        <SlugInput @ref="slugInput" class="form-control" @bind-Value="form!.ReleaseSlug" OnManualEdit="SlugEdited" CheckAvailability="CheckReleaseSlugAvailability" />
         <ValidationMessage For="@(() => form!.ReleaseSlug)" />
+        </details>
         @if (ReleaseNamingSuggestion is { } suggestion)
         {
             <ContributionNamingSuggestion EntityName="release"
                                           NameLabel="title"
                                           SuggestedName="@suggestion.SuggestedName"
                                           SuggestedSlug="@suggestion.SuggestedSlug"
+                                          ShowSlug="false"
                                           OnApply="ApplyReleaseNamingSuggestion" />
         }
     </div>

@@ -9,6 +9,7 @@
     <h1>@this.User.UserName</h1>
     <h3>@this.User.Email</h3>
 
+    <ContributorPolicyEditor UserId="@this.User.Id" @rendermode="InteractiveServer" />
     <h2>Contributions</h2>
     <QuickGrid Items="Contributions" Class="striped-grid">
         <TemplateColumn Title="Item">

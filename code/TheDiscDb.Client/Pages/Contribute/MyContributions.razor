@@ -15,6 +15,11 @@
         <div class="page-header__sub">Track and manage your disc contributions and boxsets.</div>
     </div>
 
+    @if (this.Submitted)
+    {
+        <p class="alert alert-success">Submitted for review. Your contribution is now in review; no further action is needed unless an administrator requests changes.</p>
+    }
+    <ContributionAttentionSummary @key="this.queueVersion" ShowQueue="true" />
     <section class="info-card">
         <div class="d-flex align-items-end gap-3 mb-3 flex-wrap">
             <div style="max-width: 280px; flex: 1;">
@@ -23,7 +28,7 @@
                     <option value="">All</option>
                     @foreach (var status in Enum.GetValues<UserContributionStatus>())
                     {
-                        <option value="@status">@status</option>
+                        <option value="@status">@StatusLabel(status)</option>
                     }
                 </select>
             </div>
@@ -35,7 +40,10 @@
             </TemplateColumn>
             <PropertyColumn Property="@(r => r.Title)" />
             <PropertyColumn Property="@(r => r.Type)" Title="Type" />
-            <PropertyColumn Property="@(r => r.Status)" />
+            <TemplateColumn Title="Status">@StatusLabel(context.Status)</TemplateColumn>
+            <TemplateColumn Title="Conversation">
+                <a href="@($"{context.DetailUrl}/messages")">Messages</a>
+            </TemplateColumn>
             <TemplateColumn Title="">
                 @if (CanDelete(context))
                 {

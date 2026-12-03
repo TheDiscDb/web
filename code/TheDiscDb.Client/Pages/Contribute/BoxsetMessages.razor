@@ -7,6 +7,7 @@
 <TheDiscDb.Client.Controls.Breadcrumb PrimaryText="Messages" Items="@breadcrumbItems" />
 
 <div class="contribute-layout">
+    <ContributionRevisionBanner ContributionId="@BoxsetId" IsBoxset="true" ShowConversationLink="false" />
     <div class="page-header">
         <h1>Messages</h1>
         <div class="page-header__sub">@(isAdmin ? "Review contributor messages and reply on behalf of the administrator team." : "View messages from admins about this boxset and send replies.")</div>

@@ -11,6 +11,24 @@
             <h1>Review Your Contribution</h1>
             <div class="page-header__sub">Thank you for your contribution — now for some final checks.</div>
         </div>
+        @if (this.error != null)
+        {
+            <div class="alert alert-danger">@this.error</div>
+        }
+        @if (this.previousReview != null)
+        {
+            <section class="info-card">
+                <h2>Previous review answers</h2>
+                <p>All discs included: @this.previousReview.AllDiscsIncluded. @this.previousReview.DiscExplanation</p>
+                <p>Bonus content reviewed: @this.previousReview.ExtrasReviewed. @this.previousReview.ExtrasExplanation</p>
+                <p>Please confirm the current contents again before resubmitting.</p>
+            </section>
+        }
+        @if (this.beginner)
+        {
+            <TheDiscDb.Client.Controls.BeginnerContributionChecklist @bind-Value="this.checklist" DetailUrl="@($"/contribution/{this.ContributionId}")" />
+        }
+        <p><a href="/help/contributing#identifying-movie-content">Contribution and identification help</a></p>
 
         @if (Validators is not null && Validators.Any())
         {
@@ -41,7 +59,14 @@
                 <p class="mb-0">
                     This contribution is part of the boxset
                     <a href="/contribution/boxset/@Contribution.Boxset.EncodedId"><strong>@Contribution.Boxset.Title</strong></a>.
-                    Submitting it for review here will queue this disc on its own; you can return to the boxset to review and submit the full set together.
+                    @if (this.PrepareForBoxset)
+                    {
+                        <span>Save these checks, then return to submit the full set together. Saving checks does not submit this release.</span>
+                    }
+                    else
+                    {
+                        <span>Submitting here will queue this release on its own; you can return to the boxset to review and submit the full set together.</span>
+                    }
                 </p>
             </section>
         }
@@ -52,8 +77,13 @@
             {
                 <a class="btn btn-secondary" href="/contribution/boxset/@Contribution.Boxset.EncodedId">Back to Boxset</a>
             }
-            <button class="btn btn-primary" @onclick="SubmitContribution" disabled="@IsSubmitForReviewButtonDisabled">Submit For Review</button>
+            <button class="btn btn-primary" @onclick="SubmitContribution" disabled="@IsSubmitForReviewButtonDisabled">@(this.submitting ? "Saving..." : this.PrepareForBoxset ? "Save checks for boxset review" : Contribution.Status == TheDiscDb.Web.Data.UserContributionStatus.ChangesRequested ? "Resubmit for review" : "Submit for review")</button>
         </div>
 
     </div>
+}
+else
+{
+    <p>Contribution not found or not available to your account.</p>
+    <a href="/contribute/my">Back to My Contributions</a>
 }

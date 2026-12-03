@@ -132,6 +132,7 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
             var oldStatus = this.Contribution.Status;
             this.Contribution.Status = UserContributionStatus.Imported;
             await this.database.SaveChangesAsync();
+            await this.ContributorPolicy.IsBeginnerAsync(this.Contribution.UserId, this.ComponentCt);
             await HistoryService.RecordStatusChangedAsync(this.Contribution.Id, this.Contribution.UserId, oldStatus, UserContributionStatus.Imported);
 
             try
@@ -146,6 +147,7 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
     }
 
     // Status change dialog state
+    [Inject] private ContributorPolicyService ContributorPolicy { get; set; } = null!;
     private bool showStatusMessageDialog;
     private string statusMessage = string.Empty;
     private string statusDialogHeader = string.Empty;

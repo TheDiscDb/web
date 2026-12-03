@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
 using Syncfusion.Blazor.SplitButtons;
+using TheDiscDb.Client.Interop;
 using TheDiscDb.Client.Services;
 
 namespace TheDiscDb.Client.Controls;
@@ -21,6 +22,15 @@ public partial class NavMenu : ComponentBase, IAsyncDisposable
 
     [Inject]
     IUnreadMessagesService? UnreadMessages { get; set; }
+    [Inject] private IContributionProgressService ProgressService { get; set; } = null!;
+    private ContributionProgress progress = ContributionProgress.Empty;
+    private int UnfinishedCount => this.progress.Revisions + this.progress.Pending;
+    private string UnfinishedMenuText => $"Unfinished contributions ({this.UnfinishedCount})";
+    private string AccountStatus => string.Join(". ", new[]
+    {
+        this.hasUnreadMessages ? "You have unread messages" : null,
+        this.UnfinishedCount > 0 ? this.UnfinishedMenuText : null
+    }.Where(s => s != null));
 
     string DisplayName { get; set; } = "";
     string ShortName { get; set; } = "";
@@ -29,6 +39,8 @@ public partial class NavMenu : ComponentBase, IAsyncDisposable
     private readonly CancellationTokenSource lifetime = new();
     private bool disposed;
     private int refreshVersion;
+    private ContributionProgressNotifier? progressNotifier;
+    private DotNetObjectReference<NavMenu>? progressReceiver;
 
     protected override async Task OnInitializedAsync()
     {
@@ -38,6 +50,20 @@ public partial class NavMenu : ComponentBase, IAsyncDisposable
             this.NavigationManager.LocationChanged += this.OnLocationChanged;
         await this.Refresh();
     }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            this.progressNotifier = new(this.JS);
+            this.progressReceiver = DotNetObjectReference.Create(this);
+            try { await this.progressNotifier.SubscribeAsync(this.progressReceiver); }
+            catch (JSException) { }
+        }
+    }
+
+    [JSInvokable]
+    public Task OnContributionWorkChanged() => this.RefreshFromEvent();
 
     private async Task Refresh(Task<AuthenticationState>? authenticationState = null)
     {
@@ -58,15 +84,24 @@ public partial class NavMenu : ComponentBase, IAsyncDisposable
             if (!this.isAuthenticated)
             {
                 this.hasUnreadMessages = false;
+                this.progress = ContributionProgress.Empty;
                 return;
             }
 
-            if (this.UnreadMessages == null)
-                return;
-
-            var unread = await this.UnreadMessages.HasUnreadMessagesAsync(token);
-            if (!token.IsCancellationRequested && version == this.refreshVersion)
-                this.hasUnreadMessages = unread;
+            try
+            {
+                var unread = this.UnreadMessages != null && await this.UnreadMessages.HasUnreadMessagesAsync(token);
+                if (!token.IsCancellationRequested && version == this.refreshVersion)
+                    this.hasUnreadMessages = unread;
+            }
+            catch (Exception) when (!token.IsCancellationRequested) { }
+            try
+            {
+                var work = await this.ProgressService.GetAsync(cancellationToken: token);
+                if (!token.IsCancellationRequested && version == this.refreshVersion)
+                    this.progress = work;
+            }
+            catch (Exception) when (!token.IsCancellationRequested) { }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch
@@ -110,6 +145,9 @@ public partial class NavMenu : ComponentBase, IAsyncDisposable
         if (this.NavigationManager != null)
             this.NavigationManager.LocationChanged -= this.OnLocationChanged;
         await this.lifetime.CancelAsync();
+        if (this.progressNotifier != null)
+            await this.progressNotifier.DisposeAsync();
+        this.progressReceiver?.Dispose();
         this.lifetime.Dispose();
     }
 
@@ -117,6 +155,7 @@ public partial class NavMenu : ComponentBase, IAsyncDisposable
     {
         switch (args.Item.Id)
         {
+            case "unfinished-contributions":
             case "my-contributions":
                 NavigationManager?.NavigateTo("/contribute/my");
                 break;

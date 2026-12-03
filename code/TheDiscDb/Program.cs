@@ -357,6 +357,12 @@ builder.Services.AddHighlight();
 builder.Services.AddSingleton<IAmazonImporter, AmazonImporter>();
 builder.Services.AddScoped<IContributionHistoryService, ContributionHistoryService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
+builder.Services.AddOptions<ContributorPolicyOptions>().BindConfiguration("Contributions:Policy")
+    .Validate(o => o.EstablishedImportThreshold > 0, "EstablishedImportThreshold must be positive.").ValidateOnStart();
+builder.Services.AddScoped<ContributorPolicyService>();
+builder.Services.AddScoped<ContributionProgressQuery>();
+builder.Services.AddScoped<ContributionSubmissionService>();
+builder.Services.AddScoped<TheDiscDb.Client.Services.IContributionProgressService, ServerContributionProgressService>();
 builder.Services.AddScoped<TheDiscDb.Client.Services.IUnreadMessagesService, ServerUnreadMessagesService>();
 
 // Gruv affiliate links — IGruvLinkLookup is scoped (per-request batched cache) so list pages
@@ -436,6 +442,7 @@ var discLookupEndpoints = app.Services.GetRequiredService<DiscLookupEndpoints>()
 discLookupEndpoints.MapEndpoints(app);
 
 app.MapDefaultEndpoints();
+TheDiscDb.Endpoints.ContributionProgressEndpoints.MapContributionProgress(app);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

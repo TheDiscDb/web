@@ -1,0 +1,23 @@
+.queue-grid-container {
+    overflow-x: auto;
+}
+
+::deep .unfinished-work-grid {
+    width: 100%;
+}
+
+.queue-actions {
+    display: flex;
+    gap: 0.375rem;
+}
+
+@media (max-width: 767.98px) {
+    ::deep .unfinished-work-grid th,
+    ::deep .unfinished-work-grid td {
+        white-space: normal;
+    }
+
+    ::deep .unfinished-work-grid td:first-child {
+        overflow-wrap: anywhere;
+    }
+}

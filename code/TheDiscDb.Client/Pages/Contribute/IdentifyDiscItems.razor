@@ -14,10 +14,14 @@
 
 <div class="contribute-layout identify-title-page">
     <section class="contribute-hero compact">
-        <h1>Indentify Disc Items</h1>
+        <h1>Identify Disc Items</h1>
         <p>Identify the items on this disc by providing titles and other information.</p>
         <p>You can edit the title by clicking on the title link. Once you have identified all items, click the "Done Identifying" button.</p>
     </section>
+    @if (this.mediaType?.Equals("movie", StringComparison.OrdinalIgnoreCase) == true)
+    {
+        <ContributionQualityHelp />
+    }
 
     @if (readOnlyDisc != null && readOnlyItem != null && readOnlyRelease != null)
     {

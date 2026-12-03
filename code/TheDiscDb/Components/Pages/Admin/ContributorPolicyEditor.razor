@@ -1,0 +1,35 @@
+@inherits TheDiscDb.Client.CancellableComponentBase
+@using TheDiscDb.Web.Data
+<section class="info-card">
+    <h2>Contributor guidance and trust</h2>
+    @if (this.loading)
+    {
+        <p>Loading contributor settings...</p>
+    }
+    else
+    {
+    <p>Established guidance attained: @(this.establishedAt?.ToString("d") ?? "Not yet"). Trust is independent of guidance and does not bypass review.</p>
+    <label for="experience-override">Guidance override</label>
+    <select id="experience-override" class="form-select" @bind="this.experience">
+        <option value="@ContributorExperienceOverride.Automatic">Automatic</option>
+        <option value="@ContributorExperienceOverride.Beginner">Force beginner guidance</option>
+        <option value="@ContributorExperienceOverride.Established">Force established guidance</option>
+    </select>
+    <label class="d-block mt-2"><input type="checkbox" @bind="this.trusted" /> Trusted contributor (manual designation only)</label>
+    @if (this.error != null)
+    {
+        <p class="alert alert-warning">@this.error</p>
+    }
+    @if (this.saved)
+    {
+        <p>Saved. The policy change is recorded in the audit trail.</p>
+    }
+    <button class="btn btn-primary" @onclick="Save" disabled="@(this.saving || !this.canSave)">Save contributor settings</button>
+    <ul>
+        @foreach (var entry in this.audit)
+        {
+            <li @key="entry.Id">@entry.Created.ToString("g"): @entry.Description</li>
+        }
+    </ul>
+    }
+</section>

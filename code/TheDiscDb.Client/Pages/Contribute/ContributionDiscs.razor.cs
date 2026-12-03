@@ -34,6 +34,8 @@ public partial class ContributionDiscs : CancellableComponentBase
         UserContributionStatus.Rejected;
 
     private bool isSaving;
+    private bool isLoading = true;
+    private string? loadError;
     private bool showDeleteDiscDialog;
     private bool isDeletingDisc;
     private string? deleteDiscErrorMessage;
@@ -57,18 +59,26 @@ public partial class ContributionDiscs : CancellableComponentBase
 
     private async Task LoadContributionAsync()
     {
-        var result = await this.ContributionClient.ContributionDiscs.ExecuteAsync(ContributionId!, this.CancellationToken);
-        if (result != null && result.IsSuccessResult())
+        this.isLoading = true;
+        this.loadError = null;
+        try
         {
-            this.Contribution = result.Data!.MyContributions!.Nodes!.FirstOrDefault();
-            if (this.Contribution != null)
+            var result = await this.ContributionClient.ContributionDiscs.ExecuteAsync(ContributionId!, this.CancellationToken);
+            if (result != null && result.IsSuccessResult())
             {
-                this.discList = this.Contribution.Discs!
-                    .OrderBy(d => d.Index ?? int.MaxValue)
-                    .ThenBy(d => d.EncodedId)
-                    .ToList();
+                this.Contribution = result.Data!.MyContributions!.Nodes!.FirstOrDefault();
+                if (this.Contribution != null)
+                {
+                    this.discList = this.Contribution.Discs!
+                        .OrderBy(d => d.Index ?? int.MaxValue)
+                        .ThenBy(d => d.EncodedId)
+                        .ToList();
+                }
             }
         }
+        catch (OperationCanceledException) when (this.CancellationToken.IsCancellationRequested) { }
+        catch (Exception) { this.loadError = "Unable to load this contribution."; }
+        finally { this.isLoading = false; }
     }
 
     private string GetStatusBadgeClass()

@@ -12,6 +12,7 @@ public sealed record ReleaseDetailDraftState
     public string? BackImageUrl { get; init; }
     public string ReleaseTitle { get; init; } = string.Empty;
     public string ReleaseSlug { get; init; } = string.Empty;
+    public bool? ManualSlug { get; init; }
     public string Locale { get; init; } = string.Empty;
     public string RegionCode { get; init; } = string.Empty;
     public DateTimeOffset ReleaseDate { get; init; }

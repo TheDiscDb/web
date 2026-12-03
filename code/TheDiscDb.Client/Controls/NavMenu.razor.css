@@ -23,6 +23,17 @@
     padding-bottom: .8rem;
 }
 
+.unfinished-badge {
+    position: absolute;
+    bottom: -2px;
+    right: -2px;
+    width: 14px;
+    height: 14px;
+    background-color: #ffc107;
+    border: 2px solid #00213f;
+    border-radius: 50%;
+}
+
 /* On desktop (≥lg), the offcanvas-lg body must grow to fill the navbar
    so me-auto can push the search box to the right — matching the
    original collapse navbar-collapse behaviour.

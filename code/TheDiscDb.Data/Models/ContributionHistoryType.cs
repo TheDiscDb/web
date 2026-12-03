@@ -6,5 +6,6 @@ public enum ContributionHistoryType
     StatusChanged,
     Deleted,
     AdminMessage,
-    UserMessage
+    UserMessage,
+    SubmissionReview
 }

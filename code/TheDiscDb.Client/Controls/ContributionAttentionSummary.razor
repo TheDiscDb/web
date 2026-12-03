@@ -1,0 +1,75 @@
+@inherits CancellableComponentBase
+@using Microsoft.AspNetCore.Components.Authorization
+<AuthorizeView>
+    <Authorized>
+        @if (this.loading)
+        {
+            <p>Loading your unfinished contributions...</p>
+        }
+        else if (this.error != null)
+        {
+            <p class="text-muted">@this.error <button class="btn btn-link" @onclick="Load">Retry</button></p>
+        }
+        else if (this.progress.Items.Count > 0)
+        {
+            <section class="info-card">
+                <h2>Continue your contributions</h2>
+                @if (this.page == 0)
+                {
+                    var next = this.progress.Items[0];
+                    <h3>@next.Name</h3>
+                    <p>@next.Recommendation</p>
+                    <a class="btn btn-primary" href="@(next.Priority == 0 ? next.ChatUrl : next.DetailUrl)">@(next.Priority == 0 ? "View requested changes" : "Continue contribution")</a>
+                }
+                <p class="mt-2">
+                    @if (this.progress.Revisions > 0)
+                    {
+                        <a href="/contribute/my?status=ChangesRequested">@this.progress.Revisions item@(this.progress.Revisions == 1 ? "" : "s") needing revision</a>
+                    }
+                    @if (this.progress.Revisions > 0 && this.progress.Pending > 0)
+                    {
+                        <span> and </span>
+                    }
+                    @if (this.progress.Pending > 0)
+                    {
+                        <a href="/contribute/my?status=Pending">@this.progress.Pending pending item@(this.progress.Pending == 1 ? "" : "s") to complete</a>
+                    }
+                </p>
+                @if (this.ShowQueue)
+                {
+                    <div class="queue-grid-container">
+                        <QuickGrid Items="this.queueItems" Class="striped-grid unfinished-work-grid" ItemKey="@(item => (item.IsBoxset, item.EncodedId))">
+                            <TemplateColumn Title="Name" Context="item">
+                                <a href="@item.DetailUrl">@item.Name</a>
+                            </TemplateColumn>
+                            <PropertyColumn Property="@(item => item.StatusLabel)" Title="Status" />
+                            <TemplateColumn Title="Actions" Context="item">
+                                @if (item.Priority == 0)
+                                {
+                                    <div class="queue-actions">
+                                        <SfButton CssClass="e-small" IconCss="e-icons e-comment-show" OnClick="() => this.ViewRequest(item)"
+                                                  title="View request" aria-label="View request" />
+                                        <SfButton CssClass="e-small" IconCss="e-icons e-circle-check" OnClick="() => this.ReviewAndResubmit(item)"
+                                                  title="Review and resubmit" aria-label="Review and resubmit" />
+                                    </div>
+                                }
+                            </TemplateColumn>
+                        </QuickGrid>
+                    </div>
+                    <div class="mt-2">
+                        <button class="btn btn-outline-secondary" disabled="@(this.page == 0)" @onclick="Previous">Previous</button>
+                        <button class="btn btn-outline-secondary" disabled="@(!this.progress.HasMore)" @onclick="Next">Next</button>
+                    </div>
+                }
+                else
+                {
+                    <a href="/contribute/my">View all unfinished contributions</a>
+                }
+            </section>
+        }
+        else if (this.ShowQueue)
+        {
+            <p>You have no unfinished contributions.</p>
+        }
+    </Authorized>
+</AuthorizeView>

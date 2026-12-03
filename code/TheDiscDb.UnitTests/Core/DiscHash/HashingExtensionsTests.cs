@@ -27,7 +27,7 @@ public class HashingExtensionsTests
             })
             .ToArray();
 
-        await Assert.That(files.CalculateHash()).IsEqualTo(CalculateLegacyHash(files));
+        await Assert.That(files.CalculateHash()).IsEqualTo(CalculateHash(files));
     }
 
     [Test]
@@ -61,7 +61,7 @@ public class HashingExtensionsTests
                 .Select(index => new FileHashInfo { Size = BitConverter.ToInt64(bytes, index * sizeof(long)) })
                 .ToArray();
 
-            await Assert.That(files.CalculateHash()).IsEqualTo(CalculateLegacyHash(files));
+            await Assert.That(files.CalculateHash()).IsEqualTo(CalculateHash(files));
         }
     }
 
@@ -91,7 +91,8 @@ public class HashingExtensionsTests
         await Assert.That(files.CalculateHash()).IsNotEqualTo(files.Reverse().CalculateHash());
     }
 
-    private static string CalculateLegacyHash(IEnumerable<FileHashInfo> files)
+    // This is the previous implementation of the hash calculation, which we want to preserve for compatibility. It is not used in production code, but is used in tests to verify that the new implementation matches the old one.
+    private static string CalculateHash(IEnumerable<FileHashInfo> files)
     {
         using HashAlgorithm hash = MD5.Create();
         foreach (var file in files)

@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using StrawberryShake;
+using Microsoft.JSInterop;
 using TheDiscDb.Client.Contributions;
+using TheDiscDb.Client.Interop;
 
 namespace TheDiscDb.Client.Pages.Contribute;
 
 [Authorize]
-public partial class MyContributions : CancellableComponentBase
+public partial class MyContributions : CancellableComponentBase, IAsyncDisposable
 {
     private const int DefaultPageSize = 50;
     // Server caps individual requests at 100 (UsePaging MaxPageSize). We follow cursors
@@ -34,6 +36,8 @@ public partial class MyContributions : CancellableComponentBase
 
     [Inject]
     IContributionClient ContributionClient { get; set; } = null!;
+    [Inject] private IJSRuntime JS { get; set; } = null!;
+    private ContributionProgressNotifier? progressNotifier;
 
     [Parameter]
     [SupplyParameterFromQuery(Name = "status")]
@@ -46,6 +50,8 @@ public partial class MyContributions : CancellableComponentBase
     [Parameter]
     [SupplyParameterFromQuery(Name = "count")]
     public int? Count { get; set; }
+    [Parameter, SupplyParameterFromQuery(Name = "submitted")]
+    public bool Submitted { get; set; }
 
     public IQueryable<MyItemRow>? Items { get; set; }
 
@@ -60,18 +66,26 @@ public partial class MyContributions : CancellableComponentBase
     private List<MyItemRow> mergedRows = new();
     // Monotonically increasing token used to discard stale loads when the filter changes mid-flight.
     private int loadSequence;
+    private int queueVersion;
+    private bool initialized;
+    private string? loadedStatus;
 
     private bool showDeleteDialog;
     private bool isDeleting;
     private string? deleteErrorMessage;
     private MyItemRow? deletingItem;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
         CurrentPage = Page is > 0 ? Page.Value : 1;
         PageSize = Count is > 0 ? Count.Value : DefaultPageSize;
 
-        await LoadAsync();
+        if (!this.initialized || this.loadedStatus != this.StatusFilter)
+        {
+            this.initialized = true;
+            this.loadedStatus = this.StatusFilter;
+            await LoadAsync();
+        }
 
         // Clamp page to available range after load
         if (CurrentPage > TotalPages)
@@ -88,8 +102,6 @@ public partial class MyContributions : CancellableComponentBase
 
         CurrentPage = 1;
         UpdateUrl();
-        await LoadAsync();
-        ApplyPaging();
     }
 
     public Task GoToNextPage()
@@ -260,9 +272,17 @@ public partial class MyContributions : CancellableComponentBase
         deleteErrorMessage = null;
     }
 
+    private static string StatusLabel(UserContributionStatus status) => status switch
+    {
+        UserContributionStatus.Pending => "Draft",
+        UserContributionStatus.ChangesRequested => "Needs changes",
+        UserContributionStatus.ReadyForReview => "In review",
+        _ => status.ToString()
+    };
+
     private async Task ExecuteDelete()
     {
-        if (deletingItem == null) return;
+        if (deletingItem == null || isDeleting) return;
 
         isDeleting = true;
         deleteErrorMessage = null;
@@ -276,6 +296,11 @@ public partial class MyContributions : CancellableComponentBase
                     BoxsetId = deletingItem.EncodedId
                 });
 
+                if (!result.IsSuccessResult() || result.Data?.DeleteBoxset == null)
+                {
+                    deleteErrorMessage = "Unable to delete the boxset. Please try again.";
+                    return;
+                }
                 if (result.Data?.DeleteBoxset?.Errors is { Count: > 0 } errors)
                 {
                     var error = errors[0];
@@ -297,6 +322,11 @@ public partial class MyContributions : CancellableComponentBase
                     ContributionId = deletingItem.EncodedId
                 });
 
+                if (!result.IsSuccessResult() || result.Data?.DeleteContribution == null)
+                {
+                    deleteErrorMessage = "Unable to delete the contribution. Please try again.";
+                    return;
+                }
                 if (result.Data?.DeleteContribution?.Errors is { Count: > 0 } errors)
                 {
                     var error = errors[0];
@@ -315,6 +345,9 @@ public partial class MyContributions : CancellableComponentBase
 
             showDeleteDialog = false;
             deletingItem = null;
+            this.queueVersion++;
+            this.progressNotifier ??= new(this.JS);
+            await this.progressNotifier.PublishAsync();
 
             CurrentPage = 1;
             await LoadAsync();
@@ -328,6 +361,13 @@ public partial class MyContributions : CancellableComponentBase
         {
             isDeleting = false;
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        base.Dispose();
+        if (this.progressNotifier != null)
+            await this.progressNotifier.DisposeAsync();
     }
 
     public record MyItemRow(

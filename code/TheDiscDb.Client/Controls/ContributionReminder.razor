@@ -1,0 +1,24 @@
+@implements IAsyncDisposable
+
+@if (this.loaded && !this.dismissed && this.progress.Items.Count > 0)
+{
+    <aside class="contribution-reminder" aria-label="Unfinished contributions">
+        <div class="reminder-strip">
+            <a class="reminder-summary" href="/contribute/my">@this.Summary</a>
+            <button type="button" class="btn btn-link btn-sm" aria-expanded="@(this.expanded ? "true" : "false")" @onclick="Toggle">
+                @(this.expanded ? "Collapse" : "Expand")
+            </button>
+            <button type="button" class="btn-close" aria-label="Dismiss contribution reminder" @onclick="Dismiss"></button>
+        </div>
+        @if (this.expanded)
+        {
+            var next = this.progress.Items[0];
+            <div class="reminder-details">
+                <p class="mt-2">@this.progress.Summary</p>
+                <a class="fw-semibold" href="@(next.Priority == 0 ? next.ChatUrl : next.DetailUrl)">@next.Name</a>
+                <p>@next.Recommendation</p>
+                <a href="/contribute/my">View all unfinished contributions</a>
+            </div>
+        }
+    </aside>
+}

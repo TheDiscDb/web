@@ -110,8 +110,11 @@ else if (Contribution is not null)
                     <label>Release Title<span class="required">*</span></label>
                     <InputText class="form-control" @bind-Value="request.ReleaseTitle" @oninput="ReleaseTitleChanged" />
                     <ValidationMessage For="@(() => request.ReleaseTitle)" />
+                    <p class="form-text">For example, 2024 4K UHD + Blu-ray or 2016 Blu-ray. Leave out the movie title, which is already attached.</p>
                 </div>
                 <div class="mb-3">
+                    <details open="@(!this.beginner || this.slugInput?.Status == SlugAvailability.Taken || string.IsNullOrWhiteSpace(this.request.ReleaseSlug))">
+                    <summary>Advanced: edit URL slug</summary>
                     <label>Release Slug<span class="required">*</span></label>
                     <HelpPopover AccessibleLabel="What is a release slug?">
                         A release slug is the URL-friendly name that identifies this specific release.
@@ -120,12 +123,14 @@ else if (Contribution is not null)
                     </HelpPopover>
                     <SlugInput @ref="slugInput" class="form-control" @bind-Value="request.ReleaseSlug" CheckAvailability="CheckReleaseSlugAvailability" />
                     <ValidationMessage For="@(() => request.ReleaseSlug)" />
+                    </details>
                     @if (ReleaseNamingSuggestion is { } suggestion)
                     {
                         <ContributionNamingSuggestion EntityName="release"
                                                       NameLabel="title"
                                                       SuggestedName="@suggestion.SuggestedName"
                                                       SuggestedSlug="@suggestion.SuggestedSlug"
+                                                      ShowSlug="false"
                                                       OnApply="ApplyReleaseNamingSuggestion" />
                     }
                 </div>

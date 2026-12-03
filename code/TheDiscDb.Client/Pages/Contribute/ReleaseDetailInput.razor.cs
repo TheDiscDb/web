@@ -54,6 +54,16 @@ public partial class ReleaseDetailInput : CancellableComponentBase
     private GetDiscDetailByContentHashQuery ContentHashQuery { get; set; } = default!;
 
     private SlugInput? slugInput;
+    [Inject] private IContributionProgressService ProgressService { get; set; } = null!;
+    private bool beginner = true;
+    private bool manualSlug;
+    private bool ShowAdvancedSlug => !this.beginner || this.slugInput?.Status == SlugAvailability.Taken ||
+        (this.form != null && this.editContext?.GetValidationMessages(new FieldIdentifier(this.form, nameof(this.form.ReleaseSlug))).Any() == true);
+    private async Task SlugEdited(string value)
+    {
+        this.manualSlug = true;
+        await this.PersistReleaseDraftAsync();
+    }
 
     private readonly ContributionMutationRequestInput request = new ContributionMutationRequestInput
     {
@@ -89,7 +99,7 @@ public partial class ReleaseDetailInput : CancellableComponentBase
         ContributionInputGuard.GetNamingSuggestion(
             this.externalData?.Title,
             this.form?.ReleaseTitle,
-            this.form?.ReleaseSlug,
+            this.manualSlug ? "" : this.form?.ReleaseSlug,
             title => HttpUtility.UrlEncode(CreateSlug(title, GetReleaseSlugYear(title))));
     private static readonly System.Text.RegularExpressions.Regex AsinRegex = new(@"^\w{10}$", System.Text.RegularExpressions.RegexOptions.Compiled);
     private bool ImportFromAmazonDisabled => this.form?.AsinNotAvailable == true || !AsinRegex.IsMatch(this.request.Asin ?? string.Empty) || IsAmazonImportInProgress;
@@ -111,6 +121,8 @@ public partial class ReleaseDetailInput : CancellableComponentBase
 
     protected override async Task OnInitializedAsync()
     {
+        try { this.beginner = (await this.ProgressService.GetCapabilitiesAsync(this.CancellationToken)).ShowBeginnerGuidance; }
+        catch (HttpRequestException) { this.beginner = true; }
         this.form = new ReleaseDetailFormBindings(this.request);
         this.editContext = new EditContext(this.form);
         this.editContext.OnFieldChanged += this.OnReleaseFormFieldChanged;
@@ -214,6 +226,7 @@ public partial class ReleaseDetailInput : CancellableComponentBase
         this.request.BackImageUrl = saved.BackImageUrl;
         this.request.ReleaseTitle = saved.ReleaseTitle;
         this.request.ReleaseSlug = saved.ReleaseSlug;
+        this.manualSlug = saved.ManualSlug ?? !string.IsNullOrWhiteSpace(saved.ReleaseSlug);
         this.request.Locale = saved.Locale;
         this.request.RegionCode = saved.RegionCode;
         this.request.ReleaseDate = saved.ReleaseDate;
@@ -249,6 +262,7 @@ public partial class ReleaseDetailInput : CancellableComponentBase
             BackImageUrl = this.request.BackImageUrl,
             ReleaseTitle = this.request.ReleaseTitle ?? string.Empty,
             ReleaseSlug = this.request.ReleaseSlug ?? string.Empty,
+            ManualSlug = this.manualSlug,
             Locale = this.request.Locale ?? string.Empty,
             RegionCode = this.request.RegionCode ?? string.Empty,
             ReleaseDate = this.request.ReleaseDate,
@@ -325,6 +339,7 @@ public partial class ReleaseDetailInput : CancellableComponentBase
                     // Prefill release-level fields from the boxset so the user doesn't re-enter
                     // shared metadata. The user can edit anything before submit.
                     this.request.ReleaseSlug = boxset.Slug ?? string.Empty;
+                    this.manualSlug = true;
                     this.request.ReleaseTitle = boxset.Title ?? string.Empty;
                     if (boxset.ReleaseDate.HasValue)
                     {
@@ -429,6 +444,7 @@ public partial class ReleaseDetailInput : CancellableComponentBase
         if (string.IsNullOrWhiteSpace(this.form.ReleaseSlug) && !string.IsNullOrWhiteSpace(match.ReleaseSlug))
         {
             this.form.ReleaseSlug = match.ReleaseSlug;
+            this.manualSlug = true;
             applied = true;
         }
 
@@ -816,7 +832,8 @@ public partial class ReleaseDetailInput : CancellableComponentBase
             string title = args.Value.ToString()!;
             this.form!.ReleaseTitle = title;
 
-            this.request.ReleaseSlug = HttpUtility.UrlEncode(CreateSlug(title, GetReleaseSlugYear(title)));
+            if (!this.manualSlug)
+                this.request.ReleaseSlug = HttpUtility.UrlEncode(CreateSlug(title, GetReleaseSlugYear(title)));
             if (this.slugInput != null)
             {
                 await this.slugInput.RecheckAvailability(this.request.ReleaseSlug);
@@ -834,7 +851,8 @@ public partial class ReleaseDetailInput : CancellableComponentBase
         }
 
         this.form!.ReleaseTitle = suggestion.SuggestedName;
-        this.form.ReleaseSlug = suggestion.SuggestedSlug;
+        if (!this.manualSlug)
+            this.form.ReleaseSlug = suggestion.SuggestedSlug;
         if (this.slugInput != null)
         {
             await this.slugInput.RecheckAvailability(this.form.ReleaseSlug);
@@ -859,20 +877,6 @@ public partial class ReleaseDetailInput : CancellableComponentBase
             {
                 this.request.ReleaseDate = parsedDate;
                 this.releaseDate = parsedDate.ToString("MM-dd-yyyy");
-                if (!string.IsNullOrEmpty(request.ReleaseTitle))
-                {
-                    int? year = null;
-                    if (this.request.ReleaseDate.Year > 1980)
-                    {
-                        year = this.request.ReleaseDate.Year;
-                    }
-
-                    this.request.ReleaseSlug = CreateSlug(request.ReleaseTitle, year);
-                }
-                else
-                {
-                    this.request.ReleaseSlug = "";
-                }
             }
             else
             {
@@ -884,16 +888,11 @@ public partial class ReleaseDetailInput : CancellableComponentBase
         {
             this.releaseDate = string.Empty;
             this.request.ReleaseDate = DateTimeOffset.MinValue;
-            if (!string.IsNullOrEmpty(request.ReleaseTitle))
-            {
-                this.request.ReleaseSlug = CreateSlug(request.ReleaseTitle, year: null);
-            }
-            else
-            {
-                this.request.ReleaseSlug = "";
-            }
         }
 
+        if (!this.manualSlug)
+            this.request.ReleaseSlug = string.IsNullOrWhiteSpace(this.request.ReleaseTitle)
+                ? "" : CreateSlug(this.request.ReleaseTitle, this.GetReleaseSlugYear(this.request.ReleaseTitle));
         if (this.slugInput != null)
         {
             await this.slugInput.RecheckAvailability(this.request.ReleaseSlug);
@@ -985,7 +984,8 @@ public partial class ReleaseDetailInput : CancellableComponentBase
                 if (!string.IsNullOrEmpty(details.MediaFormat) && string.IsNullOrEmpty(this.request.ReleaseTitle))
                 {
                     this.request.ReleaseTitle = $"{details.ReleaseDate.Value.Year} {details.MediaFormat}";
-                    this.request.ReleaseSlug = this.request.ReleaseTitle.Slugify();
+                    if (!this.manualSlug)
+                        this.request.ReleaseSlug = this.request.ReleaseTitle.Slugify();
                     if (this.slugInput != null)
                     {
                         await this.slugInput.RecheckAvailability(this.request.ReleaseSlug);

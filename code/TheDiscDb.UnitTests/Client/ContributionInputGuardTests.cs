@@ -1,9 +1,48 @@
 using TheDiscDb.Client.Pages.Contribute;
+using System.Reflection;
+using Microsoft.AspNetCore.Components;
+using TheDiscDb.Client.Contributions;
 
 namespace TheDiscDb.UnitTests.Client;
 
 public class ContributionInputGuardTests
 {
+    [Test]
+    public async Task ReleaseNaming_AutomaticSlugFollowsTitleAndReleaseYear()
+    {
+        using var component = new ReleaseDetailInput();
+        var request = Prepare(component);
+        request.ReleaseDate = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        await Change(component, "ReleaseTitleChanged", "Blu-ray");
+        await Assert.That(request.ReleaseSlug).IsEqualTo("2024-blu-ray");
+        await Change(component, "ReleaseDateChanged", "July 1, 2025");
+        await Assert.That(request.ReleaseSlug).IsEqualTo("2025-blu-ray");
+        await Change(component, "ReleaseTitleChanged", "2025 4K UHD");
+        await Assert.That(request.ReleaseSlug).IsEqualTo("2025-4k-uhd");
+    }
+
+    [Test]
+    public async Task ReleaseNaming_AdvancedSlugSurvivesTitleAndDateChanges()
+    {
+        using var component = new ReleaseDetailInput();
+        var request = Prepare(component);
+        request.ReleaseSlug = "special-edition";
+        await (Task)typeof(ReleaseDetailInput).GetMethod("SlugEdited", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, ["special-edition"])!;
+        await Change(component, "ReleaseTitleChanged", "4K UHD + Blu-ray");
+        await Change(component, "ReleaseDateChanged", "July 1, 2025");
+        await Assert.That(request.ReleaseSlug).IsEqualTo("special-edition");
+    }
+
+    private static ContributionMutationRequestInput Prepare(ReleaseDetailInput component)
+    {
+        var request = (ContributionMutationRequestInput)typeof(ReleaseDetailInput).GetField("request", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(component)!;
+        typeof(ReleaseDetailInput).GetField("form", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(component, new ReleaseDetailFormBindings(request));
+        return request;
+    }
+
+    private static Task Change(ReleaseDetailInput component, string handler, string value) =>
+        (Task)typeof(ReleaseDetailInput).GetMethod(handler, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, [new ChangeEventArgs { Value = value }])!;
+
     [Test]
     public async Task GetNamingSuggestion_TitleAtStart_RemovesTitleAndSeparators()
     {

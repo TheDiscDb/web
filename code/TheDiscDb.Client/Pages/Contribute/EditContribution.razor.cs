@@ -45,12 +45,14 @@ public partial class EditContribution : CancellableComponentBase
     private SfUploader? backImageUploader;
 
     private SlugInput? slugInput;
+    [Inject] private TheDiscDb.Client.Services.IContributionProgressService ProgressService { get; set; } = null!;
+    private bool beginner = true;
     private string? externalId;
     private ContributionNamingSuggestion? ReleaseNamingSuggestion =>
         ContributionInputGuard.GetNamingSuggestion(
             this.Contribution?.Title,
             this.request.ReleaseTitle,
-            this.request.ReleaseSlug,
+            string.Empty,
             title => CreateReleaseSlug(title, this.request.ReleaseDate));
 
     private string frontImageUploadUrl => $"/api/contribute/{ContributionId}/images/front/upload";
@@ -63,6 +65,8 @@ public partial class EditContribution : CancellableComponentBase
 
     protected override async Task OnInitializedAsync()
     {
+        try { this.beginner = (await this.ProgressService.GetCapabilitiesAsync(this.CancellationToken)).ShowBeginnerGuidance; }
+        catch (HttpRequestException) { this.beginner = true; }
         var result = await ContributionClient.ContributionDiscs.ExecuteAsync(ContributionId!, this.CancellationToken);
         if (result != null && result.IsSuccessResult())
         {
@@ -214,7 +218,6 @@ public partial class EditContribution : CancellableComponentBase
     {
         string title = args.Value?.ToString() ?? string.Empty;
         this.request.ReleaseTitle = title;
-        this.request.ReleaseSlug = CreateReleaseSlug(title, this.request.ReleaseDate);
         if (this.slugInput != null)
         {
             await this.slugInput.RecheckAvailability(this.request.ReleaseSlug);
@@ -230,7 +233,6 @@ public partial class EditContribution : CancellableComponentBase
         }
 
         this.request.ReleaseTitle = suggestion.SuggestedName!;
-        this.request.ReleaseSlug = suggestion.SuggestedSlug!;
         if (this.slugInput != null)
         {
             await this.slugInput.RecheckAvailability(this.request.ReleaseSlug);

@@ -1,0 +1,14 @@
+@inherits CancellableComponentBase
+@if (this.needsRevision)
+{
+    <section class="alert alert-warning">
+        <strong>Changes requested</strong>
+        <p>This contribution still needs your attention. Reading the conversation or replying does not resubmit it.</p>
+        <a href="@this.DetailUrl">Continue editing</a>
+        @if (this.ShowConversationLink)
+        {
+            <a class="ms-2" href="@($"{this.DetailUrl}/messages")">View conversation</a>
+        }
+        <a class="ms-2" href="@($"{this.DetailUrl}/review")">Review and resubmit</a>
+    </section>
+}

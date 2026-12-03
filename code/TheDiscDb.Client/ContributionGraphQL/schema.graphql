@@ -1357,6 +1357,7 @@ enum ContributionHistoryType {
   DELETED
   ADMIN_MESSAGE
   USER_MESSAGE
+  SUBMISSION_REVIEW
 }
 
 enum UserMessageType {

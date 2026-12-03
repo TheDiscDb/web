@@ -38,17 +38,33 @@
                                class="form-control main-search-box" />
                     </form>
                 </div>
+                @if (isAuthenticated)
+                {
+                    <div class="navbar-nav d-lg-none">
+                        @if (this.UnfinishedCount > 0)
+                        {
+                            <a class="nav-link" href="/contribute/my">@this.UnfinishedMenuText</a>
+                        }
+                        <a class="nav-link" href="/contribute/my">My Contributions</a>
+                        <a class="nav-link" href="/messages">Messages @(this.hasUnreadMessages ? "(unread)" : "")</a>
+                    </div>
+                }
                 <div class="user-menu-container d-none d-lg-block">
                     @if (isAuthenticated)
                     {
                         <SfDropDownButton CssClass="e-flat user-menu-btn">
                             <ContentTemplate>
-                                <div class="user-avatar-wrapper" title="@(hasUnreadMessages ? "You have unread messages" : "")">
+                                <div class="user-avatar-wrapper" title="@this.AccountStatus">
                                     <div class="e-avatar e-avatar-circle image">@this.ShortName</div>
                                     @if (hasUnreadMessages)
                                     {
                                         <span class="unread-badge"></span>
                                     }
+                                    @if (this.UnfinishedCount > 0)
+                                    {
+                                        <span class="unfinished-badge"></span>
+                                    }
+                                    <span class="visually-hidden">Account menu. @this.AccountStatus</span>
                                 </div>
                             </ContentTemplate>
                             <DropDownButtonEvents ItemSelected="OnUserMenuItemSelected"></DropDownButtonEvents>
@@ -56,6 +72,10 @@
                                 <DropDownMenuItem Text="My Contributions" Id="my-contributions"></DropDownMenuItem>
                                 <DropDownMenuItem Text="My Changes" Id="my-changes"></DropDownMenuItem>
                                 <DropDownMenuItem Text="Messages" Id="messages"></DropDownMenuItem>
+                                @if (this.UnfinishedCount > 0)
+                                {
+                                    <DropDownMenuItem Text="@this.UnfinishedMenuText" Id="unfinished-contributions"></DropDownMenuItem>
+                                }
                                 <DropDownMenuItem Text="Logout" Id="logout"></DropDownMenuItem>
                             </DropDownMenuItems>
                         </SfDropDownButton>

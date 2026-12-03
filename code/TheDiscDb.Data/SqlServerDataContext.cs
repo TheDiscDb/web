@@ -141,6 +141,13 @@ public class SqlServerDataContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<ContributionSubmissionReview>().HasOne(r => r.Contribution)
+            .WithMany().HasForeignKey(r => r.ContributionId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ContributionSubmissionReview>().Property(r => r.DiscExplanation).HasMaxLength(2000);
+        modelBuilder.Entity<ContributionSubmissionReview>().Property(r => r.ExtrasExplanation).HasMaxLength(2000);
+        modelBuilder.Entity<ContributionSubmissionReview>().Property(r => r.ContentSignature).HasMaxLength(64);
+        modelBuilder.Entity<ContributionSubmissionReview>().HasIndex(r => new { r.ContributionId, r.Created });
+        modelBuilder.Entity<ContributorPolicyAudit>().HasIndex(r => new { r.UserId, r.Created });
 
         var mediaItem = modelBuilder.Entity<MediaItem>();
         mediaItem.HasKey(x => x.Id);
@@ -487,6 +494,8 @@ public class SqlServerDataContext : DbContext
     public DbSet<ReleaseGroup> ReleaseGroups { get; set; } = null!;
 
     public DbSet<TheDiscDbUser> Users { get; set; } = null!;
+    public DbSet<ContributionSubmissionReview> ContributionSubmissionReviews { get; set; } = null!;
+    public DbSet<ContributorPolicyAudit> ContributorPolicyAudits { get; set; } = null!;
     public DbSet<UserContribution> UserContributions { get; set; } = null!;
     public DbSet<UserContributionDisc> UserContributionDiscs { get; set; } = null!;
     public DbSet<UserContributionDiscItem> UserContributionDiscItems { get; set; } = null!;

@@ -16,6 +16,7 @@
     }
 
     <div class="contribute-layout contribution-discs-page">
+        <ContributionRevisionBanner ContributionId="@ContributionId" />
         <section class="contribute-hero compact">
             <h1>@Contribution.Title (@Contribution.Year)</h1>
             <p>Review the release summary, manage discs, and complete the submission when everything looks good.</p>
@@ -150,7 +151,7 @@
         <div class="cta-row split">
             <a class="btn btn-secondary" href="/contribute/@Contribution.MediaType!.ToLowerInvariant()">Back to release details</a>
             <a class="btn btn-outline-primary" href="/contribution/@ContributionId/messages">Messages</a>
-            <button class="btn btn-primary" @onclick="NavigateToReview" disabled="@IsCompleteButtonDisabled">Complete Contribution</button>
+            <button class="btn btn-primary" @onclick="NavigateToReview" disabled="@IsCompleteButtonDisabled">Review and submit</button>
         </div>
     </div>
 }
@@ -158,7 +159,16 @@ else
 {
     <div class="contribute-layout">
         <section class="contribute-hero compact">
-            <h1>Loading Contribution...</h1>
+            @if (this.isLoading)
+            {
+                <h1>Loading Contribution...</h1>
+            }
+            else
+            {
+                <h1>Contribution unavailable</h1>
+                <p>@(this.loadError ?? "This contribution is no longer available to your account. It may have been removed or changed.")</p>
+                <a class="btn btn-primary" href="/contribute/my">Return to your contributions</a>
+            }
         </section>
     </div>
 }

@@ -6,7 +6,10 @@
         {
             <span>
                 Suggested @NameLabel: <strong>@SuggestedName</strong>.
-                Suggested slug: <strong>@SuggestedSlug</strong>.
+                @if (this.ShowSlug)
+                {
+                    <span>Suggested slug: <strong>@SuggestedSlug</strong>.</span>
+                }
             </span>
         }
         else

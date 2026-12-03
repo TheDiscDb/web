@@ -39,7 +39,7 @@ public partial class ContributionMutations
         if (files is null || files.Count == 0)
         {
             throw new ArgumentException(
-                "At least one legacy hash file is required to identify the disc.",
+                "At least one hash format is required to identify the disc.",
                 nameof(files));
         }
 

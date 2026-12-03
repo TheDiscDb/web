@@ -1,0 +1,35 @@
+<section class="info-card">
+    <h2>Before you submit</h2>
+    <p>Help us review the whole release, not just its main movie. An honest explanation is welcome when something cannot be supplied.</p>
+    <label class="d-block mb-3">
+        <input type="checkbox" checked="@this.answers.IdentityConfirmed" @onchange="SetIdentity" />
+        I checked that this is the correct release and edition.
+    </label>
+    <a href="@($"{this.DetailUrl}/edit")">Check release details</a>
+    <label class="form-label" for="all-discs">I have included all discs in this release where possible, including DVDs in combo packs.</label>
+    <select id="all-discs" class="form-select mb-2" value="@Answer(this.answers.AllDiscsIncluded)" @onchange="SetDiscs">
+        <option value="">Choose an answer</option>
+        <option value="yes">Yes, all package discs are included</option>
+        <option value="no">Some discs are missing; I will explain</option>
+    </select>
+    @if (this.answers.AllDiscsIncluded == false)
+    {
+        <label for="disc-explanation">Which discs are missing, and why?</label>
+        <textarea id="disc-explanation" class="form-control mb-2" maxlength="2000" value="@this.answers.DiscExplanation" @oninput="SetDiscExplanation"></textarea>
+        <a href="@this.DetailUrl">Go back to add discs</a>
+    }
+    <label class="form-label d-block mt-3" for="extras-reviewed">I reviewed the bonus content and identified the special features where present.</label>
+    <select id="extras-reviewed" class="form-select mb-2" value="@Answer(this.answers.ExtrasReviewed)" @onchange="SetExtras">
+        <option value="">Choose an answer</option>
+        <option value="yes">Yes, the special features are identified</option>
+        <option value="no">Identification is unfinished, or there are no extras; I will explain</option>
+    </select>
+    @if (this.answers.ExtrasReviewed == false)
+    {
+        <label for="extras-explanation">What remains, or how did you check that no extras exist?</label>
+        <textarea id="extras-explanation" class="form-control mb-2" maxlength="2000" value="@this.answers.ExtrasExplanation" @oninput="SetExtrasExplanation"></textarea>
+        <a href="@this.DetailUrl">Return to disc identification</a>
+    }
+    <p class="mt-3">These answers go to the reviewer with this submission. They do not label an incomplete release as complete.</p>
+    <a href="/help/contributing#identifying-movie-content">Identification help</a>
+</section>

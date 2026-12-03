@@ -58,6 +58,7 @@
                         {
                             <span class="text-muted ms-2">from: @member.Disc.UserContribution.Title</span>
                             <span class="badge bg-secondary ms-1">@member.Disc.UserContribution.Status</span>
+                            <a class="ms-2" href="@($"/contribution/{IdEncoder.Encode(member.Disc.UserContribution.Id)}/review?PrepareForBoxset=true")">Review member contribution</a>
                         }
                         else
                         {
