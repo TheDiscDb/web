@@ -19,12 +19,20 @@ public class DiscItemReferenceItemHandler : ItemHandler<DiscItemReference>
         fromDatabase.Title = newValue.Title;
         fromDatabase.Type = newValue.Type;
 
-        if (fromDatabase.Chapters.Count == newValue.Chapters.Count)
+        if (fromDatabase.Chapters.Count == 0)
+        {
+            foreach (var chapter in newValue.Chapters)
+            {
+                fromDatabase.Chapters.Add(chapter);
+            }
+        }
+        else if (fromDatabase.Chapters.Count == newValue.Chapters.Count)
         {
             for (int i = 0; i < newValue.Chapters.Count; i++)
             {
                 fromDatabase.Chapters.ElementAt(i).Index = newValue.Chapters.ElementAt(i).Index;
                 fromDatabase.Chapters.ElementAt(i).Title = newValue.Chapters.ElementAt(i).Title;
+                fromDatabase.Chapters.ElementAt(i).StartSeconds = newValue.Chapters.ElementAt(i).StartSeconds;
             }
         }
     }

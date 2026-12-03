@@ -291,6 +291,7 @@ type Chapter {
   id: Int!
   index: Int!
   title: String
+  startSeconds: Float
 }
 
 input GroupSortInput {

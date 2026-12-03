@@ -673,6 +673,7 @@ type UserContributionChapter {
   id: Int!
   index: Int!
   title: String!
+  startSeconds: Float
   item: UserContributionDiscItem!
   encodedId: EncodedId! @cost(weight: "10")
 }
