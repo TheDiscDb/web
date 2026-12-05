@@ -152,9 +152,11 @@ The search calculates the existing disc content hash and links to matching movie
 series, and boxset releases, with front-cover thumbnails when available.
 Searching is public and does not upload video or generate a full manifest.
 When a folder scan matches a disc with missing identifiers, it automatically creates
-a pending suggested edit containing only the missing Disc ID and/or Matrix256
-fingerprint. Existing identifiers (including those stored on a shared disc's sibling
-release) are preserved, and identical pending suggestions are not submitted again.
+a suggested edit containing only the missing Disc ID and/or Matrix256 fingerprint,
+then automatically approves and applies it through the existing review flow.
+Validation conflicts remain for manual review. Existing identifiers (including those
+stored on a shared disc's sibling release) are preserved, and identical pending
+suggestions are not submitted again.
 Hash-only searches cannot backfill identifiers. Signed-in scans use the current user's
 ID; anonymous scans use `EditSuggestions:AnonymousDiscSearchUserId`, which defaults to
 `anonymous-disc-search`. This is a dedicated attribution ID, not a login account.
