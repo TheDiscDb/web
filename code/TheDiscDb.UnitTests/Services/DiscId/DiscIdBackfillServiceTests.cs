@@ -27,7 +27,7 @@ public class DiscIdBackfillServiceTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task DiscSearch_BackfillIsPendingAndAttributedToSignedInOrDefaultUser(bool signedIn)
+    public async Task DiscSearch_BackfillIsAppliedAndAttributedToSignedInOrDefaultUser(bool signedIn)
     {
         using var db = ChangeTestSeed.CreateDbContext();
         var seed = ChangeTestSeed.Seed(db);
@@ -48,9 +48,11 @@ public class DiscIdBackfillServiceTests
 
         var suggestion = await db.EditSuggestions.Include(s => s.Changes).SingleAsync();
         await Assert.That(suggestion.UserId).IsEqualTo(signedIn ? "signed-in-user" : "scan-submitter");
-        await Assert.That(suggestion.Status).IsEqualTo(EditSuggestionStatus.Pending);
+        await Assert.That(suggestion.Status).IsEqualTo(EditSuggestionStatus.Approved);
         var change = suggestion.Changes.Single();
-        await Assert.That(change.Status).IsEqualTo(EditSuggestionChangeStatus.Pending);
+        await Assert.That(change.Status).IsEqualTo(EditSuggestionChangeStatus.Applied);
+        await Assert.That(change.AppliedByUserId).IsEqualTo(suggestion.UserId);
+        await Assert.That(change.AppliedAt).IsNotNull();
         var proposed = JsonSerializer.Deserialize<DiscFieldsDetails>(change.ProposedJson, JsonOptions)!;
         await Assert.That(proposed.GlobalDiscId).IsEqualTo(DiscId);
         await Assert.That(proposed.Fingerprint).IsEqualTo(Fingerprint);
@@ -59,8 +61,16 @@ public class DiscIdBackfillServiceTests
         await Assert.That(proposed.Format).IsEqualTo(seed.ReleaseDisc.Format);
         await Assert.That(proposed.TargetEntityKey).IsEqualTo(
             $"{ChangeTestSeed.MediaItemSlug}/{ChangeTestSeed.ReleaseSlug}/{ChangeTestSeed.DiscSlug}");
-        await Assert.That(seed.ReleaseDisc.GlobalDiscId).IsNull();
-        await Assert.That(seed.ReleaseDisc.Fingerprint).IsNull();
+        db.ChangeTracker.Clear();
+        var persisted = await db.ReleaseDiscs.Include(rd => rd.Disc).SingleAsync();
+        await Assert.That(persisted.GlobalDiscId).IsEqualTo(DiscId);
+        await Assert.That(persisted.Fingerprint).IsEqualTo(Fingerprint);
+        await Assert.That(persisted.Name).IsEqualTo(seed.ReleaseDisc.Name);
+        await Assert.That(persisted.Format).IsEqualTo(seed.ReleaseDisc.Format);
+        await Assert.That(await db.EditSuggestionHistory.AnyAsync(h =>
+            h.SuggestionId == suggestion.Id && h.ChangeId == change.Id
+            && h.Type == EditSuggestionHistoryType.ChangeStatusChanged
+            && h.UserId == suggestion.UserId)).IsTrue();
     }
 
     [Test]
@@ -80,7 +90,8 @@ public class DiscIdBackfillServiceTests
         await Assert.That(changes.Count).IsEqualTo(2);
         var second = JsonSerializer.Deserialize<DiscFieldsDetails>(changes[1].ProposedJson, JsonOptions)!;
         await Assert.That(second.GlobalDiscId).IsEqualTo(DiscId);
-        await Assert.That(second.Fingerprint).IsNull();
+        await Assert.That(second.Fingerprint).IsEqualTo(Fingerprint);
+        await Assert.That(changes.All(c => c.Status == EditSuggestionChangeStatus.Applied)).IsTrue();
     }
 
     [Test]
@@ -107,6 +118,8 @@ public class DiscIdBackfillServiceTests
             var proposed = JsonSerializer.Deserialize<DiscFieldsDetails>(change.ProposedJson, JsonOptions)!;
             await Assert.That(proposed.GlobalDiscId).IsNull();
             await Assert.That(proposed.Fingerprint).IsEqualTo(Fingerprint);
+            await Assert.That(change.Status).IsEqualTo(EditSuggestionChangeStatus.Applied);
+            await Assert.That(seed.ReleaseDisc.Fingerprint).IsEqualTo(Fingerprint);
         }
         else
         {
@@ -128,7 +141,7 @@ public class DiscIdBackfillServiceTests
     }
 
     [Test]
-    public async Task DiscSearch_BoxsetSuggestionCanBeApprovedThroughExistingReviewFlow()
+    public async Task DiscSearch_BoxsetSuggestionIsAutomaticallyApplied()
     {
         using var db = ChangeTestSeed.CreateDbContext();
         var seed = ChangeTestSeed.Seed(db);
@@ -143,16 +156,38 @@ public class DiscIdBackfillServiceTests
         var proposed = JsonSerializer.Deserialize<DiscFieldsDetails>(change.ProposedJson, JsonOptions)!;
         await Assert.That(proposed.BoxsetSlug).IsEqualTo("collection");
         await Assert.That(proposed.MediaItemSlug).IsNull();
-        var factory = new ChangeFactory([new ChangeBuilder<DiscFieldsDetails>(
-            DiscFieldsUpdate.Key, (d, opts) => new DiscFieldsUpdate(d, opts))]);
-        var review = new EditSuggestionReviewService(db, factory, new EditSuggestionHistoryService(db));
-
-        await review.ApproveChangeAsync(suggestion.Id, change.Id, "admin", null, CancellationToken.None);
-
+        await Assert.That(suggestion.Status).IsEqualTo(EditSuggestionStatus.Approved);
         await Assert.That(change.Status).IsEqualTo(EditSuggestionChangeStatus.Applied);
         await Assert.That(seed.ReleaseDisc.GlobalDiscId).IsEqualTo(DiscId);
         await Assert.That(seed.ReleaseDisc.Fingerprint).IsEqualTo(Fingerprint);
         await Assert.That(seed.ReleaseDisc.Name).IsEqualTo("Original Disc Name");
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task DiscSearch_IdentifierOwnedByDifferentDiscRemainsConflicted(bool discIdConflict)
+    {
+        using var db = ChangeTestSeed.CreateDbContext();
+        var seed = ChangeTestSeed.Seed(db);
+        seed.Disc.ContentHash = ContentHash;
+        var other = AddMediaRelease(seed.MediaItem,
+            new Disc { ContentHash = "OTHER-HASH", Format = "Blu-ray" },
+            "other-release", "Other", 2020, "other-disc", 1, "Other",
+            discIdConflict ? DiscId : null);
+        other.Fingerprint = discIdConflict ? null : Fingerprint;
+        await db.SaveChangesAsync();
+
+        await Assert.That(await CreateService(db).SuggestMissingIdentifiersAsync(
+            "user", ContentHash, DiscId, Fingerprint)).IsTrue();
+
+        var change = await db.EditSuggestionChanges.SingleAsync();
+        await Assert.That(change.Status).IsEqualTo(EditSuggestionChangeStatus.Conflicted);
+        await Assert.That(change.ConflictReason).IsNotNull();
+        await Assert.That(seed.ReleaseDisc.GlobalDiscId).IsNull();
+        await Assert.That(seed.ReleaseDisc.Fingerprint).IsNull();
+        await Assert.That(other.GlobalDiscId).IsEqualTo(discIdConflict ? DiscId : null);
+        await Assert.That(other.Fingerprint).IsEqualTo(discIdConflict ? null : Fingerprint);
     }
 
     private static DiscIdBackfillService CreateService(SqlServerDataContext db)
