@@ -95,7 +95,7 @@ the default best-effort enumeration behavior.
 
 ## Local release builds
 
-Install the .NET 10 SDK and PowerShell 7.4 or newer. Run these commands from the
+Install the .NET 11 SDK selected by `global.json` and PowerShell 7.4 or newer. Run these commands from the
 web repository root:
 
 ```powershell

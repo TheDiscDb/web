@@ -1,0 +1,11 @@
+mutation MarkAllMessagesAsRead {
+  markAllMessagesAsRead {
+    boolean
+    errors {
+      code: __typename
+      ... on Error {
+        message
+      }
+    }
+  }
+}

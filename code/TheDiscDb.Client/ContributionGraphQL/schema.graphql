@@ -144,6 +144,7 @@ type ContributionMutations {
   attachDiscIdentifiers(input: AttachDiscIdentifiersInput!): AttachDiscIdentifiersPayload! @authorize @cost(weight: "10")
   sendAdminMessage(input: SendAdminMessageInput!): SendAdminMessagePayload! @authorize(policy: "Admin") @cost(weight: "10")
   sendUserMessage(input: SendUserMessageInput!): SendUserMessagePayload! @authorize @cost(weight: "10")
+  markAllMessagesAsRead: MarkAllMessagesAsReadPayload! @authorize @cost(weight: "10")
   markMessagesAsRead(input: MarkMessagesAsReadInput!): MarkMessagesAsReadPayload! @authorize @cost(weight: "10")
   markBoxsetMessagesAsRead(input: MarkBoxsetMessagesAsReadInput!): MarkBoxsetMessagesAsReadPayload! @authorize @cost(weight: "10")
   sendAdminBoxsetMessage(input: SendAdminBoxsetMessageInput!): SendAdminBoxsetMessagePayload! @authorize(policy: "Admin") @cost(weight: "10")
@@ -257,6 +258,11 @@ type CouldNotParseLogsError implements Error {
 type CreateContributionPayload {
   userContribution: UserContribution
   errors: [CreateContributionError!]
+}
+
+type MarkAllMessagesAsReadPayload {
+  boolean: Boolean
+  errors: [MarkAllMessagesAsReadError!]
 }
 
 type MarkMessagesAsReadPayload {
@@ -768,6 +774,8 @@ union HashDiscError = ContributionNotFoundError | AuthenticationError | InvalidI
 union SendAdminMessageError = ContributionNotFoundError | AuthenticationError
 
 union SendUserMessageError = ContributionNotFoundError | AuthenticationError | InvalidOwnershipError
+
+union MarkAllMessagesAsReadError = AuthenticationError
 
 union MarkMessagesAsReadError = AuthenticationError | ContributionNotFoundError | InvalidIdError | InvalidOwnershipError
 

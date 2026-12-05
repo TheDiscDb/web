@@ -554,7 +554,7 @@ public sealed class IntakeAdminService : IIntakeAdminService
     private async Task<IntakeRelease?> LoadReleaseForDeleteAsync(int id, CancellationToken cancellationToken)
     {
         IQueryable<IntakeRelease> query = database.Database.IsSqlServer()
-            ? database.IntakeReleases.FromSqlInterpolated(
+            ? database.IntakeReleases.FromSql(
                 $"SELECT * FROM [IntakeReleases] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
             : database.IntakeReleases.Where(item => item.Id == id);
 
@@ -583,7 +583,7 @@ public sealed class IntakeAdminService : IIntakeAdminService
         foreach (var discId in discIds)
         {
             await database.IntakeReleaseDiscs
-                .FromSqlInterpolated(
+                .FromSql(
                     $"SELECT * FROM [IntakeReleaseDiscs] WITH (UPDLOCK, HOLDLOCK) WHERE [IntakeDiscId] = {discId}")
                 .LoadAsync(cancellationToken);
         }
@@ -592,7 +592,7 @@ public sealed class IntakeAdminService : IIntakeAdminService
     private async Task<IntakeRelease?> LoadReleaseForDiscUpdateAsync(int id, CancellationToken cancellationToken)
     {
         IQueryable<IntakeRelease> query = database.Database.IsSqlServer()
-            ? database.IntakeReleases.FromSqlInterpolated(
+            ? database.IntakeReleases.FromSql(
                 $"SELECT * FROM [IntakeReleases] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
             : database.IntakeReleases.Where(item => item.Id == id);
 
@@ -612,11 +612,11 @@ public sealed class IntakeAdminService : IIntakeAdminService
         foreach (var discId in discIds)
         {
             await database.IntakeDiscs
-                .FromSqlInterpolated(
+                .FromSql(
                     $"SELECT * FROM [IntakeDiscs] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {discId}")
                 .LoadAsync(cancellationToken);
             await database.IntakeReleaseDiscs
-                .FromSqlInterpolated(
+                .FromSql(
                     $"SELECT * FROM [IntakeReleaseDiscs] WITH (UPDLOCK, HOLDLOCK) WHERE [IntakeDiscId] = {discId}")
                 .LoadAsync(cancellationToken);
         }
@@ -1048,11 +1048,11 @@ public sealed class IntakeAdminService : IIntakeAdminService
         }
 
         await database.IntakeReleases
-            .FromSqlInterpolated(
+            .FromSql(
                 $"SELECT * FROM [IntakeReleases] WITH (UPDLOCK, HOLDLOCK) WHERE [FrontImageLocation] = {location}")
             .LoadAsync(cancellationToken);
         await database.IntakeDiscEvidence
-            .FromSqlInterpolated(
+            .FromSql(
                 $"SELECT * FROM [IntakeDiscEvidence] WITH (UPDLOCK, HOLDLOCK) WHERE [Location] = {location}")
             .LoadAsync(cancellationToken);
     }

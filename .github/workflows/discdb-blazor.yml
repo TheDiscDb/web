@@ -3,7 +3,6 @@ on:
   workflow_dispatch:
 env:
   AZURE_WEBAPP_NAME: thediscdb
-  DOTNET_CORE_VERSION: 10.0.x
   RestoreConfigFile: ${{ github.workspace }}/nuget.ci.config
 permissions:
   id-token: write
@@ -17,7 +16,7 @@ jobs:
     - name: Setup .NET SDK
       uses: actions/setup-dotnet@v3
       with:
-        dotnet-version: ${{ env.DOTNET_CORE_VERSION }}
+        global-json-file: global.json
     - name: Restore
       run: dotnet restore "code/TheDiscDb/TheDiscDb.csproj"
     - name: Configure Six Labors license
@@ -35,7 +34,7 @@ jobs:
     - name: Build
       run: dotnet build "code/TheDiscDb/TheDiscDb.csproj" --configuration Release --no-restore
     - name: Test
-      run: dotnet test "code/TheDiscDb.UnitTests/TheDiscDb.UnitTests.csproj" --configuration Release
+      run: dotnet run --project "code/TheDiscDb.UnitTests/TheDiscDb.UnitTests.csproj" --configuration Release
     - name: Publish
       run: dotnet publish "code/TheDiscDb/TheDiscDb.csproj" --configuration Release --no-build --output publish
     - name: Remove Six Labors license

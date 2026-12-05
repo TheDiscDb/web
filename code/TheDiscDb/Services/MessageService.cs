@@ -14,6 +14,7 @@ public interface IMessageService
     Task<UserMessage> SendUserBoxsetMessageAsync(int boxsetId, string fromUserId, string message, CancellationToken cancellationToken = default);
     Task MarkContributionMessagesAsReadAsync(int contributionId, ClaimsPrincipal user, IReadOnlyCollection<int>? messageIds, CancellationToken cancellationToken = default);
     Task MarkBoxsetMessagesAsReadAsync(int boxsetId, ClaimsPrincipal user, IReadOnlyCollection<int>? messageIds, CancellationToken cancellationToken = default);
+    Task MarkAllMessagesAsReadAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default);
 }
 
 public class MessageService(
@@ -146,6 +147,28 @@ public class MessageService(
 
     public Task MarkBoxsetMessagesAsReadAsync(int boxsetId, ClaimsPrincipal user, IReadOnlyCollection<int>? messageIds, CancellationToken cancellationToken = default) =>
         this.MarkMessagesAsReadAsync(boxsetId, true, user, messageIds, cancellationToken);
+
+    public async Task MarkAllMessagesAsReadAsync(ClaimsPrincipal user, CancellationToken cancellationToken = default)
+    {
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (user.Identity?.IsAuthenticated != true || string.IsNullOrEmpty(userId))
+        {
+            throw new AuthenticationException("UserId not found");
+        }
+
+        await using var database = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var unread = await MessageAccess.Inbox(database.UserMessages, user)
+            .Where(e => e.IsUnread)
+            .Select(e => e.Message)
+            .ToListAsync(cancellationToken);
+
+        foreach (var message in unread)
+        {
+            message.IsRead = true;
+        }
+
+        await database.SaveChangesAsync(cancellationToken);
+    }
 
     private async Task MarkMessagesAsReadAsync(int threadId, bool isBoxset, ClaimsPrincipal user, IReadOnlyCollection<int>? messageIds, CancellationToken cancellationToken)
     {

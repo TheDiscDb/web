@@ -94,6 +94,7 @@ public sealed record DiscIdTargetCandidate(
 
 public interface IDiscIdBackfillService
 {
+    /// <summary>Submits and auto-applies missing identifiers; validation conflicts remain for review.</summary>
     Task<bool> SuggestMissingIdentifiersAsync(
         string userId,
         string contentHash,
@@ -158,7 +159,7 @@ public sealed class DiscIdBackfillService(
         if (transaction is not null)
         {
             // Serialize submissions for the same canonical disc across requests and app instances.
-            await database.Discs.FromSqlInterpolated(
+            await database.Discs.FromSql(
                 $"SELECT * FROM [Discs] WITH (UPDLOCK, HOLDLOCK) WHERE [ContentHash] = {contentHash}")
                 .LoadAsync(cancellationToken);
         }
@@ -217,12 +218,22 @@ public sealed class DiscIdBackfillService(
             GlobalDiscId = missingId ?? snapshot.GlobalDiscId,
             Fingerprint = missingFingerprint ?? snapshot.Fingerprint,
         };
-        await editSuggestionService.SubmitAsync(
+        var suggestion = await editSuggestionService.SubmitAsync(
             userId, EditSuggestionSource.Web, "Backfill missing disc identifiers from disc search",
             [new SubmitChangeInput(DiscFieldsUpdate.Key,
                 JsonSerializer.Serialize(proposed, JsonOptions),
                 JsonSerializer.Serialize(snapshot, JsonOptions))],
             cancellationToken);
+        var reviewedChange = await reviewService.ApproveChangeAsync(
+            suggestion.Id,
+            suggestion.Changes.Single().Id,
+            userId,
+            adminNote: "Auto-approved add-only disc search identifier backfill",
+            cancellationToken);
+        if (reviewedChange is null)
+        {
+            throw new InvalidOperationException("Disc search identifier backfill could not be reviewed.");
+        }
         if (transaction is not null)
         {
             await transaction.CommitAsync(cancellationToken);

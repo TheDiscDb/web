@@ -7,6 +7,17 @@ namespace TheDiscDb.GraphQL.Contribute.Mutations;
 public partial class ContributionMutations
 {
     [Error(typeof(AuthenticationException))]
+    [Authorize]
+    public async Task<bool> MarkAllMessagesAsRead(
+        IMessageService messageService,
+        CancellationToken cancellationToken)
+    {
+        var user = this.principal.Principal ?? throw new AuthenticationException("No user principal available.");
+        await messageService.MarkAllMessagesAsReadAsync(user, cancellationToken);
+        return true;
+    }
+
+    [Error(typeof(AuthenticationException))]
     [Error(typeof(ContributionNotFoundException))]
     [Error(typeof(InvalidIdException))]
     [Error(typeof(InvalidOwnershipException))]
