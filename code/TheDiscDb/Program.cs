@@ -184,6 +184,8 @@ builder.Services
     .DisableIntrospection(false)
     .TryAddTypeInterceptor<TitleItemProjectionTypeInterceptor>()
     .TryAddTypeInterceptor<ReleaseDiscProjectionTypeInterceptor>()
+    .AddDataLoader<ReleaseDiscMetadataDataLoader>()
+    .AddDataLoader<ReleaseDiscDetailsDataLoader>()
     .AddTypeExtension<TitleFileNameExtension>()
     .AddQueryType<Query>();
 

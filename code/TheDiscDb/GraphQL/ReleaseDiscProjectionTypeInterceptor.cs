@@ -1,4 +1,6 @@
 using HotChocolate.Configuration;
+using HotChocolate.Data.Filters.Expressions;
+using HotChocolate.Data.Sorting.Expressions;
 using HotChocolate.Resolvers;
 using HotChocolate.Types.Descriptors.Definitions;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +11,8 @@ namespace TheDiscDb.Data.GraphQL;
 
 public class ReleaseDiscProjectionTypeInterceptor : TypeInterceptor
 {
+    private const string LoadedDiscGraphKey = "ReleaseDiscLoadedGraph";
+
     public override void OnAfterInitialize(
         ITypeDiscoveryContext discoveryContext,
         DefinitionBase definition)
@@ -32,15 +36,37 @@ public class ReleaseDiscProjectionTypeInterceptor : TypeInterceptor
         ITypeCompletionContext completionContext,
         DefinitionBase definition)
     {
-        if (definition is not ObjectTypeDefinition typeDef
-            || typeDef.RuntimeType != typeof(ReleaseDisc))
+        if (definition is not ObjectTypeDefinition typeDef)
         {
             return;
         }
 
-        SetResolver(typeDef, "format", static d => d.Disc?.Format);
-        SetResolver(typeDef, "contentHash", static d => d.Disc?.ContentHash);
-        SetResolver(typeDef, "titles", static d => d.Disc?.Titles ?? Array.Empty<Title>());
+        if (typeDef.RuntimeType == typeof(Title))
+        {
+            AddLoadedCollectionMiddleware(typeDef, "tracks");
+            return;
+        }
+
+        if (typeDef.RuntimeType == typeof(DiscItemReference))
+        {
+            AddLoadedCollectionMiddleware(typeDef, "chapters");
+            return;
+        }
+
+        if (typeDef.RuntimeType == typeof(Disc))
+        {
+            AddLoadedCollectionMiddleware(typeDef, "titles");
+            return;
+        }
+
+        if (typeDef.RuntimeType != typeof(ReleaseDisc))
+        {
+            return;
+        }
+
+        SetMetadataResolver(typeDef, "format", static d => d.Format);
+        SetMetadataResolver(typeDef, "contentHash", static d => d.ContentHash);
+        SetTitlesResolver(typeDef);
         SetGlobalDiscIdResolver(typeDef);
         SetFingerprintResolver(typeDef);
     }
@@ -115,10 +141,10 @@ public class ReleaseDiscProjectionTypeInterceptor : TypeInterceptor
         };
     }
 
-    private static void SetResolver<TValue>(
+    private static void SetMetadataResolver(
         ObjectTypeDefinition typeDef,
         string fieldName,
-        Func<ReleaseDisc, TValue> getValue)
+        Func<DiscMetadata, string?> getValue)
     {
         var field = typeDef.Fields.FirstOrDefault(f => f.Name == fieldName);
         if (field is null)
@@ -130,28 +156,77 @@ public class ReleaseDiscProjectionTypeInterceptor : TypeInterceptor
         field.Resolver = async context =>
         {
             var releaseDisc = context.Parent<ReleaseDisc>();
-            await EnsureDiscLoadedAsync(releaseDisc, context);
-            return getValue(releaseDisc);
+            if (releaseDisc.Disc is { } disc)
+            {
+                return getValue(new DiscMetadata(disc.Id, disc.Format, disc.ContentHash));
+            }
+
+            if (releaseDisc.DiscId <= 0)
+            {
+                return null;
+            }
+
+            var loader = context.DataLoader<ReleaseDiscMetadataDataLoader>();
+            var loaded = await loader.LoadAsync(releaseDisc.DiscId, context.RequestAborted);
+            return loaded is null ? null : getValue(loaded);
         };
     }
 
-    private static async ValueTask EnsureDiscLoadedAsync(
-        ReleaseDisc releaseDisc,
-        IResolverContext context)
+    private static void SetTitlesResolver(ObjectTypeDefinition typeDef)
     {
-        if (releaseDisc.Disc != null || releaseDisc.DiscId <= 0)
+        var field = typeDef.Fields.FirstOrDefault(f => f.Name == "titles");
+        if (field is null)
         {
             return;
         }
 
-        var dbFactory = context.Service<IDbContextFactory<SqlServerDataContext>>();
-        await using var db = dbFactory.CreateDbContext();
-        releaseDisc.Disc = await db.Discs
-            .Include(d => d.Titles)
-            .ThenInclude(t => t.Item!)
-            .ThenInclude(i => i.Chapters)
-            .Include(d => d.Titles)
-            .ThenInclude(t => t.Tracks)
-            .FirstOrDefaultAsync(d => d.Id == releaseDisc.DiscId, context.RequestAborted);
+        AddLoadedCollectionMiddleware(typeDef, "titles", startsLoadedGraph: true);
+        field.PureResolver = null;
+        field.Resolver = async context =>
+        {
+            var releaseDisc = context.Parent<ReleaseDisc>();
+            if (releaseDisc.Disc is { } disc)
+            {
+                return disc.Titles;
+            }
+
+            if (releaseDisc.DiscId <= 0)
+            {
+                return Array.Empty<Title>();
+            }
+
+            var loader = context.DataLoader<ReleaseDiscDetailsDataLoader>();
+            var loaded = await loader.LoadAsync(releaseDisc.DiscId, context.RequestAborted);
+            return loaded?.Titles ?? Array.Empty<Title>();
+        };
+    }
+
+    private static void AddLoadedCollectionMiddleware(
+        ObjectTypeDefinition typeDef, string fieldName, bool startsLoadedGraph = false)
+    {
+        var field = typeDef.Fields.FirstOrDefault(f => f.Name == fieldName);
+        if (field is null)
+        {
+            return;
+        }
+
+        // These collections bypass projection, including its inherited "already applied" flags.
+        field.MiddlewareDefinitions.Insert(0, new FieldMiddlewareDefinition(
+            next => async context =>
+            {
+                if (startsLoadedGraph)
+                {
+                    context.SetScopedState(LoadedDiscGraphKey, true);
+                }
+
+                if (context.GetScopedStateOrDefault<bool>(LoadedDiscGraphKey))
+                {
+                    context.SetLocalState(QueryableFilterProvider.SkipFilteringKey, false);
+                    context.SetLocalState(QueryableSortProvider.SkipSortingKey, false);
+                }
+
+                await next(context);
+            },
+            key: "ReleaseDiscCollectionArguments"));
     }
 }

@@ -140,6 +140,25 @@ imports retain their existing batch size. The admin rebuild endpoint still runs
 synchronously and deletes/recreates the active index before uploading documents;
 avoid concurrent rebuilds and check the returned success/error summary.
 
+### GraphQL disc loading
+
+Release discs reference shared canonical discs. The public GraphQL schema retains
+`format`, `contentHash`, and `titles` on release discs, but metadata-only selections
+do not load titles, chapters, or tracks. Separate DataLoaders batch canonical disc
+IDs and reuse results only within the current request.
+
+Title details use untracked, identity-resolving split queries to avoid multiplying
+chapter rows by track rows. Collection filters and sorting are applied to the
+loaded graph independently for each selection, including aliases. There is no
+cross-request disc cache; subsequent requests observe database updates.
+
+The focused relational cases are in `ReleaseDiscProjectionTypeInterceptorTests`.
+Run them and the existing GraphQL compatibility cases from the repository root:
+
+```powershell
+dotnet run --project code\TheDiscDb.UnitTests -- --treenode-filter "/*/TheDiscDb.UnitTests.GraphQL/*/*"
+```
+
 ---
 
 ## Search by disc
