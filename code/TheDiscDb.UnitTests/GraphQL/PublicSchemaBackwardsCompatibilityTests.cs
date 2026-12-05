@@ -83,6 +83,8 @@ public class PublicSchemaBackwardsCompatibilityTests
             .RegisterDbContextFactory<SqlServerDataContext>()
             .TryAddTypeInterceptor<TitleItemProjectionTypeInterceptor>()
             .TryAddTypeInterceptor<ReleaseDiscProjectionTypeInterceptor>()
+            .AddDataLoader<ReleaseDiscMetadataDataLoader>()
+            .AddDataLoader<ReleaseDiscDetailsDataLoader>()
             .AddTypeExtension<TitleFileNameExtension>()
             .AddQueryType<Query>();
 
