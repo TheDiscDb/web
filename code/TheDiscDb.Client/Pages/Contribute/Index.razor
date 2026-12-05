@@ -38,14 +38,14 @@
                 </ButtonContent>
             </DiscScanStart>
         }
-        else
-        {
-            <div class="cta-row">
+        <div class="cta-row">
+            @if (!DiscFirstFlow)
+            {
                 <a class="btn btn-primary" href="/contribute/Movie">Contribute a Movie</a>
                 <a class="btn btn-primary" href="/contribute/Series">Contribute a Series / TV Show</a>
-                <a class="btn btn-secondary" href="/contribute/boxset/create">Create a Boxset</a>
-            </div>
-        }
+            }
+            <a class="btn btn-secondary" href="/contribute/boxset/create">Create Boxset</a>
+        </div>
         <p class="contribute-start-help">
             You’ll need a disc drive, @(DiscFirstFlow ? "a current desktop browser" : "MakeMKV"), and the release’s UPC, ASIN, release date, and cover images.
             <a href="/help/contributing#what-youll-need">See what you’ll need</a> or
