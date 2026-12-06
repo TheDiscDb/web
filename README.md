@@ -159,6 +159,20 @@ Run them and the existing GraphQL compatibility cases from the repository root:
 dotnet run --project code\TheDiscDb.UnitTests -- --treenode-filter "/*/TheDiscDb.UnitTests.GraphQL/*/*"
 ```
 
+### Sitemap generation
+
+Sitemaps stream untracked projections of URL fields instead of loading complete
+media, release, disc, and title entities. Only mapped titles contribute title
+URLs; shared canonical discs still produce URLs for each owning release.
+Existing categories, URL formatting, priorities, and 50,000-URL pagination remain.
+
+The 15-minute caches stay separate by host. Cache misses are serialized within
+each application instance and rechecked before rebuilding, so concurrent index,
+category, or groups requests do not launch duplicate database scans. Failed or
+cancelled builds are not cached; cancelling a waiting request does not cancel
+the active request's build. XML responses avoid the additional full-document
+byte-array and memory-stream copies.
+
 ---
 
 ## Search by disc

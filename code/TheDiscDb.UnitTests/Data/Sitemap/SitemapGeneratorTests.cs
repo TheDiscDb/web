@@ -1,6 +1,9 @@
 namespace TheDiscDb.UnitTests.Data.Sitemap;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using System.Data.Common;
 using TheDiscDb.InputModels;
 using TheDiscDb.Web.Data;
 using TheDiscDb.Web.Sitemap;
@@ -173,4 +176,122 @@ public class SitemapGeneratorTests
             }
         }
     }
+
+        [Test]
+        public async Task BuildByCategory_ProjectsOnlyUrlFields_AndPreservesSharedDiscUrls()
+        {
+            await using var connection = new SqliteConnection("Data Source=:memory:");
+            await connection.OpenAsync();
+            var recorder = new QueryRecorder();
+            var options = new DbContextOptionsBuilder<SqlServerDataContext>()
+                .UseSqlite(connection).AddInterceptors(recorder).Options;
+            var factory = new RelationalDbContextFactory(options);
+            await using (var db = factory.CreateDbContext())
+            {
+                // SQL Server-only types on unrelated tables need SQLite equivalents.
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript()
+                    .Replace("nvarchar(max)", "TEXT", StringComparison.Ordinal));
+                var movie = SeedMediaItem(db, "Movie", "The-Movie");
+                var firstRelease = movie.Releases.Single();
+                var firstDisc = firstRelease.Discs.Single();
+                firstDisc.Slug = null;
+                firstDisc.Index = 7;
+                var canonical = firstDisc.Disc!;
+                canonical.Titles.Add(new Title
+                {
+                    SourceFile = "00002(1).MPLS",
+                    Item = new DiscItemReference { Title = "Extra" },
+                });
+                canonical.Titles.Add(new Title { Item = new DiscItemReference { Title = "Empty source" } });
+                canonical.Titles.Add(new Title { SourceFile = "ignored.mpls", Comment = new string('x', 10_000) });
+                movie.Releases.Add(new Release
+                {
+                    Slug = "Release-Two",
+                    Discs = new List<ReleaseDisc> { new() { Slug = "Shared", Disc = canonical } },
+                });
+                db.BoxSets.Add(new Boxset
+                {
+                    Slug = "Box-Set",
+                    Release = new Release
+                    {
+                        Slug = "Box-Release",
+                        Discs = new List<ReleaseDisc> { new() { Index = 0, Slug = "", Disc = canonical } },
+                    },
+                });
+                SeedMediaItem(db, "Series", "The-Series");
+                db.MediaItems.Add(new MediaItem { Type = "Other", Slug = "Empty-Parent" });
+                var contributor = new Contributor { Name = "Name & Space" };
+                contributor.Releases.Add(firstRelease);
+                db.Contributors.Add(contributor);
+                await db.SaveChangesAsync();
+            }
+            recorder.Commands.Clear();
+            recorder.MaximumTrackedEntities = 0;
+
+            var generator = new SitemapGenerator(factory);
+            var categories = await generator.BuildByCategory(SiteBase);
+            var movieTitles = categories[SitemapCategories.MoviesTitles].Select(node => node.Url).ToArray();
+            await Assert.That(movieTitles.Length).IsEqualTo(6);
+            foreach (var discPath in new[] { "release-one/discs/7", "release-two/discs/shared" })
+            {
+                var prefix = $"{SiteBase}/movie/the-movie/releases/{discPath}/";
+                await Assert.That(movieTitles).Contains(prefix + "00001/mpls");
+                await Assert.That(movieTitles).Contains(prefix + "00002[1]/mpls");
+                await Assert.That(movieTitles).Contains(prefix);
+            }
+            await Assert.That(categories[SitemapCategories.Movies].Count).IsEqualTo(2);
+            await Assert.That(categories[SitemapCategories.SeriesTitles].Single().Url)
+                .IsEqualTo($"{SiteBase}/series/the-series/releases/release-one/discs/disc-one/00001/mpls");
+            var boxsetUrls = categories[SitemapCategories.Boxsets].Select(node => node.Url).ToArray();
+            await Assert.That(boxsetUrls.Length).IsEqualTo(5);
+            await Assert.That(boxsetUrls).Contains($"{SiteBase}/boxset/box-set");
+            await Assert.That(boxsetUrls).Contains($"{SiteBase}/boxset/box-set/releases/box-release/discs/0/00002[1]/mpls");
+            await Assert.That(categories[SitemapCategories.Leaderboard].Select(node => node.Url).ToArray())
+                .Contains($"{SiteBase}/contributedby/name%20%26%20space");
+            await Assert.That(recorder.Commands.Count).IsEqualTo(8);
+            await Assert.That(recorder.MaximumTrackedEntities).IsEqualTo(0);
+            var sql = string.Join("\n", recorder.Commands);
+            await Assert.That(sql).DoesNotContain("\"Comment\"");
+            await Assert.That(sql).DoesNotContain("\"Format\"");
+            await Assert.That(sql).DoesNotContain("\"Duration\"");
+            await Assert.That(sql).DoesNotContain("\"Chapters\"");
+            await Assert.That(sql).DoesNotContain("\"Tracks\"");
+
+            recorder.Commands.Clear();
+            await generator.BuildGroupsMap(SiteBase);
+            await Assert.That(recorder.Commands.Count).IsEqualTo(1);
+            await Assert.That(recorder.Commands.Single()).Contains("\"Slug\"");
+        }
+
+        private sealed class RelationalDbContextFactory(DbContextOptions<SqlServerDataContext> options) : IDbContextFactory<SqlServerDataContext>
+        {
+            public SqlServerDataContext CreateDbContext() => new(options);
+        }
+
+        private sealed class QueryRecorder : DbCommandInterceptor
+        {
+            public List<string> Commands { get; } = new();
+            public int MaximumTrackedEntities { get; set; }
+
+            private void Record(DbCommand command, CommandEventData eventData)
+            {
+                Commands.Add(command.CommandText);
+                MaximumTrackedEntities = Math.Max(MaximumTrackedEntities, eventData.Context!.ChangeTracker.Entries().Count());
+            }
+
+            public override InterceptionResult<DbDataReader> ReaderExecuting(
+                DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+            {
+                Record(command, eventData);
+                return result;
+            }
+
+            public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+                DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+                CancellationToken cancellationToken = default)
+            {
+                Record(command, eventData);
+                return ValueTask.FromResult(result);
+            }
+        }
 }
