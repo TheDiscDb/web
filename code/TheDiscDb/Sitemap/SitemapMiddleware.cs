@@ -2,10 +2,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
@@ -24,6 +24,7 @@ public class SitemapMiddleware
     private readonly RequestDelegate next;
     private readonly SitemapGenerator generator;
     private readonly IMemoryCache cache;
+    private readonly SemaphoreSlim buildLock = new(1, 1);
 
     public SitemapMiddleware(RequestDelegate next, SitemapGenerator generator, IMemoryCache cache)
     {
@@ -64,11 +65,9 @@ public class SitemapMiddleware
     private async Task<SitemapCacheEntry> GetOrBuildSitemapCacheAsync(HttpContext context)
     {
         string cacheKey = $"sitemap-pages-{context.Request.Host}";
-        SitemapCacheEntry? cacheEntry = await this.cache.GetOrCreateAsync(cacheKey, async entry =>
+        return await this.GetOrBuildAsync(cacheKey, context, async () =>
         {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15);
-
-            var categories = await this.generator.BuildByCategory(this.GetSiteBaseUrl(context.Request));
+            var categories = await this.generator.BuildByCategory(this.GetSiteBaseUrl(context.Request), context.RequestAborted);
 
             var pagesByStem = new Dictionary<string, IReadOnlyList<SitemapNode>>(StringComparer.OrdinalIgnoreCase);
             var orderedStems = new List<string>();
@@ -88,8 +87,32 @@ public class SitemapMiddleware
 
             return new SitemapCacheEntry(pagesByStem, orderedStems);
         });
+    }
 
-        return cacheEntry ?? new SitemapCacheEntry(new Dictionary<string, IReadOnlyList<SitemapNode>>(), Array.Empty<string>());
+    private async Task<T> GetOrBuildAsync<T>(string cacheKey, HttpContext context, Func<Task<T>> build) where T : class
+    {
+        if (this.cache.TryGetValue<T>(cacheKey, out var cached) && cached != null)
+        {
+            return cached;
+        }
+
+        // Cache factories are not single-flight; serialize misses and recheck after waiting.
+        await this.buildLock.WaitAsync(context.RequestAborted);
+        try
+        {
+            if (this.cache.TryGetValue<T>(cacheKey, out cached) && cached != null)
+            {
+                return cached;
+            }
+
+            var result = await build();
+            this.cache.Set(cacheKey, result, TimeSpan.FromMinutes(15));
+            return result;
+        }
+        finally
+        {
+            this.buildLock.Release();
+        }
     }
 
     private async Task WriteSitemapIndexAsync(HttpContext context)
@@ -116,17 +139,13 @@ public class SitemapMiddleware
     private async Task WriteGroupsSitemapAsync(HttpContext context)
     {
         string cacheKey = $"groups-sitemap-{context.Request.Host}";
-        string? xml = await this.cache.GetOrCreateAsync(cacheKey, async entry =>
+        string xml = await this.GetOrBuildAsync(cacheKey, context, async () =>
         {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15);
-            IEnumerable<SitemapNode> validUrls = await this.generator.BuildGroupsMap(this.GetSiteBaseUrl(context.Request));
+            IEnumerable<SitemapNode> validUrls = await this.generator.BuildGroupsMap(this.GetSiteBaseUrl(context.Request), context.RequestAborted);
             return BuildSitemapXml(validUrls);
         });
 
-        if (xml != null)
-        {
-            await WriteStringContentAsync(context, xml, "application/xml");
-        }
+        await WriteStringContentAsync(context, xml, "application/xml");
     }
 
     private static string BuildSitemapXml(IEnumerable<SitemapNode> nodes)
@@ -240,16 +259,9 @@ public class SitemapMiddleware
 
     private static async Task WriteStringContentAsync(HttpContext context, string content, string contentType)
     {
-        Stream body = context.Response.Body;
         context.Response.StatusCode = 200;
         context.Response.ContentType = contentType;
-        using (MemoryStream memoryStream = new MemoryStream())
-        {
-            byte[] bytes = Encoding.UTF8.GetBytes(content);
-            memoryStream.Write(bytes, 0, bytes.Length);
-            memoryStream.Seek(0L, 0);
-            await memoryStream.CopyToAsync(body, bytes.Length);
-        }
+        await context.Response.WriteAsync(content, context.RequestAborted);
     }
 
     private string GetSiteBaseUrl(HttpRequest request)

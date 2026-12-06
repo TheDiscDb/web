@@ -57,11 +57,16 @@ public static class DiscExtensions
 {
     public static string SlugOrIndex(this IDisc disc)
     {
-        if (!string.IsNullOrEmpty(disc.Slug))
+        return SlugOrIndex(disc.Slug, disc.Index);
+    }
+
+    public static string SlugOrIndex(string? slug, int index)
+    {
+        if (!string.IsNullOrEmpty(slug))
         {
-            return disc.Slug;
+            return slug;
         }
 
-        return disc.Index.ToString();
+        return index.ToString();
     }
 }

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using TheDiscDb.InputModels;
 using TheDiscDb.Web.Data;
@@ -21,41 +22,41 @@ public class SitemapGenerator
     // child sitemap per category and keep each comfortably under Google's 50,000-URL
     // per-sitemap limit. Discs and titles are split into their own categories because,
     // combined, they already approach that limit for the larger media types.
-    public async Task<IReadOnlyDictionary<string, IReadOnlyList<SitemapNode>>> BuildByCategory(string siteBase)
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<SitemapNode>>> BuildByCategory(string siteBase, CancellationToken cancellationToken = default)
     {
         var buckets = SitemapCategories.All.ToDictionary(c => c, c => new HashSet<SitemapNode>());
 
-        using (var dbContext = this.dbFactory.CreateDbContext())
+        await using (var dbContext = await this.dbFactory.CreateDbContextAsync(cancellationToken))
         {
-            await this.GenerateMediaItemUrls(siteBase, dbContext, buckets);
-            await this.GenerateBoxsetUrls(siteBase, dbContext, buckets[SitemapCategories.Boxsets]);
-            await this.GenerateLeaderboardUrls(siteBase, dbContext, buckets[SitemapCategories.Leaderboard]);
-            //await this.GenerateGroupUrls(siteBase, dbContext, nodes);
+            await this.GenerateMediaItemUrls(siteBase, dbContext, buckets, cancellationToken);
+            await this.GenerateBoxsetUrls(siteBase, dbContext, buckets[SitemapCategories.Boxsets], cancellationToken);
+            await this.GenerateLeaderboardUrls(siteBase, dbContext, buckets[SitemapCategories.Leaderboard], cancellationToken);
         }
 
         return buckets.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<SitemapNode>)kv.Value.ToList());
     }
 
-    public async Task<IEnumerable<SitemapNode>> BuildGroupsMap(string siteBase)
+    public async Task<IEnumerable<SitemapNode>> BuildGroupsMap(string siteBase, CancellationToken cancellationToken = default)
     {
         var nodes = new HashSet<SitemapNode>();
 
-        using (var dbContext = this.dbFactory.CreateDbContext())
+        await using (var dbContext = await this.dbFactory.CreateDbContextAsync(cancellationToken))
         {
-            await this.GenerateGroupUrls(siteBase, dbContext, nodes);
+            await this.GenerateGroupUrls(siteBase, dbContext, nodes, cancellationToken);
         }
 
         return nodes;
     }
 
-    private async Task GenerateLeaderboardUrls(string siteBase, SqlServerDataContext dbContext, ICollection<SitemapNode> results)
+    private async Task GenerateLeaderboardUrls(string siteBase, SqlServerDataContext dbContext, ICollection<SitemapNode> results, CancellationToken cancellationToken)
     {
         results.Add(CreateSitemapNode(siteBase, "/leaderboard", SitemapFrequency.Weekly, priority: 0.7));
 
         var contributors = await dbContext.Contributors
+            .AsNoTracking()
             .Where(c => c.Releases.Any())
             .Select(c => c.Name)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         foreach (var name in contributors)
         {
@@ -67,107 +68,136 @@ public class SitemapGenerator
         }
     }
 
-    private async Task GenerateGroupUrls(string siteBase, SqlServerDataContext dbContext, ICollection<SitemapNode> results)
+    private async Task GenerateGroupUrls(string siteBase, SqlServerDataContext dbContext, ICollection<SitemapNode> results, CancellationToken cancellationToken)
     {
-        var groups = dbContext.Groups.AsAsyncEnumerable();
-        await foreach (var group in groups)
+        var groups = dbContext.Groups.AsNoTracking().Select(group => group.Slug).AsAsyncEnumerable();
+        await foreach (var slug in groups.WithCancellation(cancellationToken))
         {
-            string relativeUrl = $"/g/{group.Slug}";
+            string relativeUrl = $"/g/{slug}";
             results.Add(CreateSitemapNode(siteBase, relativeUrl));
         }
     }
 
-    private async Task GenerateMediaItemUrls(string siteBase, SqlServerDataContext dbContext, IReadOnlyDictionary<string, HashSet<SitemapNode>> buckets)
+    private async Task GenerateMediaItemUrls(string siteBase, SqlServerDataContext dbContext, IReadOnlyDictionary<string, HashSet<SitemapNode>> buckets, CancellationToken cancellationToken)
     {
         var mediaItems = dbContext.MediaItems
-            .Include(p => p.Releases)
-            .ThenInclude(r => r.Discs)
-            .ThenInclude(d => d.Disc!)
-            .ThenInclude(d => d.Titles)
-            .ThenInclude(t => t.Item)
+            .AsNoTracking()
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.Type, item.Slug })
             .AsAsyncEnumerable();
 
-        await foreach (var item in mediaItems)
+        await foreach (var item in mediaItems.WithCancellation(cancellationToken))
         {
-            // Only "Movie" and "Series" exist today (see TheDiscDb.InputModels.Movie/Series);
-            // anything else falls back to the movie buckets rather than being dropped.
-            bool isSeries = string.Equals(item.Type, "Series", StringComparison.OrdinalIgnoreCase);
-            var topBucket = buckets[isSeries ? SitemapCategories.Series : SitemapCategories.Movies];
-            var releasesBucket = buckets[isSeries ? SitemapCategories.SeriesReleases : SitemapCategories.MoviesReleases];
-            var discsBucket = buckets[isSeries ? SitemapCategories.SeriesDiscs : SitemapCategories.MoviesDiscs];
-            var titlesBucket = buckets[isSeries ? SitemapCategories.SeriesTitles : SitemapCategories.MoviesTitles];
+            var bucket = GetMediaBucket(buckets, item.Type, SitemapCategories.Movies, SitemapCategories.Series);
+            bucket.Add(CreateSitemapNode(siteBase, $"/{item.Type}/{item.Slug}", priority: 1));
+        }
 
-            string relativeUrl = $"/{item.Type}/{item.Slug}";
-            topBucket.Add(CreateSitemapNode(siteBase, relativeUrl, priority: 1));
+        var releases = dbContext.Releases.AsNoTracking()
+            .Where(release => release.MediaItem != null)
+            .OrderBy(release => release.MediaItem!.Id).ThenBy(release => release.Id)
+            .Select(release => new { release.MediaItem!.Type, MediaSlug = release.MediaItem.Slug, ReleaseSlug = release.Slug })
+            .AsAsyncEnumerable();
+        await foreach (var release in releases.WithCancellation(cancellationToken))
+        {
+            var bucket = GetMediaBucket(buckets, release.Type, SitemapCategories.MoviesReleases, SitemapCategories.SeriesReleases);
+            bucket.Add(CreateSitemapNode(siteBase, $"/{release.Type}/{release.MediaSlug}/releases/{release.ReleaseSlug}"));
+        }
 
-            foreach (var release in item.Releases)
+        var mediaDiscs = dbContext.ReleaseDiscs.AsNoTracking()
+            .Where(disc => disc.Release != null && disc.Release.MediaItem != null);
+        var discs = mediaDiscs
+            .OrderBy(disc => disc.Release!.MediaItem!.Id).ThenBy(disc => disc.ReleaseId).ThenBy(disc => disc.Id)
+            .Select(disc => new { disc.Release!.MediaItem!.Type, MediaSlug = disc.Release.MediaItem.Slug, ReleaseSlug = disc.Release.Slug, disc.Slug, disc.Index })
+            .AsAsyncEnumerable();
+        await foreach (var disc in discs.WithCancellation(cancellationToken))
+        {
+            var bucket = GetMediaBucket(buckets, disc.Type, SitemapCategories.MoviesDiscs, SitemapCategories.SeriesDiscs);
+            bucket.Add(CreateSitemapNode(siteBase, $"/{disc.Type}/{disc.MediaSlug}/releases/{disc.ReleaseSlug}/discs/{DiscExtensions.SlugOrIndex(disc.Slug, disc.Index)}"));
+        }
+
+        var titles = mediaDiscs.Where(disc => disc.Disc != null)
+            .SelectMany(disc => disc.Disc!.Titles.Where(title => title.Item != null), (disc, title) => new
             {
-                relativeUrl = $"/{item.Type}/{item.Slug}/releases/{release.Slug}";
-                releasesBucket.Add(CreateSitemapNode(siteBase, relativeUrl));
-
-                foreach (var disc in release.Discs)
-                {
-                    relativeUrl = $"/{item.Type}/{item.Slug}/releases/{release.Slug}/discs/{disc.SlugOrIndex()}";
-                    discsBucket.Add(CreateSitemapNode(siteBase, relativeUrl));
-
-                    foreach (var title in disc.Titles)
-                    {
-                        if (title.Item != null)
-                        {
-                            relativeUrl = $"/{item.Type}/{item.Slug}/releases/{release.Slug}/discs/{disc.SlugOrIndex()}/{GetTitleUrl(title)}";
-                            titlesBucket.Add(CreateSitemapNode(siteBase, relativeUrl));
-                        }
-                    }
-                }
-            }
+                MediaId = disc.Release!.MediaItem!.Id,
+                disc.ReleaseId,
+                DiscId = disc.Id,
+                TitleId = title.Id,
+                disc.Release.MediaItem.Type,
+                MediaSlug = disc.Release.MediaItem.Slug,
+                ReleaseSlug = disc.Release.Slug,
+                disc.Slug,
+                disc.Index,
+                title.SourceFile,
+            })
+            .OrderBy(title => title.MediaId).ThenBy(title => title.ReleaseId).ThenBy(title => title.DiscId).ThenBy(title => title.TitleId)
+            .Select(title => new { title.Type, title.MediaSlug, title.ReleaseSlug, title.Slug, title.Index, title.SourceFile })
+            .AsAsyncEnumerable();
+        await foreach (var title in titles.WithCancellation(cancellationToken))
+        {
+            var bucket = GetMediaBucket(buckets, title.Type, SitemapCategories.MoviesTitles, SitemapCategories.SeriesTitles);
+            bucket.Add(CreateSitemapNode(siteBase, $"/{title.Type}/{title.MediaSlug}/releases/{title.ReleaseSlug}/discs/{DiscExtensions.SlugOrIndex(title.Slug, title.Index)}/{GetTitleUrl(title.SourceFile)}"));
         }
     }
 
-    private async Task GenerateBoxsetUrls(string siteBase, SqlServerDataContext dbContext, ICollection<SitemapNode> results)
+    private async Task GenerateBoxsetUrls(string siteBase, SqlServerDataContext dbContext, ICollection<SitemapNode> results, CancellationToken cancellationToken)
     {
         var boxsets = dbContext.BoxSets
-            .Include(p => p.Release)
-            .ThenInclude(r => r!.Discs)
-            .ThenInclude(d => d.Disc!)
-            .ThenInclude(d => d.Titles)
-            .ThenInclude(t => t.Item)
+            .AsNoTracking()
+            .OrderBy(item => item.Id)
+            .Select(item => item.Slug)
             .AsAsyncEnumerable();
 
-        await foreach (var item in boxsets)
+        await foreach (var slug in boxsets.WithCancellation(cancellationToken))
         {
-            string relativeUrl = $"/boxset/{item.Slug}";
-            results.Add(CreateSitemapNode(siteBase, relativeUrl, priority: 1));
+            results.Add(CreateSitemapNode(siteBase, $"/boxset/{slug}", priority: 1));
+        }
 
-            if (item.Release == null)
+        var boxsetDiscs = dbContext.BoxSets.AsNoTracking()
+            .Where(item => item.Release != null)
+            .SelectMany(item => item.Release!.Discs, (item, disc) => new { BoxsetId = item.Id, BoxsetSlug = item.Slug, ReleaseSlug = item.Release!.Slug, Disc = disc });
+        var discs = boxsetDiscs.OrderBy(item => item.BoxsetId).ThenBy(item => item.Disc.Id)
+            .Select(item => new { item.BoxsetSlug, item.ReleaseSlug, item.Disc.Slug, item.Disc.Index })
+            .AsAsyncEnumerable();
+        await foreach (var disc in discs.WithCancellation(cancellationToken))
+        {
+            results.Add(CreateSitemapNode(siteBase, $"/boxset/{disc.BoxsetSlug}/releases/{disc.ReleaseSlug}/discs/{DiscExtensions.SlugOrIndex(disc.Slug, disc.Index)}"));
+        }
+
+        var titles = boxsetDiscs.Where(item => item.Disc.Disc != null)
+            .SelectMany(item => item.Disc.Disc!.Titles.Where(title => title.Item != null), (item, title) => new
             {
-                continue;
-            }
-
-            foreach (var disc in item.Release.Discs)
-            {
-                relativeUrl = $"/boxset/{item.Slug}/releases/{item.Release.Slug}/discs/{disc.SlugOrIndex()}";
-                results.Add(CreateSitemapNode(siteBase, relativeUrl));
-
-                foreach (var title in disc.Titles)
-                {
-                    if (title.Item != null)
-                    {
-                        relativeUrl = $"/boxset/{item.Slug}/releases/{item.Release.Slug}/discs/{disc.SlugOrIndex()}/{GetTitleUrl(title)}";
-                        results.Add(CreateSitemapNode(siteBase, relativeUrl));
-                    }
-                }
-            }
+                item.BoxsetId,
+                DiscId = item.Disc.Id,
+                TitleId = title.Id,
+                item.BoxsetSlug,
+                item.ReleaseSlug,
+                item.Disc.Slug,
+                item.Disc.Index,
+                title.SourceFile,
+            })
+            .OrderBy(title => title.BoxsetId).ThenBy(title => title.DiscId).ThenBy(title => title.TitleId)
+            .Select(title => new { title.BoxsetSlug, title.ReleaseSlug, title.Slug, title.Index, title.SourceFile })
+            .AsAsyncEnumerable();
+        await foreach (var title in titles.WithCancellation(cancellationToken))
+        {
+            results.Add(CreateSitemapNode(siteBase, $"/boxset/{title.BoxsetSlug}/releases/{title.ReleaseSlug}/discs/{DiscExtensions.SlugOrIndex(title.Slug, title.Index)}/{GetTitleUrl(title.SourceFile)}"));
         }
     }
 
-    private static string GetTitleUrl(Title title)
+    private static HashSet<SitemapNode> GetMediaBucket(IReadOnlyDictionary<string, HashSet<SitemapNode>> buckets, string? type, string moviesCategory, string seriesCategory)
     {
-        if (string.IsNullOrEmpty(title.SourceFile))
+        // Unknown media types retain the existing movie-category fallback.
+        return buckets[string.Equals(type, "Series", StringComparison.OrdinalIgnoreCase) ? seriesCategory : moviesCategory];
+    }
+
+    private static string GetTitleUrl(string? sourceFile)
+    {
+        if (string.IsNullOrEmpty(sourceFile))
         {
             return "";
         }
 
-        return title.SourceFile.Replace(".", "/").Replace("(", "[").Replace(")", "]");
+        return sourceFile.Replace(".", "/").Replace("(", "[").Replace(")", "]");
     }
 
     private static SitemapNode CreateSitemapNode(string siteBase, string relativeUrl, SitemapFrequency? frequency = null, double? priority = null, DateTime? lastModified = null)
