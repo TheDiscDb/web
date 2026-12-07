@@ -22,7 +22,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="HotChocolate.Data" Version="15.1.19" />
+		<PackageReference Include="HotChocolate.Data" />
 	</ItemGroup>
 
 </Project>

@@ -19,6 +19,48 @@ packages no longer target .NET 8, 9, or 10; consumers must upgrade to .NET 11.
 OpticalDiscParsers retains its browser-specific build as `net11.0-browser`.
 Use a matching upgraded sibling `tools` checkout when building the tools.
 
+### NuGet package versions
+
+The repository-root `Directory.Packages.props` is the authoritative Central Package
+Management (CPM) version list for both this repository and the sibling `tools`
+repository, including tools-only dependencies. Add or update `PackageVersion`
+entries there; keep project `PackageReference` items versionless and retain their
+asset metadata. Restore and validate affected projects in both repositories after
+a shared version update. CPM does not enable transitive pinning or add dependencies.
+
+Web builds are self-contained: an independent checkout, including GitHub Actions,
+discovers this file automatically. Do not copy just `code` without the root props
+file. No parent-directory manifest or tools checkout is required by web CI.
+Existing build/deploy, NuGet pack, and scan CLI publish workflows use a full checkout;
+their authentication and Six Labors license setup are unchanged.
+
+For tools development, use sibling directories `web` and `tools`. The tools-root
+`Directory.Packages.props` imports this file and fails restore/build with a checkout
+instruction if it is missing. Update web first when coordinating cross-repository
+version changes; do not duplicate the current version list in tools.
+
+Legacy ImportBuddy, DiscDataImporter, CollectionEditor, and SummaryFileLanguageServer
+retain their original targets and package versions. Conflicting legacy versions use
+explicit `VersionOverride` metadata in those projects; CollectionEditor's MAUI
+references also retain `$(MauiVersion)` as overrides so the workload supplies it at
+the original evaluation point. Legacy-only fixed versions live in the central list.
+This migration does not repair legacy framework/workload or sibling API incompatibilities.
+
+To audit direct and transitive dependencies from the repository root, use the public
+CI config explicitly (the local private feed may be unavailable):
+
+```powershell
+dotnet restore code\TheDiscDb.slnx --configfile nuget.ci.config -p:NuGetAudit=true -p:NuGetAuditMode=all
+dotnet list code\TheDiscDb.slnx package --vulnerable --include-transitive --no-restore --configfile nuget.ci.config
+dotnet list code\TheDiscDb.slnx package --outdated --highest-minor --no-restore --configfile nuget.ci.config
+```
+
+Feed failures such as `NU1900` mean the audit is incomplete, not that dependencies
+are vulnerability-free. `NuGetAudit=false` is only a local restore workaround.
+Prefer supported stable updates within the current major version, keep related
+package families aligned, and assess breaking major upgrades separately. Keep the
+client's `strawberryshake.tools` manifest aligned with the StrawberryShake packages.
+
 The deployment workflow produces a framework-dependent website. Before running it,
 configure the target Azure App Service for the .NET 11 runtime; installing the SDK
 on the build runner does not update the App Service runtime.
