@@ -13,11 +13,16 @@ namespace TheDiscDb.Web.Migrations
     [DbContext(typeof(SqlServerDataContext))]
     partial class SqlServerDataContextModelSnapshot : ModelSnapshot
     {
+        // If you encounter a merge conflict in the line below, it means you need to
+        // discard one of the migration branches and recreate its migrations on top of
+        // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+        public override string LastMigrationId => "20261207190925_AddUserContributionRank";
+
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "11.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -34,7 +39,7 @@ namespace TheDiscDb.Web.Migrations
 
                     b.HasIndex("ReleasesId");
 
-                    b.ToTable("ReleaseContributor", (string)null);
+                    b.ToTable("ReleaseContributor");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -61,16 +66,16 @@ namespace TheDiscDb.Web.Migrations
                         .HasDatabaseName("RoleNameIndex")
                         .HasFilter("[NormalizedName] IS NOT NULL");
 
-                    b.ToTable("AspNetRoles", (string)null);
+                    b.ToTable("AspNetRoles");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ClaimType")
                         .HasColumnType("nvarchar(max)");
@@ -86,16 +91,16 @@ namespace TheDiscDb.Web.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("AspNetRoleClaims", (string)null);
+                    b.ToTable("AspNetRoleClaims");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ClaimType")
                         .HasColumnType("nvarchar(max)");
@@ -111,7 +116,7 @@ namespace TheDiscDb.Web.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("AspNetUserClaims", (string)null);
+                    b.ToTable("AspNetUserClaims");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
@@ -135,7 +140,7 @@ namespace TheDiscDb.Web.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("AspNetUserLogins", (string)null);
+                    b.ToTable("AspNetUserLogins");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
@@ -150,7 +155,7 @@ namespace TheDiscDb.Web.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("AspNetUserRoles", (string)null);
+                    b.ToTable("AspNetUserRoles");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
@@ -171,16 +176,16 @@ namespace TheDiscDb.Web.Migrations
 
                     b.HasKey("UserId", "LoginProvider", "Name");
 
-                    b.ToTable("AspNetUserTokens", (string)null);
+                    b.ToTable("AspNetUserTokens");
                 });
 
             modelBuilder.Entity("TheDiscDb.InputModels.Boxset", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ImageUrl")
                         .HasColumnType("nvarchar(max)");
@@ -207,11 +212,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.Chapter", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int?>("DiscItemReferenceId")
                         .HasColumnType("int");
@@ -234,11 +239,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.Contributor", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("Name")
                         .HasColumnType("nvarchar(450)");
@@ -260,11 +265,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.Disc", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ContentHash")
                         .HasColumnType("nvarchar(450)");
@@ -283,11 +288,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.DiscItemReference", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
@@ -311,11 +316,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.ExternalIds", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("Imdb")
                         .HasColumnType("nvarchar(max)");
@@ -333,11 +338,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.Group", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ImageUrl")
                         .HasColumnType("nvarchar(max)");
@@ -362,11 +367,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.MediaItem", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ContentRating")
                         .HasColumnType("nvarchar(max)");
@@ -442,11 +447,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.MediaItemGroup", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("GroupId")
                         .HasColumnType("int");
@@ -471,11 +476,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.Release", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("Asin")
                         .HasColumnType("nvarchar(max)");
@@ -525,11 +530,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.ReleaseAffiliateLink", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("BoxsetSlug")
                         .HasMaxLength(200)
@@ -585,7 +590,7 @@ namespace TheDiscDb.Web.Migrations
                         .IsUnique()
                         .HasFilter("[MediaItemSlug] IS NOT NULL");
 
-                    b.ToTable("ReleaseAffiliateLinks", null, t =>
+                    b.ToTable("ReleaseAffiliateLinks", t =>
                         {
                             t.HasCheckConstraint("CK_ReleaseAffiliateLinks_OneParentSlug", "([MediaItemSlug] IS NOT NULL AND [MediaItemSlug] <> '' AND [BoxsetSlug] IS NULL) OR ([MediaItemSlug] IS NULL AND [BoxsetSlug] IS NOT NULL AND [BoxsetSlug] <> '')");
                         });
@@ -593,11 +598,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.ReleaseDisc", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("DiscId")
                         .HasColumnType("int");
@@ -646,11 +651,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.ReleaseGroup", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("GroupId")
                         .HasColumnType("int");
@@ -670,11 +675,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.Title", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("Comment")
                         .HasColumnType("nvarchar(max)");
@@ -716,11 +721,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.InputModels.Track", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("AspectRatio")
                         .HasColumnType("nvarchar(max)");
@@ -761,11 +766,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.ApiKey", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
@@ -815,11 +820,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.ApiKeyUsageLog", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("ApiKeyId")
                         .HasColumnType("int");
@@ -849,11 +854,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.ContributionHistory", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("ContributionId")
                         .HasColumnType("int");
@@ -882,11 +887,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.EditSuggestion", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
@@ -942,11 +947,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.EditSuggestionChange", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("AdminNote")
                         .HasMaxLength(1000)
@@ -1000,11 +1005,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.EditSuggestionHistory", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int?>("ChangeId")
                         .HasColumnType("int");
@@ -1041,11 +1046,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.EditSuggestionMessage", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
@@ -1081,11 +1086,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.EngramDisc", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<double?>("ClassificationConfidence")
                         .HasColumnType("float");
@@ -1155,11 +1160,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.EngramRelease", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("BackImageUrl")
                         .HasColumnType("nvarchar(max)");
@@ -1193,11 +1198,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.EngramTitle", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int?>("ChapterCount")
                         .HasColumnType("int");
@@ -1251,11 +1256,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.IntakeDisc", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ContentHash")
                         .IsRequired()
@@ -1290,11 +1295,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.IntakeDiscEvidence", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ContentType")
                         .HasMaxLength(128)
@@ -1354,11 +1359,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.IntakePromotion", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("BoxsetSlug")
                         .HasMaxLength(200)
@@ -1444,7 +1449,7 @@ namespace TheDiscDb.Web.Migrations
                         .IsUnique()
                         .HasFilter("[Target] = 'Release' AND [Status] = 'Completed' AND [UserContributionId] IS NOT NULL");
 
-                    b.ToTable("IntakePromotions", null, t =>
+                    b.ToTable("IntakePromotions", t =>
                         {
                             t.HasCheckConstraint("CK_IntakePromotions_OneOwner", "([Target] = 'Release' AND [IntakeReleaseId] IS NOT NULL AND [IntakeDiscId] IS NULL) OR ([Target] = 'Disc' AND [IntakeReleaseId] IS NULL AND [IntakeDiscId] IS NOT NULL)");
                         });
@@ -1452,11 +1457,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.IntakeRelease", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("Asin")
                         .HasMaxLength(32)
@@ -1542,7 +1547,7 @@ namespace TheDiscDb.Web.Migrations
 
                     b.HasIndex("ExternalProvider", "ExternalId", "Upc");
 
-                    b.ToTable("IntakeReleases", null, t =>
+                    b.ToTable("IntakeReleases", t =>
                         {
                             t.HasCheckConstraint("CK_IntakeReleases_OneParentSlug", "[MediaItemSlug] IS NULL OR [BoxsetSlug] IS NULL");
                         });
@@ -1550,11 +1555,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.IntakeReleaseDisc", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<DateTimeOffset>("AddedAt")
                         .HasColumnType("datetimeoffset");
@@ -1624,6 +1629,11 @@ namespace TheDiscDb.Web.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ContributionRank")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -1674,16 +1684,16 @@ namespace TheDiscDb.Web.Migrations
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
 
-                    b.ToTable("AspNetUsers", (string)null);
+                    b.ToTable("AspNetUsers");
                 });
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContribution", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("Asin")
                         .IsRequired()
@@ -1763,11 +1773,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionAudioTrack", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("Index")
                         .HasColumnType("int");
@@ -1788,11 +1798,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionBoxset", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("Asin")
                         .HasColumnType("nvarchar(max)");
@@ -1844,11 +1854,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionBoxsetMember", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("BoxsetId")
                         .HasColumnType("int");
@@ -1881,11 +1891,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionChapter", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("Index")
                         .HasColumnType("int");
@@ -1909,11 +1919,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionDisc", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ContentHash")
                         .IsRequired()
@@ -1969,11 +1979,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionDiscHashItem", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<DateTime>("CreationTime")
                         .HasColumnType("datetime2");
@@ -2004,11 +2014,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionDiscItem", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("ChapterCount")
                         .HasColumnType("int");
@@ -2061,11 +2071,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionSubtitleTrack", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int>("Index")
                         .HasColumnType("int");
@@ -2086,11 +2096,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserFileNameTemplate", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<string>("ItemType")
                         .IsRequired()
@@ -2120,11 +2130,11 @@ namespace TheDiscDb.Web.Migrations
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserMessage", b =>
                 {
-                    b.Property<int>("Id")
+                    var id = b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
                     b.Property<int?>("BoxsetId")
                         .HasColumnType("int");
