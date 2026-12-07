@@ -1,4 +1,4 @@
-@page "/{type}/{slug}/releases/{releaseSlug}/edit"
+@page "/{type:regex(^(movie|series|boxset)$)}/{slug}/releases/{releaseSlug}/edit"
 
 @rendermode InteractiveServer
 @inherits TheDiscDb.Components.AuthenticatedComponentBase

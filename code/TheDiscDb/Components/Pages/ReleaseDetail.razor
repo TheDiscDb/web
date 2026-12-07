@@ -1,4 +1,4 @@
-﻿@page "/{type}/{slug}/releases/{releaseSlug}"
+﻿@page "/{type:regex(^(movie|series|boxset)$)}/{slug}/releases/{releaseSlug}"
 
 @if (Item == null || Release == null)
 {
