@@ -157,7 +157,6 @@ public partial class DiscScanOffer : CancellableComponentBase
         finally
         {
             this.isUploadingFile = false;
-            this.StateHasChanged();
         }
     }
 
@@ -175,7 +174,7 @@ public partial class DiscScanOffer : CancellableComponentBase
     }
 
     private void NavigateToIdentify()
-        => this.JSRuntime.InvokeVoidAsync("window.location.replace", $"/contribution/{this.ContributionId}/discs/{this.DiscId}/identify");
+        => this.NavigationManager.NavigateTo($"/contribution/{this.ContributionId}/discs/{this.DiscId}/identify", forceLoad: true, replace: true);
 
     private void MarkScanning()
     {

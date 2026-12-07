@@ -139,13 +139,11 @@ public partial class EditContribution : CancellableComponentBase
     {
         imageVersion = DateTimeOffset.UtcNow.Ticks;
         imageUpdatePending = true;
-        StateHasChanged();
     }
 
     private void FrontImageUploadFailure(FailureEventArgs args)
     {
         errorMessage = $"Failed to upload front image: {args.Response}";
-        StateHasChanged();
     }
 
     private void BackImageUploadSuccess(SuccessEventArgs args)
@@ -155,13 +153,11 @@ public partial class EditContribution : CancellableComponentBase
         backImageDeleted = false;
         imageVersion = DateTimeOffset.UtcNow.Ticks;
         imageUpdatePending = true;
-        StateHasChanged();
     }
 
     private void BackImageUploadFailure(FailureEventArgs args)
     {
         errorMessage = $"Failed to upload back image: {args.Response}";
-        StateHasChanged();
     }
 
     private async Task DeleteBackImage()

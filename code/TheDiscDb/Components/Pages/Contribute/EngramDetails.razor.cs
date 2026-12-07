@@ -33,8 +33,8 @@ public partial class EngramDetails : ComponentBase, IAsyncDisposable
     [Inject]
     private UserManager<TheDiscDbUser> UserManager { get; set; } = null!;
 
-    [Inject]
-    private AuthenticationStateProvider AuthStateProvider { get; set; } = null!;
+    [CascadingParameter]
+    public Task<AuthenticationState> AuthenticationState { get; set; } = null!;
 
     [Inject]
     private IServiceProvider ServiceProvider { get; set; } = null!;
@@ -231,7 +231,7 @@ public partial class EngramDetails : ComponentBase, IAsyncDisposable
                 return;
             }
 
-            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var authState = await AuthenticationState;
             var userId = UserManager.GetUserId(authState.User);
 
             if (string.IsNullOrEmpty(userId))

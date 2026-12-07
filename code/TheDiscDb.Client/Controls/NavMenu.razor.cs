@@ -128,18 +128,25 @@ public partial class NavMenu : ComponentBase, IAsyncDisposable
                 break;
             case "logout":
                 // Logout endpoint has antiforgery disabled for WebAssembly compatibility
-                await JS.InvokeVoidAsync("eval", """
-                    var form = document.createElement('form');
-                    form.method = 'post';
-                    form.action = 'Account/Logout';
-                    var returnUrlInput = document.createElement('input');
-                    returnUrlInput.type = 'hidden';
-                    returnUrlInput.name = 'ReturnUrl';
-                    returnUrlInput.value = '';
-                    form.appendChild(returnUrlInput);
-                    document.body.appendChild(form);
-                    form.submit();
-                """);
+                try
+                {
+                    await JS.InvokeVoidAsync("eval", """
+                        var form = document.createElement('form');
+                        form.method = 'post';
+                        form.action = 'Account/Logout';
+                        var returnUrlInput = document.createElement('input');
+                        returnUrlInput.type = 'hidden';
+                        returnUrlInput.name = 'ReturnUrl';
+                        returnUrlInput.value = '';
+                        form.appendChild(returnUrlInput);
+                        document.body.appendChild(form);
+                        form.submit();
+                        """);
+                }
+                catch (JSException ex)
+                {
+                    await this.DispatchExceptionAsync(ex);
+                }
                 break;
             case "login":
                 NavigationManager?.NavigateTo("/Account/Login", forceLoad: true);

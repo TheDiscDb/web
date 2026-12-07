@@ -240,13 +240,11 @@ public partial class BoxsetContribution : CancellableComponentBase
         imageVersion = DateTimeOffset.UtcNow.Ticks;
         currentFrontImageUrl = $"/api/contribute/images/Contributions/Boxsets/{BoxsetId}/front.jpg";
         imageUpdatePending = true;
-        StateHasChanged();
     }
 
     private void FrontImageUploadFailure(FailureEventArgs args)
     {
         errorMessage = $"Failed to upload front image: {args.Response}";
-        StateHasChanged();
     }
 
     private void BackImageUploadSuccess(SuccessEventArgs args)
@@ -254,13 +252,11 @@ public partial class BoxsetContribution : CancellableComponentBase
         imageVersion = DateTimeOffset.UtcNow.Ticks;
         currentBackImageUrl = $"/api/contribute/images/Contributions/Boxsets/{BoxsetId}/back.jpg";
         imageUpdatePending = true;
-        StateHasChanged();
     }
 
     private void BackImageUploadFailure(FailureEventArgs args)
     {
         errorMessage = $"Failed to upload back image: {args.Response}";
-        StateHasChanged();
     }
 
     private async Task DeleteFrontImage()

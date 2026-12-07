@@ -12,10 +12,11 @@ public partial class Messages : CancellableComponentBase
     [Inject]
     private IContributionClient ContributionClient { get; set; } = null!;
 
-    [Inject]
-    private AuthenticationStateProvider AuthProvider { get; set; } = null!;
+    [CascadingParameter]
+    public Task<AuthenticationState> AuthenticationState { get; set; } = null!;
 
     private bool isAdmin;
+    private Task<AuthenticationState>? loadedAuthenticationState;
     private (string Text, string Url)[] breadcrumbItems = [];
     private List<IGetMessageThreads_MessageThreads>? threads;
     private bool isLoading = true;
@@ -27,10 +28,15 @@ public partial class Messages : CancellableComponentBase
     private bool CanMarkAllAsRead => !isLoading && !isMarkingRead && loadError == null &&
         (refreshRequired || threads?.Any(t => t.UnreadCount > 0) == true);
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
+        if (this.loadedAuthenticationState == this.AuthenticationState)
+            return;
+        this.loadedAuthenticationState = this.AuthenticationState;
+        this.isLoading = true;
+        this.loadError = null;
         var token = this.CancellationToken;
-        this.isAdmin = (await this.AuthProvider.GetAuthenticationStateAsync()).User.IsInRole("Administrator");
+        this.isAdmin = (await this.AuthenticationState).User.IsInRole("Administrator");
         if (token.IsCancellationRequested)
             return;
         breadcrumbItems = [

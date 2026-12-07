@@ -6,6 +6,8 @@ using TheDiscDb.Core.DiscHash;
 
 public sealed record LocalDiscScan(string Id, DiscScanDraft Draft);
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0016",
+    Justification = "Storage adapter propagates failures to the scan workflow; failed reads and writes must not appear to succeed.")]
 public sealed class BrowserScanStorage(IJSRuntime js) : IAsyncDisposable
 {
     internal const string ModulePath = "./Pages/Contribute/ResumeContribution.razor.js";

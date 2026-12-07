@@ -49,6 +49,8 @@ public sealed class ContributionContinuationService(
     AuthenticationStateProvider authentication,
     NavigationManager navigation)
 {
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0013",
+        Justification = "Reads the current identity for each navigation; no authentication state is retained.")]
     public async Task ContinueAsync(ContributionContinuation continuation, CancellationToken cancellationToken)
     {
         if (!continuation.IsValid)

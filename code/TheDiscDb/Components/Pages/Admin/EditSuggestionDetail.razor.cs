@@ -22,8 +22,8 @@ public partial class EditSuggestionDetail : ComponentBase
     [Inject]
     private IEditSuggestionReviewService ReviewService { get; set; } = null!;
 
-    [Inject]
-    private AuthenticationStateProvider AuthStateProvider { get; set; } = null!;
+    [CascadingParameter]
+    public Task<AuthenticationState> AuthenticationState { get; set; } = null!;
 
     [Inject]
     private UserManager<TheDiscDbUser> UserManager { get; set; } = null!;
@@ -420,7 +420,7 @@ public partial class EditSuggestionDetail : ComponentBase
 
     private async Task<string> GetAdminUserId()
     {
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var authState = await AuthenticationState;
         return UserManager.GetUserId(authState.User)
             ?? throw new InvalidOperationException("Admin user ID could not be resolved.");
     }

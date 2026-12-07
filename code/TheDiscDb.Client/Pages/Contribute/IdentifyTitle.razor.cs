@@ -54,6 +54,7 @@ public partial class IdentifyTitle : CancellableComponentBase
         {
             this.needsLoad = false;
             await LoadScanAsync();
+            StateHasChanged();
         }
     }
 
@@ -92,7 +93,6 @@ public partial class IdentifyTitle : CancellableComponentBase
                 this.isLoading = false;
             }
         }
-        StateHasChanged();
     }
 
     private void SwitchMediaType(string type)

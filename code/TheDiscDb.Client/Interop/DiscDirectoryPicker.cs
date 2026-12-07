@@ -7,6 +7,8 @@ using TheDiscDb.Client.Pages.Contribute;
 
 namespace TheDiscDb.Client.Interop;
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0016",
+    Justification = "Interop adapter propagates read and cleanup failures to the scan workflow, which reports them to the user; picker cancellation is handled separately.")]
 public sealed class DiscDirectoryPicker : IAsyncDisposable
 {
     private const int MaxFileCount = 100_000;

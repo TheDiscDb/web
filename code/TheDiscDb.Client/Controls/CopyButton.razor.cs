@@ -35,7 +35,6 @@ public partial class CopyButton : ComponentBase
 
         var previous = this.state;
         this.state = CopiedState;
-        StateHasChanged();
 
         try
         {
@@ -50,6 +49,5 @@ public partial class CopyButton : ComponentBase
 
         await Task.Delay(TimeSpan.FromSeconds(2));
         this.state = previous;
-        StateHasChanged();
     }
 }
