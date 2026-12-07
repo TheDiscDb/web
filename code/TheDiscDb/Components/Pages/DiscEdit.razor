@@ -1,4 +1,4 @@
-@page "/{type}/{slug}/releases/{releaseSlug}/discs/{slugOrIndex}/edit"
+@page "/{type:regex(^(movie|series|boxset)$)}/{slug}/releases/{releaseSlug}/discs/{slugOrIndex}/edit"
 @page "/boxset/{slug}/discs/{slugOrIndex}/edit"
 @using TheDiscDb.InputModels
 
