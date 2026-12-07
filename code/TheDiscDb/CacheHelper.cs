@@ -5,15 +5,34 @@ using TheDiscDb.Web.Data;
 
 namespace TheDiscDb;
 
-public class CacheHelper
+public class CacheHelper : IDisposable
 {
+    private const long DefaultDetailCacheSizeLimit = 128L * 1024 * 1024;
+    private const int EstimatedEntityOverhead = 256;
+    private const int GraphOverheadMultiplier = 2;
+    private static readonly TimeSpan DetailCacheExpiration = TimeSpan.FromHours(12);
+
     private readonly IDbContextFactory<SqlServerDataContext> context;
     private readonly IMemoryCache cache;
+    private readonly MemoryCache detailCache;
+    private readonly long detailCacheSizeLimit;
 
     public CacheHelper(IDbContextFactory<SqlServerDataContext> context, IMemoryCache cache)
+        : this(context, cache, DefaultDetailCacheSizeLimit)
+    {
+    }
+
+    internal CacheHelper(IDbContextFactory<SqlServerDataContext> context, IMemoryCache cache, long detailCacheSizeLimit)
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.cache = cache ?? throw new ArgumentNullException(nameof(cache));
+        if (detailCacheSizeLimit <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(detailCacheSizeLimit));
+        }
+
+        this.detailCacheSizeLimit = detailCacheSizeLimit;
+        this.detailCache = new MemoryCache(new MemoryCacheOptions { SizeLimit = detailCacheSizeLimit });
     }
 
     public async Task<Boxset?> GetBoxsetAsync(string slug, CancellationToken cancellationToken = default)
@@ -23,15 +42,11 @@ public class CacheHelper
             return null;
         }
 
-        string normalizedSlug = slug.ToLower();
+        string normalizedSlug = slug.ToLowerInvariant();
         string cacheKey = $"Boxset|{normalizedSlug}";
-        return await this.cache.GetOrCreateAsync<Boxset>(cacheKey, async entry =>
+        return await this.GetOrCreateDetailAsync(cacheKey, cancellationToken, async context =>
         {
-            await using var context = await this.context.CreateDbContextAsync();
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12);
-
-#pragma warning disable CS8603 // Possible null reference return.
-            var boxset = await context.BoxSets
+            return await context.BoxSets
             .Include("Release")
             .Include("Release.Discs")
             .Include("Release.Discs.Disc")
@@ -41,8 +56,6 @@ public class CacheHelper
             .Include("Release.Discs.Disc.Titles.Tracks")
             .AsSplitQuery()
             .FirstOrDefaultAsync(i => i.Slug == slug, cancellationToken);
-            return boxset;
-#pragma warning restore CS8603 // Possible null reference return.
         });
     }
 
@@ -53,16 +66,12 @@ public class CacheHelper
             return null;
         }
 
-        string normalizedType = type.ToLower();
-        string normalizedSlug = slug.ToLower();
+        string normalizedType = type.ToLowerInvariant();
+        string normalizedSlug = slug.ToLowerInvariant();
         string cacheKey = $"MediaItemDetail|{normalizedType}|{normalizedSlug}";
 
-        return await this.cache.GetOrCreateAsync<MediaItem>(cacheKey, async entry =>
+        return await this.GetOrCreateDetailAsync(cacheKey, cancellationToken, async context =>
         {
-            await using var context = await this.context.CreateDbContextAsync();
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12);
-
-#pragma warning disable CS8603 // Possible null reference return.
             return await context.MediaItems
                 .Include(i => i.Releases.OrderBy(r => r.ReleaseDate))
                 .Include("Releases.Discs")
@@ -78,9 +87,63 @@ public class CacheHelper
                 .Include("MediaItemGroups.Group")
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(i => i.Type == type && i.Slug == normalizedSlug, cancellationToken);
-#pragma warning restore CS8603 // Possible null reference return.
         });
     }
+
+    private async Task<T?> GetOrCreateDetailAsync<T>(
+        string cacheKey,
+        CancellationToken cancellationToken,
+        Func<SqlServerDataContext, Task<T?>> load)
+        where T : class
+    {
+        if (this.detailCache.TryGetValue(cacheKey, out T? cached))
+        {
+            return cached;
+        }
+
+        await using var context = await this.context.CreateDbContextAsync(cancellationToken);
+        var value = await load(context);
+        if (value is null)
+        {
+            return null;
+        }
+
+        long estimatedSize = EstimateTrackedGraphSize(context);
+        if (estimatedSize <= this.detailCacheSizeLimit)
+        {
+            this.detailCache.Set(
+                cacheKey,
+                value,
+                new MemoryCacheEntryOptions()
+                    .SetSize(estimatedSize)
+                    .SetAbsoluteExpiration(DetailCacheExpiration));
+        }
+
+        return value;
+    }
+
+    private static long EstimateTrackedGraphSize(DbContext context)
+    {
+        long estimatedSize = 0;
+        foreach (var entity in context.ChangeTracker.Entries())
+        {
+            estimatedSize += EstimatedEntityOverhead;
+            foreach (var property in entity.Properties)
+            {
+                estimatedSize += property.CurrentValue switch
+                {
+                    string value => 24L + value.Length * sizeof(char),
+                    byte[] value => 24L + value.LongLength,
+                    _ => 16,
+                };
+            }
+        }
+
+        // Account for navigation collections and object-graph overhead not represented by scalar properties.
+        return Math.Max(1024, estimatedSize * GraphOverheadMultiplier);
+    }
+
+    public void Dispose() => this.detailCache.Dispose();
 
     public async Task<IReadOnlyList<DateTimeOffset>> GetContributionDatesAsync(CancellationToken cancellationToken = default)
     {
