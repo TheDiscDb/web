@@ -19,6 +19,7 @@ internal static class IdentityModelConfiguration
 
             b.Property(u => u.ConcurrencyStamp).IsConcurrencyToken();
 
+            b.Property(u => u.ContributionRank).HasConversion<string>().HasMaxLength(32);
             b.Property(u => u.UserName).HasMaxLength(256);
             b.Property(u => u.NormalizedUserName).HasMaxLength(256);
             b.Property(u => u.Email).HasMaxLength(256);
