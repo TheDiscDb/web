@@ -1,0 +1,120 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!-- Shared with the sibling tools checkout; tools-only package versions belong here too. -->
+  <ItemGroup>
+    <PackageVersion Include="AngleSharp" Version="1.11.1" />
+    <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.Azure.AppService" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.Azure.Sql" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="17.0.1" />
+    <PackageVersion Include="AspNet.Security.OAuth.GitHub" Version="11.0.0" />
+    <PackageVersion Include="Avalonia" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Diagnostics" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageVersion Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
+    <PackageVersion Include="Azure.Search.Documents" Version="12.1.0" />
+    <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
+    <PackageVersion Include="CommandLineParser" Version="2.9.1" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
+    <PackageVersion Include="CsvHelper" Version="33.1.0" />
+    <PackageVersion Include="Fantastic.FileSystem" Version="2.0.0" />
+    <PackageVersion Include="Fantastic.TheMovieDb" Version="2.1.2" />
+    <PackageVersion Include="FluentResults" Version="4.0.0" />
+    <PackageVersion Include="FluentResults.Extensions.AspNetCore" Version="0.2.0" />
+    <PackageVersion Include="HighlightBlazor" Version="0.1.10" />
+    <PackageVersion Include="HotChocolate.AspNetCore" Version="15.1.22" />
+    <PackageVersion Include="HotChocolate.AspNetCore.Authorization" Version="15.1.22" />
+    <PackageVersion Include="HotChocolate.Data" Version="15.1.22" />
+    <PackageVersion Include="HotChocolate.Data.EntityFramework" Version="15.1.22" />
+    <PackageVersion Include="IMDbApiLib" Version="2.0.2" />
+    <PackageVersion Include="JsonSchema.Net" Version="9.7.1" />
+    <PackageVersion Include="JustMock" Version="2026.3.811.528" />
+    <PackageVersion Include="KristofferStrube.Blazor.FileSystemAccess" Version="4.0.0" />
+    <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
+    <PackageVersion Include="Markdig" Version="1.6.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.Google" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.QuickGrid" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.QuickGrid.EntityFrameworkAdapter" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity" Version="2.3.14" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Azure" Version="1.14.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.UserSecrets" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Polly" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
+    <PackageVersion Include="Octokit" Version="14.0.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
+    <PackageVersion Include="ScrapySharp" Version="3.0.0" />
+    <PackageVersion Include="SixLabors.Fonts" Version="3.2.1" />
+    <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.4" />
+    <PackageVersion Include="SixLabors.ImageSharp.Drawing" Version="3.1.3" />
+    <PackageVersion Include="SixLabors.ImageSharp.Web.Providers.Azure" Version="4.0.2" />
+    <PackageVersion Include="Spectre.Console" Version="0.57.2" />
+    <PackageVersion Include="Sqids" Version="3.2.1" />
+    <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageVersion Include="StrawberryShake.Blazor" Version="15.1.22" />
+    <PackageVersion Include="Syncfusion.Blazor.Calendars" Version="35.2.17" />
+    <PackageVersion Include="Syncfusion.Blazor.Charts" Version="35.2.17" />
+    <PackageVersion Include="Syncfusion.Blazor.DropDowns" Version="35.2.17" />
+    <PackageVersion Include="Syncfusion.Blazor.Inputs" Version="35.2.17" />
+    <PackageVersion Include="Syncfusion.Blazor.Navigations" Version="35.2.17" />
+    <PackageVersion Include="Syncfusion.Blazor.Spinner" Version="35.2.17" />
+    <PackageVersion Include="Syncfusion.Blazor.Themes" Version="35.2.17" />
+    <PackageVersion Include="System.CommandLine" Version="2.0.15" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="11.0.0" />
+    <PackageVersion Include="System.ServiceModel.Syndication" Version="11.0.0" />
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
+    <PackageVersion Include="TUnit" Version="1.90.6" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+
+  <!-- Original legacy-tools-only versions; do not upgrade these as part of CPM maintenance. -->
+  <ItemGroup Label="LegacyToolsOnly">
+    <PackageVersion Include="Caliburn.Micro" Version="4.0.136-rc" />
+    <PackageVersion Include="Caliburn.Micro.Core" Version="4.0.136-rc" />
+    <PackageVersion Include="CommunityToolkit.Maui" Version="9.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="5.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="5.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Configuration" Version="5.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="8.0.0" />
+    <PackageVersion Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.19" />
+    <PackageVersion Include="OmniSharp.Extensions.LanguageServer" Version="0.19.9" />
+    <PackageVersion Include="System.Management.Automation" Version="7.4.6" />
+  </ItemGroup>
+</Project>

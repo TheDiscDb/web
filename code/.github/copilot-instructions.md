@@ -9,6 +9,13 @@ Active projects target .NET 11 only (`net11.0-browser` is also built for the opt
 parsers). `global.json` selects SDK 11.0.100 with patch roll-forward and preserves
 Microsoft.Testing.Platform. Shared NuGet libraries no longer support older TFMs.
 
+NuGet uses Central Package Management from the web repository root
+`Directory.Packages.props`. That file also supplies the sibling tools repository,
+including tools-only packages. Update versions there, not on `PackageReference`
+items; preserve project asset metadata. Web must build from its own full checkout
+without tools or a parent manifest. Legacy tools have intentional `VersionOverride`
+exceptions; do not upgrade them as part of shared-version maintenance.
+
 ```shell
 # Build (NuGetAudit=false required — private ADO feed is unreachable locally)
 cd web/code

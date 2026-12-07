@@ -22,7 +22,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Fantastic.FileSystem" Version="2.0.0" />
+		<PackageReference Include="Fantastic.FileSystem" />
 	</ItemGroup>
 
 </Project>

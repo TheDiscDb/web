@@ -10,13 +10,13 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
-        <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
-        <PackageReference Include="Aspire.Hosting.Azure.AppService" Version="17.0.0" />
-        <PackageReference Include="Aspire.Hosting.Azure.Sql" Version="17.0.0" />
-        <PackageReference Include="Aspire.Hosting.Azure.Storage" Version="17.0.0" />
-        <PackageReference Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
-        <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+        <PackageReference Include="Aspire.Hosting.AppHost" />
+        <PackageReference Include="Aspire.Hosting.Dotnet" />
+        <PackageReference Include="Aspire.Hosting.Azure.AppService" />
+        <PackageReference Include="Aspire.Hosting.Azure.Sql" />
+        <PackageReference Include="Aspire.Hosting.Azure.Storage" />
+        <PackageReference Include="Aspire.Hosting.SqlServer" />
+        <PackageReference Include="System.Security.Cryptography.Pkcs" />
     </ItemGroup>
 
 </Project>

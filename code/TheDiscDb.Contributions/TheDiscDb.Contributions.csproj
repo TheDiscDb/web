@@ -5,8 +5,8 @@
         <ImplicitUsings>enable</ImplicitUsings>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="JsonSchema.Net" Version="9.4.1" />
-        <PackageReference Include="Sqids" Version="3.2.1" />
+        <PackageReference Include="JsonSchema.Net" />
+        <PackageReference Include="Sqids" />
     </ItemGroup>
     <ItemGroup>
         <!-- The single pinned copy of the Optical Disc Manifest v1 contract lives in

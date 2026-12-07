@@ -43,24 +43,24 @@
         <GraphQL Remove="graphql\queries\GetSeries.graphql" />
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="Fantastic.TheMovieDb" Version="2.1.2" />
-        <PackageReference Include="KristofferStrube.Blazor.FileSystemAccess" Version="4.0.0" />
-        <PackageReference Include="Markdig" Version="1.4.2" />
-        <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.0" />
-        <PackageReference Include="Microsoft.AspNetCore.Components.QuickGrid" Version="11.0.0" />
-        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
-        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="11.0.0" />
-        <PackageReference Include="Sqids" Version="3.2.1" />
-        <PackageReference Include="StrawberryShake.Blazor" Version="15.1.19" />
+        <PackageReference Include="Fantastic.TheMovieDb" />
+        <PackageReference Include="KristofferStrube.Blazor.FileSystemAccess" />
+        <PackageReference Include="Markdig" />
+        <PackageReference Include="Microsoft.AspNetCore.WebUtilities" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.QuickGrid" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" />
+        <PackageReference Include="Sqids" />
+        <PackageReference Include="StrawberryShake.Blazor" />
         <ProjectReference Include="..\TheDiscDb.MakeMkv\TheDiscDb.MakeMkv.csproj" />
-        <PackageReference Include="Syncfusion.Blazor.Inputs" Version="35.1.41" />
-        <PackageReference Include="Syncfusion.Blazor.Themes" Version="35.1.41" />
-        <PackageReference Include="Syncfusion.Blazor.DropDowns" Version="35.1.41" />
-        <PackageReference Include="Syncfusion.Blazor.Navigations" Version="35.1.41" />
-        <PackageReference Include="Syncfusion.Blazor.Spinner" Version="35.1.41" />
-        <PackageReference Include="Syncfusion.Blazor.Calendars" Version="35.1.41" />
-        <PackageReference Include="FluentResults" Version="4.0.0" />
-        <PackageReference Include="HighlightBlazor" Version="0.1.10" />
+        <PackageReference Include="Syncfusion.Blazor.Inputs" />
+        <PackageReference Include="Syncfusion.Blazor.Themes" />
+        <PackageReference Include="Syncfusion.Blazor.DropDowns" />
+        <PackageReference Include="Syncfusion.Blazor.Navigations" />
+        <PackageReference Include="Syncfusion.Blazor.Spinner" />
+        <PackageReference Include="Syncfusion.Blazor.Calendars" />
+        <PackageReference Include="FluentResults" />
+        <PackageReference Include="HighlightBlazor" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\TheDiscDb.Search\TheDiscDb.Search.csproj" />
