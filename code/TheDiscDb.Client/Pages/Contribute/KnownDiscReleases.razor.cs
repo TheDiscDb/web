@@ -27,6 +27,7 @@ public partial class KnownDiscReleases : CancellableComponentBase
         {
             this.needsLoad = false;
             await LoadAsync();
+            StateHasChanged();
         }
     }
 
@@ -64,7 +65,6 @@ public partial class KnownDiscReleases : CancellableComponentBase
                 this.error = ex is InvalidOperationException ? ex.Message : "Could not load the saved disc scan. Retry or scan the disc again.";
             }
         }
-        StateHasChanged();
     }
 
     private async Task AddReleaseAsync(DiscTitleMatch title)

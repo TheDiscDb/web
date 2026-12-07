@@ -3,6 +3,8 @@ using TheDiscDb.Client;
 
 namespace TheDiscDb;
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0016",
+    Justification = "Interop adapter propagates clipboard failures to the calling UI; it must not report a failed copy as successful.")]
 public class ServerClipboardService : IClipboardService
 {
     private readonly IJSRuntime jsRuntime;

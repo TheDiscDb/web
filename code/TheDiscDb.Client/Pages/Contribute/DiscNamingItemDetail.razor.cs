@@ -115,13 +115,11 @@ public partial class DiscNamingItemDetail : CancellableComponentBase
         }
 
         this.titleCopyState = CopiedCopyState;
-        StateHasChanged();
 
         await this.Clipboard.WriteTextAsync(this.item.Name);
         await Task.Delay(TimeSpan.FromSeconds(2));
 
         this.titleCopyState = DefaultCopyState;
-        StateHasChanged();
     }
 
     private async Task CopyFilenameToClipboard()
@@ -132,13 +130,11 @@ public partial class DiscNamingItemDetail : CancellableComponentBase
         }
 
         this.filenameCopyState = CopiedCopyState;
-        StateHasChanged();
 
         await this.Clipboard.WriteTextAsync(this.item.Filename);
         await Task.Delay(TimeSpan.FromSeconds(2));
 
         this.filenameCopyState = DefaultCopyState;
-        StateHasChanged();
     }
 
     private async Task CopyChapterToClipboard(IGetDiscLogs_DiscLogs_DiscLogs_Disc_Items_Chapters chapter)

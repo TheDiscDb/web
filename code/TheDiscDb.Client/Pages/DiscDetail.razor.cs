@@ -41,8 +41,8 @@ public partial class DiscDetail : ComponentBase
     [Inject]
     public GetMyFileNameTemplatesQuery? MyTemplatesQuery { get; set; }
 
-    [Inject]
-    private AuthenticationStateProvider? AuthProvider { get; set; }
+    [CascadingParameter]
+    public Task<AuthenticationState>? AuthenticationState { get; set; }
 
     [Inject]
     private NavigationManager Navigation { get; set; } = null!;
@@ -179,12 +179,14 @@ public partial class DiscDetail : ComponentBase
         StateHasChanged();
     }
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
         // Load the user's persisted overrides (if any) so the disc-detail
         // queries below send them as the templates variable. Anonymous users
         // and request failures simply send no templates and the server uses
         // its built-in defaults.
+        this.userTemplates = null;
+        this.filenamesByItem.Clear();
         await LoadUserTemplatesAsync();
 
         if (!string.IsNullOrEmpty(this.ContentHash))
@@ -203,14 +205,14 @@ public partial class DiscDetail : ComponentBase
 
     private async Task LoadUserTemplatesAsync()
     {
-        if (this.AuthProvider is null || this.MyTemplatesQuery is null)
+        if (this.AuthenticationState is null || this.MyTemplatesQuery is null)
         {
             return;
         }
 
         try
         {
-            var state = await this.AuthProvider.GetAuthenticationStateAsync();
+            var state = await this.AuthenticationState;
             if (state.User?.Identity?.IsAuthenticated != true)
             {
                 return;

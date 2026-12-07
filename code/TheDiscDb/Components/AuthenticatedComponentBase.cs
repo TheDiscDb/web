@@ -7,7 +7,7 @@ namespace TheDiscDb.Components;
 
 /// <summary>
 /// Base component for pages that need the currently-authenticated user. Centralises
-/// the <see cref="AuthenticationStateProvider"/> + <see cref="UserManager{T}"/> wiring
+/// the cascading authentication state + <see cref="UserManager{T}"/> wiring
 /// and the user-id lookup that was previously duplicated across the edit/review pages.
 /// </summary>
 public abstract class AuthenticatedComponentBase : ComponentBase
@@ -15,8 +15,8 @@ public abstract class AuthenticatedComponentBase : ComponentBase
     [Inject]
     protected UserManager<TheDiscDbUser> UserManager { get; set; } = null!;
 
-    [Inject]
-    protected AuthenticationStateProvider AuthStateProvider { get; set; } = null!;
+    [CascadingParameter]
+    public Task<AuthenticationState> AuthenticationState { get; set; } = null!;
 
     /// <summary>
     /// Resolves the id of the currently-authenticated user, or <c>null</c> when no
@@ -24,7 +24,7 @@ public abstract class AuthenticatedComponentBase : ComponentBase
     /// </summary>
     protected async Task<string?> GetCurrentUserIdAsync()
     {
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var authState = await AuthenticationState;
         return UserManager.GetUserId(authState.User);
     }
 }

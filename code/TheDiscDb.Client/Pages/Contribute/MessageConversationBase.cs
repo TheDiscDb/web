@@ -11,8 +11,8 @@ public abstract class MessageConversationBase : CancellableComponentBase
     [Inject]
     protected IContributionClient ContributionClient { get; set; } = null!;
 
-    [Inject]
-    private AuthenticationStateProvider AuthProvider { get; set; } = null!;
+    [CascadingParameter]
+    public Task<AuthenticationState> AuthenticationState { get; set; } = null!;
 
     protected List<ConversationMessage> chatItems = [];
     protected bool isLoading = true;
@@ -29,6 +29,7 @@ public abstract class MessageConversationBase : CancellableComponentBase
     protected (string Text, string Url)[] breadcrumbItems = [];
 
     private string? loadedThreadId;
+    private Task<AuthenticationState>? loadedAuthenticationState;
     private string? endCursor;
     private CancellationTokenSource? threadCancellation;
     private bool acknowledgementPending;
@@ -45,13 +46,15 @@ public abstract class MessageConversationBase : CancellableComponentBase
 
     protected override async Task OnParametersSetAsync()
     {
-        if (this.loadedThreadId == this.ThreadId && this.threadCancellation != null)
+        if (this.loadedThreadId == this.ThreadId && this.threadCancellation != null
+            && this.loadedAuthenticationState == this.AuthenticationState)
             return;
 
         this.threadCancellation?.Cancel();
         this.threadCancellation?.Dispose();
         this.threadCancellation = CancellationTokenSource.CreateLinkedTokenSource(this.CancellationToken);
         this.loadedThreadId = this.ThreadId;
+        this.loadedAuthenticationState = this.AuthenticationState;
         this.chatItems = [];
         this.newMessage = string.Empty;
         this.isSending = false;
@@ -62,7 +65,7 @@ public abstract class MessageConversationBase : CancellableComponentBase
         this.breadcrumbItems = this.Breadcrumbs;
 
         var token = this.threadCancellation.Token;
-        var state = await this.AuthProvider.GetAuthenticationStateAsync();
+        var state = await this.AuthenticationState;
         if (token.IsCancellationRequested)
             return;
         this.viewerId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);

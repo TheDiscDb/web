@@ -117,6 +117,8 @@ public class DiscDirectoryPickerTests
         public bool Released { get; private set; }
         public int PickerCalls { get; private set; }
 
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0016",
+            Justification = "Test runtime forwards to its own overload; no browser interop occurs.")]
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
             => InvokeAsync<TValue>(identifier, CancellationToken.None, args);
 

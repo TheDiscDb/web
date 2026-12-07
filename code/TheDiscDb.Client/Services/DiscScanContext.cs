@@ -23,6 +23,8 @@ public sealed class DiscScanContextLoader(
     private DiscScanContext? cached;
     private string? cachedLocalId;
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0013",
+        Justification = "Reads the current identity before each account fetch; only browser-local scans are cached.")]
     public async Task<DiscScanContext> LoadAsync(string hash, CancellationToken cancellationToken)
     {
         var local = await storage.GetScanAsync(hash, cancellationToken);

@@ -74,7 +74,6 @@ public partial class ContributionImport : ComponentBase
         this.HasError = false;
         this.PrUrl = string.Empty;
         this.LogLines.Clear();
-        StateHasChanged();
 
         try
         {

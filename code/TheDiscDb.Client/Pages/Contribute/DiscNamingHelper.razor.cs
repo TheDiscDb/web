@@ -165,13 +165,11 @@ public partial class DiscNamingHelper : CancellableComponentBase
         }
 
         this.titleCopyState = CopiedCopyState;
-        StateHasChanged();
 
         await this.Clipboard.WriteTextAsync(title);
         await Task.Delay(TimeSpan.FromSeconds(2));
 
         this.titleCopyState = DefaultCopyState;
-        StateHasChanged();
     }
 
     private async Task CopyDescriptionToClipboard(IGetDiscLogs_DiscLogs_DiscLogs_Disc_Items item)
@@ -210,7 +208,14 @@ public partial class DiscNamingHelper : CancellableComponentBase
 
     private async Task CloseWindowAsync()
     {
-        await this.JSRuntime.InvokeVoidAsync("window.close");
+        try
+        {
+            await this.JSRuntime.InvokeVoidAsync("window.close");
+        }
+        catch (JSException ex)
+        {
+            await this.DispatchExceptionAsync(ex);
+        }
     }
 
     private string GetItemDetailUrl(IGetDiscLogs_DiscLogs_DiscLogs_Disc_Items item)

@@ -53,6 +53,8 @@ public sealed class TouchSortable<T> : IDisposable
     /// <c>&lt;tbody&gt;</c>). Idempotent: safe to call on every render. Call
     /// <see cref="Reset"/> first if the container element was recreated.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0016",
+        Justification = "Initialization failures propagate to the owning component's lifecycle and error boundary.")]
     public async ValueTask InitAsync(ElementReference container)
     {
         if (initialized)

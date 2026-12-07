@@ -251,11 +251,11 @@ public partial class DiscUpload : CancellableComponentBase
     }
 
     private void NavigateToIdentify()
-        => JSRuntime.InvokeVoidAsync("window.location.replace", $"/contribution/{this.ContributionId}/discs/{this.DiscId}/identify");
+        => this.NavigationManager.NavigateTo($"/contribution/{this.ContributionId}/discs/{this.DiscId}/identify", forceLoad: true, replace: true);
 
     // Phase 1 of the disc scan rollout: once the MakeMKV log is in, offer an optional scan on its own page.
     private void NavigateToScanOffer()
-        => JSRuntime.InvokeVoidAsync("window.location.replace", $"/contribution/{this.ContributionId}/discs/{this.DiscId}/scan");
+        => this.NavigationManager.NavigateTo($"/contribution/{this.ContributionId}/discs/{this.DiscId}/scan", forceLoad: true, replace: true);
 
     private void MarkScanning()
     {

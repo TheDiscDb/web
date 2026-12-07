@@ -1,16 +1,38 @@
 using System.Security.Claims;
+using System.Reflection;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.JSInterop;
 using TheDiscDb.Client.Services;
+using TheDiscDb.Client.Pages.Contribute;
 using TheDiscDb.Core.DiscHash;
 
 namespace TheDiscDb.UnitTests.Client;
 
 public class BrowserScanFlowTests
 {
+    [Test]
+    [Arguments(typeof(DiscUpload), "NavigateToIdentify", "identify")]
+    [Arguments(typeof(DiscUpload), "NavigateToScanOffer", "scan")]
+    [Arguments(typeof(DiscScanOffer), "NavigateToIdentify", "identify")]
+    public async Task ScanNavigation_ReplacesHistoryWithFullPageLoad(Type componentType, string method, string destination)
+    {
+        using var component = (TheDiscDb.Client.CancellableComponentBase)Activator.CreateInstance(componentType)!;
+        var navigation = new TestNavigation();
+        componentType.GetProperty("NavigationManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(component, navigation);
+        componentType.GetProperty("ContributionId")!.SetValue(component, "contribution");
+        componentType.GetProperty("DiscId")!.SetValue(component, "disc");
+
+        componentType.GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(component, null);
+
+        await Assert.That(navigation.Uri).IsEqualTo($"https://localhost/contribution/contribution/discs/disc/{destination}");
+        await Assert.That(navigation.ForceLoad).IsTrue();
+        await Assert.That(navigation.ReplaceHistoryEntry).IsTrue();
+    }
+
     [Test]
     public async Task ContinueAsync_Anonymous_PersistsChoiceBeforeFullPageLogin()
     {
@@ -103,6 +125,8 @@ public class BrowserScanFlowTests
         private readonly Dictionary<(string Store, string Key), string> values = [];
         public bool FailWrites { get; set; }
 
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0016",
+            Justification = "Test runtime forwards to its own overload; no browser interop occurs.")]
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
             => InvokeAsync<TValue>(identifier, CancellationToken.None, args);
 
@@ -151,11 +175,17 @@ public class BrowserScanFlowTests
     private sealed class TestNavigation : NavigationManager
     {
         public bool ForceLoad { get; private set; }
+        public bool ReplaceHistoryEntry { get; private set; }
         public TestNavigation() => Initialize("https://localhost/", "https://localhost/contribute");
         protected override void NavigateToCore(string uri, bool forceLoad)
         {
             this.Uri = ToAbsoluteUri(uri).ToString();
             this.ForceLoad = forceLoad;
+        }
+        protected override void NavigateToCore(string uri, NavigationOptions options)
+        {
+            NavigateToCore(uri, options.ForceLoad);
+            this.ReplaceHistoryEntry = options.ReplaceHistoryEntry;
         }
     }
 }

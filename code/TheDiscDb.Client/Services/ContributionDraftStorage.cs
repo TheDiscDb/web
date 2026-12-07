@@ -3,6 +3,8 @@ namespace TheDiscDb.Client.Services;
 using System.Text.Json;
 using Microsoft.JSInterop;
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0016",
+    Justification = "Storage adapter propagates failures to the contribution workflow; failed reads and writes must not appear to succeed.")]
 public sealed class ContributionDraftStorage : IAsyncDisposable
 {
     private const string KeyPrefix = "thediscdb:contribution-draft:";

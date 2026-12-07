@@ -170,6 +170,7 @@ public class TrackNamingPageTests
         services.AddSingleton(new IdEncoder(new SqidsEncoder<int>()));
         services.AddIdentityCore<TheDiscDbUser>().AddEntityFrameworkStores<SqlServerDataContext>();
         services.AddSingleton<AuthenticationStateProvider, TestAuthenticationStateProvider>();
+        services.AddCascadingAuthenticationState();
         services.AddSingleton<IChangeFactory>(new ChangeFactory([
             new ChangeBuilder<TrackFieldsDetails>(TrackFieldsUpdate.Key, (d, options) => new TrackFieldsUpdate(d, options))
         ]));

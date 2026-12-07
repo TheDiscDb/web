@@ -12,7 +12,7 @@ public partial class ResumeContribution : ComponentBase
 
     [Inject] private BrowserScanStorage Storage { get; set; } = default!;
     [Inject] private DiscScanHandoff Handoff { get; set; } = default!;
-    [Inject] private AuthenticationStateProvider Authentication { get; set; } = default!;
+    [CascadingParameter] public Task<AuthenticationState> AuthenticationState { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     private string? error;
@@ -23,6 +23,7 @@ public partial class ResumeContribution : ComponentBase
         if (firstRender)
         {
             await ResumeAsync();
+            StateHasChanged();
         }
     }
 
@@ -48,7 +49,7 @@ public partial class ResumeContribution : ComponentBase
                 throw new InvalidOperationException("The pending contribution is no longer saved in this browser. Return to scanning to continue.");
             }
 
-            if ((await this.Authentication.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated != true)
+            if ((await this.AuthenticationState).User.Identity?.IsAuthenticated != true)
             {
                 Login();
                 return;
@@ -70,7 +71,6 @@ public partial class ResumeContribution : ComponentBase
         finally
         {
             this.isBusy = false;
-            StateHasChanged();
         }
     }
 

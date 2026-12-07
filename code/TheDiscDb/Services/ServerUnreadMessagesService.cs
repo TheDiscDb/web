@@ -9,6 +9,8 @@ public class ServerUnreadMessagesService(
     IDbContextFactory<SqlServerDataContext> dbFactory,
     AuthenticationStateProvider authentication) : IUnreadMessagesService
 {
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0013",
+        Justification = "Reads the current identity for every query; no authentication state is retained.")]
     public async Task<bool> HasUnreadMessagesAsync(CancellationToken cancellationToken = default)
     {
         var user = (await authentication.GetAuthenticationStateAsync()).User;

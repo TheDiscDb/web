@@ -8,6 +8,8 @@ public interface IClipboardService
     ValueTask WriteTextAsync(string text, CancellationToken cancellationToken = default);
 }
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0016",
+    Justification = "Interop adapter propagates clipboard failures to the calling UI; it must not report a failed copy as successful.")]
 public sealed class ClipboardService : IClipboardService
 {
     private readonly IJSRuntime jsRuntime;

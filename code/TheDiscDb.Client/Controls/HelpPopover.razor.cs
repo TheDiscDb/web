@@ -91,29 +91,47 @@ public partial class HelpPopover : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await this.UnregisterDismissListenersAsync();
-        this.selfReference?.Dispose();
-
-        if (this.module is not null)
+        try
         {
-            await this.module.DisposeAsync();
+            await this.UnregisterDismissListenersAsync();
+            if (this.module is not null)
+            {
+                await this.module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser has already released its listeners with the circuit.
+        }
+        finally
+        {
+            this.selfReference?.Dispose();
         }
     }
 
     private async Task RegisterDismissListenersAsync()
     {
-        this.module ??= await this.JS.InvokeAsync<IJSObjectReference>(
-            "import",
-            "/help-popover.js");
-        this.selfReference ??= DotNetObjectReference.Create(this);
+        try
+        {
+            this.module ??= await this.JS.InvokeAsync<IJSObjectReference>(
+                "import",
+                "/help-popover.js");
+            this.selfReference ??= DotNetObjectReference.Create(this);
 
-        await this.module.InvokeVoidAsync(
-            "register",
-            this.rootElement,
-            this.selfReference);
-        this.listenersRegistered = true;
+            await this.module.InvokeVoidAsync(
+                "register",
+                this.rootElement,
+                this.selfReference);
+            this.listenersRegistered = true;
+        }
+        catch (JSException ex)
+        {
+            await this.DispatchExceptionAsync(ex);
+        }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Blazor", "BL0016",
+        Justification = "Cleanup failures propagate to the UI error boundary or DisposeAsync, which handles circuit disconnection.")]
     private async Task UnregisterDismissListenersAsync()
     {
         if (!this.listenersRegistered || this.module is null)
