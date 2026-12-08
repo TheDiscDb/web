@@ -164,10 +164,11 @@ if (!string.IsNullOrWhiteSpace(syncfusionLicenseKey))
 builder.Services.AddSyncfusionBlazor();
 builder.Services.AddScoped<SfDialogService>();
 
+// Pooled contexts keep their identity-map capacity after reset, so cap how many are retained.
 builder.Services.AddPooledDbContextFactory<SqlServerDataContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("thediscdb"));
-});
+}, poolSize: 128);
 builder.EnrichSqlServerDbContext<SqlServerDataContext>();
 builder.Services.AddScoped<SqlServerDataContext>(p => p.GetRequiredService<IDbContextFactory<SqlServerDataContext>>().CreateDbContext());
 
