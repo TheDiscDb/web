@@ -39,7 +39,7 @@ For tools development, use sibling directories `web` and `tools`. The tools-root
 instruction if it is missing. Update web first when coordinating cross-repository
 version changes; do not duplicate the current version list in tools.
 
-Legacy ImportBuddy, DiscDataImporter, CollectionEditor, and SummaryFileLanguageServer
+Legacy CollectionEditor and SummaryFileLanguageServer
 retain their original targets and package versions. Conflicting legacy versions use
 explicit `VersionOverride` metadata in those projects; CollectionEditor's MAUI
 references also retain `$(MauiVersion)` as overrides so the workload supplies it at
@@ -117,8 +117,8 @@ repeatable ownership tests. They are not real GitHub accounts.
 
 **This is not a data sandbox.** Use only a development database, development
 storage, and safe integration settings. Contributions/admin actions write real
-data, and configured email notifications or import/publishing integrations can
-still execute. This feature does not isolate SQL/blob storage, change Aspire's
+data, and configured email notifications can still execute. This feature does
+not isolate SQL/blob storage, change Aspire's
 port configuration, or test the actual GitHub OAuth flow.
 
 ### Six Labors license
@@ -135,6 +135,14 @@ removes the file after publishing, including when a build or test fails.
 
 ### Release import behavior
 
+Release generation, database import, and data-repository publishing run through
+ContributionBuddy or TaskBuddy, not the website. Admin contribution details retain
+the copyable ContributionBuddy command, review/status actions, and history.
+The online import workspace and retired import applications have been removed;
+old workspace URLs use the normal not-found page. See the
+[retirement and Azure cleanup runbook](docs/ONLINE-IMPORT-RETIREMENT.md) before
+removing deployed import settings, mounts, or credentials.
+
 The contribution Release Details screen requires title metadata from TMDB before
 it enables the release form. Failed or empty lookups show a retry option and a
 link back to title search, without discarding the saved disc scan. Retrying
@@ -149,7 +157,7 @@ ContributionBuddy can explicitly opt into a new-release-only import for an exist
 parent. This scope also limits asset and database processing; parent metadata, groups,
 latest release date, and complete search identifiers are maintained. Sibling search
 documents receive field-only updates when inherited groups change. Existing-release
-updates, online admin imports, full-folder imports, box sets, and database seeding
+updates, full-folder imports, box sets, and database seeding
 retain their existing behavior.
 
 If releases were overwritten by an earlier import, deploy the corrected importer

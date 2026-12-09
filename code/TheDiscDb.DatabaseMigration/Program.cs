@@ -41,7 +41,7 @@ builder.Services.AddSingleton<IStaticAssetStore, BlobStorageStaticAssetStore>();
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();
 
-builder.Services.Configure<DataImporterOptions>(builder.Configuration.GetSection("ContributionImport"));
+builder.Services.Configure<DataImporterOptions>(builder.Configuration.GetSection("DataImporter"));
 builder.Services.AddImportPipeline(includeSearchIndex: false);
 
 // These pipeline services depend on scoped IDbContextFactory or UserManager.
