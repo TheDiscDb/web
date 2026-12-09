@@ -88,6 +88,19 @@ public class PublicPageTests(AspireAppFixture fixture)
     }
 
     [Test]
+    [Arguments("1475")]
+    [Arguments("999999999")]
+    public async Task RetiredContributionImport_ReturnsNotFound(string contributionId)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/admin/contribution/{contributionId}/import");
+        request.Headers.Accept.ParseAdd("text/html");
+        using var response = await Client.SendAsync(request);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("text/html");
+    }
+
+    [Test]
     public async Task NonExistentPage_ReturnsNotFound()
     {
         var response = await Client.GetAsync("/this-page-does-not-exist-at-all");

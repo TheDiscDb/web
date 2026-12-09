@@ -3,10 +3,10 @@
 > Status: **Proposed / future work.** This is a reference design captured for later
 > execution. No code in this document has been implemented yet.
 
-Source reviewed 2026-10-29: blob serving predates this plan, while web and tools
-generators still write images into the data workspace and `data/main` still tracks
-images. The migration phases below remain unimplemented; no extraction/parity or
-history-rewrite completion is claimed.
+Blob serving predates this plan, while tools generators still write images into
+the data workspace. The online web generator has been removed; generation now
+runs through the tools. The migration phases below remain unimplemented; no
+extraction/parity or history-rewrite completion is claimed.
 
 ## Problem
 
@@ -38,13 +38,10 @@ rewrite history so the repo shrinks.
 - **Two code paths upload repo images to blob today** (idempotent, skip-if-exists):
   - `BlobSyncService` (DatabaseMigration) — walks the repo, uploads any missing image.
   - `CoverImageUploadMiddleware` — during seed; also rewrites `ImageUrl` in the JSON.
-- **Paths that RE-INTRODUCE images into the repo**:
-  `ContributionGeneratorService` writes `cover.jpg`/`front.jpg`/`back.jpg` into the
-  data-repo workspace when generating files for an approved contribution
-  (`code/TheDiscDb/Services/Admin/ContributionGeneratorService.cs`). In the sibling
-  tools repository, `tools/ContributionBuddy/GenerateReleaseTask.cs` and
-  `GenerateBoxsetTask.cs` also write poster/front/back images. **All** these
-  generation paths must be redirected; changing only the web service is insufficient.
+- **Paths that RE-INTRODUCE images into the repo**: in the sibling tools
+  repository, `tools/ContributionBuddy/GenerateReleaseTask.cs` and
+  `GenerateBoxsetTask.cs` write poster/front/back images into the data workspace.
+  Both generation paths must be redirected.
 - Image blob layout is the canonical `IStaticAssetStore` path scheme; the master
   container = the existing serving container (`BlobStorage:Container`). No new container
   is strictly required, though a dedicated one is an option.
@@ -60,8 +57,8 @@ rewrite history so the repo shrinks.
 
 ## Scope note: three repos
 
-- **`web` repo (this repo):** code changes (redirect web contribution image writes to blob,
-  master-store rename-on-replace, local-dev read-only blob config, docs/guards).
+- **`web` repo (this repo):** code changes (master-store rename-on-replace,
+  local-dev read-only blob config, shared seed/import support, docs/guards).
 - **`tools` repo (sibling):** redirect ContributionBuddy release/boxset image
   generation to the master store and stop staging image files in generated commits.
 - **`data` repo (separate):** the actual image extraction + history rewrite + force-push.
@@ -79,12 +76,10 @@ rewrite history so the repo shrinks.
   contribution-image upload path. Keep ImageSharp serving the live name.
 
 ### Phase 2 — Stop new images entering the data repo (web + tools repos)
-- Redirect `ContributionGeneratorService` image handling: upload approved
-  front/back/cover images straight to the master images container (canonical path)
-  instead of writing `.jpg` files into the data-repo workspace. Remove those `.jpg`
-  paths from `generatedFiles` so they're not committed to the data repo.
-- Apply the same rule to ContributionBuddy's `GenerateReleaseTask` and
-  `GenerateBoxsetTask`, including poster downloads and boxset covers.
+- Redirect ContributionBuddy's `GenerateReleaseTask` and `GenerateBoxsetTask`
+  image handling: upload approved front/back/cover images straight to the master
+  images container (canonical path), including poster downloads and boxset covers.
+  Stop writing and staging `.jpg` files in the data-repo workspace.
 - Verify the seed/import pipeline tolerates a repo with **no** local image files:
   `CoverImageUploadMiddleware`/`BlobSyncService` already `Exists`-check on disk and
   no-op when absent; `ImageUrl` comes from `metadata.json`/`release.json`. Add tests

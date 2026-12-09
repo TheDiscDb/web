@@ -26,6 +26,7 @@
       <ProjectReference Include="..\TheDiscDb.Contributions\TheDiscDb.Contributions.csproj" />
       <ProjectReference Include="..\TheDiscDb.Search\TheDiscDb.Search.csproj" />
       <ProjectReference Include="..\TheDiscDb.Data.Import\TheDiscDb.Data.Import.csproj" />
+      <ProjectReference Include="..\TheDiscDb.Import\TheDiscDb.Import.csproj" />
       <ProjectReference Include="..\TheDiscDb.Data\TheDiscDb.Data.csproj" />
       <ProjectReference Include="..\TheDiscDb\TheDiscDb.csproj" />
       <ProjectReference Include="..\TheDiscDb.Client\TheDiscDb.Client.csproj" />

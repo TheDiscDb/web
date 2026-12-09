@@ -21,7 +21,6 @@ var syncfusionLicenseKey = builder.Configuration["Syncfusion:LicenseKey"];
 var localAuthenticationEnabled = builder.Configuration["Authentication:LocalDevelopment:Enabled"];
 
 var useExternalSql = string.Equals(builder.Configuration["UseExternalSql"], "true", StringComparison.OrdinalIgnoreCase);
-var useAzureFileShare = string.Equals(builder.Configuration["UseAzureFileShare"], "true", StringComparison.OrdinalIgnoreCase);
 
 var blobs = builder.AddAzureStorage("storage").RunAsEmulator(
                      azurite =>
@@ -34,13 +33,11 @@ var blobs = builder.AddAzureStorage("storage").RunAsEmulator(
 
 var dataDirectoryRoot = ResolveRequiredPath(builder, "DataDirectoryRoot");
 
-var workspacePath = Path.Combine(dataDirectoryRoot, "import-workspace");
-
 var migrations = builder.AddDotnetProject("migrations", Path.Combine("..", "TheDiscDb.DatabaseMigration", "TheDiscDb.DatabaseMigration.csproj"))
     .WithReference(blobs)
     .WaitFor(blobs)
     .WithEnvironment("DatabaseMigration__DataDirectoryRoot", dataDirectoryRoot)
-    .WithEnvironment("ContributionImport__DataRepositoryPath", dataDirectoryRoot)
+    .WithEnvironment("DataImporter__DataRepositoryPath", dataDirectoryRoot)
     .WithEnvironment("GraphQL__ApiKeyAuthentication__AdminApiKey", adminApiKey)
     .WithEnvironment("GraphQL__ApiKeyAuthentication__PublicApiKey", publicApiKey);
 
@@ -53,8 +50,6 @@ var backend = builder.AddDotnetProject("thediscdb-web", Path.Combine("..", "TheD
     .WithChildRelationship(migrations)
     .WithEnvironment("GraphQL__ApiKeyAuthentication__ApiKey", adminApiKey)
     .WithEnvironment("GraphQL__ApiKeyAuthentication__PublicApiKey", publicApiKey)
-    .WithEnvironment("ContributionImport__DataRepositoryPath", dataDirectoryRoot)
-    .WithEnvironment("ContributionImport__WorkspacePath", workspacePath)
     .WithEnvironment("Syncfusion__LicenseKey", syncfusionLicenseKey);
 
 if (localAuthenticationEnabled is not null)

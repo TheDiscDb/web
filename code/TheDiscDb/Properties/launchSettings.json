@@ -4,9 +4,7 @@
       "commandName": "Project",
       "launchBrowser": true,
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development",
-        "ContributionImport__DataRepositoryPath": "..\\..\\..\\data\\data",
-        "ContributionImport__WorkspacePath": "..\\..\\..\\import-workspace"
+        "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "applicationUrl": "https://localhost:51317"
     }

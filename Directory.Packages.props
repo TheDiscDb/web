@@ -106,15 +106,8 @@
 
   <!-- Original legacy-tools-only versions; do not upgrade these as part of CPM maintenance. -->
   <ItemGroup Label="LegacyToolsOnly">
-    <PackageVersion Include="Caliburn.Micro" Version="4.0.136-rc" />
-    <PackageVersion Include="Caliburn.Micro.Core" Version="4.0.136-rc" />
     <PackageVersion Include="CommunityToolkit.Maui" Version="9.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="5.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="5.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Configuration" Version="5.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="8.0.0" />
-    <PackageVersion Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.19" />
     <PackageVersion Include="OmniSharp.Extensions.LanguageServer" Version="0.19.9" />
-    <PackageVersion Include="System.Management.Automation" Version="7.4.6" />
   </ItemGroup>
 </Project>
