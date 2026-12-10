@@ -375,12 +375,8 @@ builder.Services.AddScoped<IContributionHistoryService, ContributionHistoryServi
 builder.Services.AddScoped<IMessageService, MessageService>();
 builder.Services.AddScoped<TheDiscDb.Client.Services.IUnreadMessagesService, ServerUnreadMessagesService>();
 
-// Gruv affiliate links — IGruvLinkLookup is scoped (per-request batched cache) so list pages
-// rendering many releases issue a single DB query for all of them. AffiliateLinkService is
-// stateless and singleton-safe (just reads IOptions). When Gruv:Pid / Gruv:AdvertiserId are not
-// configured, the service degrades to plain UTM-tagged URLs (no CJ redirect, no commission).
-builder.Services.Configure<TheDiscDb.Affiliate.AffiliateLinkOptions>(builder.Configuration.GetSection("Gruv"));
-builder.Services.AddSingleton<TheDiscDb.Affiliate.AffiliateLinkService>();
+builder.Services.Configure<TheDiscDb.Affiliate.GruvLinkOptions>(builder.Configuration.GetSection("Gruv"));
+builder.Services.AddSingleton<TheDiscDb.Affiliate.GruvLinkAvailability>();
 builder.Services.AddScoped<TheDiscDb.Affiliate.IGruvLinkLookup, TheDiscDb.Affiliate.GruvLinkLookup>();
 
 // Mailgun email — optional, no-ops if ApiKey is not configured
@@ -410,6 +406,8 @@ builder.Services.AddSingleton<IBoxsetValidation, BoxsetMemberDiscsValidation>();
 builder.Services.AddSingleton<IBoxsetValidation, BoxsetMemberReleaseSlugValidation>();
 
 var app = builder.Build();
+
+app.Services.GetRequiredService<TheDiscDb.Affiliate.GruvLinkAvailability>();
 
 var contributionEndpoints = app.Services.GetRequiredService<ContributionEndpoints>();
 contributionEndpoints.MapEndpoints(app);
