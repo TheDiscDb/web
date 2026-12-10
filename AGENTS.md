@@ -79,37 +79,19 @@ When merging feature branches into `main`, always use squash merge (`git merge -
 
 ## Gruv affiliate links
 
-The web app surfaces `Buy at gruv.com` buttons on Release / Boxset pages, decorated with
-Commission Junction (CJ) deep-link tracking. The mapping between a Release and a gruv.com
-product is stored in the `ReleaseAffiliateLinks` table and populated out-of-band by the
-`gruv-match` task in ContributionBuddy (separate `tools` repo).
+Gruv links are disabled by default using the web application's `Gruv:Enabled` setting.
+The website does not currently have an affiliate provider implementation. Setting
+`Gruv:Enabled` to `true` logs a warning and keeps links hidden until a replacement
+provider is implemented. No direct or untracked fallback links are displayed.
+Use `Gruv__Enabled` to configure the switch through the web process environment.
 
-### Configuration
+The mapping between a Release and a gruv.com product remains in the
+`ReleaseAffiliateLinks` table and is populated independently by the `gruv-match` task
+in ContributionBuddy (separate `tools` repo) or the scheduled TaskBuddy worker.
+Disabling website links does not disable matching. Amazon links are unaffected.
 
-Set the CJ attribution IDs via user-secrets (or environment variables in production):
-
-```
-dotnet user-secrets set "Gruv:Pid" "<CJ publisher ID>" --project code/TheDiscDb
-dotnet user-secrets set "Gruv:AdvertiserId" "<CJ advertiser ID>" --project code/TheDiscDb
-```
-
-Optional keys (all under the `Gruv:` section): `CjTrackingDomain` (default
-`www.anrdoezrs.net`), `UtmSource` (default `thediscdb`), `UtmMedium` (default
-`referral`), `UtmCampaign` (default `release`).
-
-If `Pid` and `AdvertiserId` are not configured, `AffiliateLinkService` degrades to
-UTM-tagged URLs only (no CJ redirect, no commission). This keeps dev environments without
-affiliate IDs functional.
-
-### Rebuild discipline
-
-The `ReleaseAffiliateLinks` table is treated as DISPOSABLE — its rows do not need to
-survive a database rebuild from `data/` JSON. After every full rebuild of the TheDiscDb
-database, re-run the `gruv-match` task to repopulate Gruv affiliate rows, otherwise the
-`Buy at gruv.com` buttons will silently disappear. The table is joined to Release at
-query time via slug pair `(MediaItemSlug | BoxsetSlug, ReleaseSlug)` rather than by
-`Release.Id`, so slugs renamed in `data/` will leave orphaned rows that simply don't
-resolve at query time — harmless.
+The table is joined to Release by slug pair `(MediaItemSlug | BoxsetSlug, ReleaseSlug)`,
+not by `Release.Id`. Existing rows and the database schema are retained.
 
 ## UI licensing
 

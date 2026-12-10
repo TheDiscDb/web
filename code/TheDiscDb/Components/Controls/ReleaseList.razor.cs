@@ -15,6 +15,9 @@ public partial class ReleaseList : ComponentBase
     [Inject]
     public IGruvLinkLookup GruvLookup { get; set; } = null!;
 
+    [Inject]
+    public GruvLinkAvailability GruvAvailability { get; set; } = null!;
+
     internal string? ParentMediaItemSlug => this.Item is Boxset ? null : this.Item?.Slug;
 
     internal string? ParentBoxsetSlug => this.Item is Boxset ? this.Item?.Slug : null;
@@ -23,7 +26,7 @@ public partial class ReleaseList : ComponentBase
     {
         // Batch-load all gruv affiliate rows for the releases we're about to render. Each
         // <GruvBuyButton> below will call GetAsync, but those calls will all be cache hits.
-        if (this.Item is null)
+        if (!this.GruvAvailability.IsAvailable || this.Item is null)
         {
             return;
         }

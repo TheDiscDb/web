@@ -14,14 +14,6 @@ public partial class GruvBuyButton : ComponentBase, IDisposable
     [Parameter]
     public string? ReleaseSlug { get; set; }
 
-    /// <summary>
-    /// CJ sub-id reported to Commission Junction. Used in CJ reports to attribute clicks to a
-    /// specific surface (e.g. <c>release-detail</c>, <c>release-list</c>, <c>boxset-detail</c>).
-    /// Optional — when null the <c>sid</c> query parameter is omitted from the CJ URL.
-    /// </summary>
-    [Parameter]
-    public string? Sid { get; set; }
-
     [Parameter]
     public int Width { get; set; } = 17;
 
@@ -29,7 +21,7 @@ public partial class GruvBuyButton : ComponentBase, IDisposable
     public IGruvLinkLookup Lookup { get; set; } = null!;
 
     [Inject]
-    public AffiliateLinkService Decorator { get; set; } = null!;
+    public GruvLinkAvailability Availability { get; set; } = null!;
 
     private string? AffiliateUrl { get; set; }
 
@@ -44,7 +36,7 @@ public partial class GruvBuyButton : ComponentBase, IDisposable
         this.cts?.Dispose();
 
         this.AffiliateUrl = null;
-        if (string.IsNullOrEmpty(this.ReleaseSlug))
+        if (!this.Availability.IsAvailable || string.IsNullOrEmpty(this.ReleaseSlug))
         {
             return;
         }
@@ -81,8 +73,7 @@ public partial class GruvBuyButton : ComponentBase, IDisposable
             return;
         }
 
-        var decorated = this.Decorator.Decorate(providerUrl, this.Sid);
-        this.AffiliateUrl = string.IsNullOrEmpty(decorated) ? null : decorated;
+        this.AffiliateUrl = this.Availability.CreateAffiliateUrl(providerUrl);
     }
 
     public void Dispose()

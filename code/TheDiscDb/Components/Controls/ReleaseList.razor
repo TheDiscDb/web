@@ -16,7 +16,7 @@
                                 <a href="@release?.ReleaseDetailUrl(Item)">@release?.Title</a>
                                 <div class="affiliate-buttons">
                                     <AmazonAssociatesButton Asin="@release?.Asin" />
-                                    <GruvBuyButton MediaItemSlug="@this.ParentMediaItemSlug" BoxsetSlug="@this.ParentBoxsetSlug" ReleaseSlug="@release?.Slug" Sid="release-list" />
+                                    <GruvBuyButton MediaItemSlug="@this.ParentMediaItemSlug" BoxsetSlug="@this.ParentBoxsetSlug" ReleaseSlug="@release?.Slug" />
                                 </div>
                             </div>
                             @if (release?.Discs != null && release.Discs.Count > 0)
