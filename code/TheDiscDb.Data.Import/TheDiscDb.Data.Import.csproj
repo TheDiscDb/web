@@ -8,6 +8,7 @@
     <ItemGroup>
         <PackageReference Include="Azure.Storage.Blobs" />
         <PackageReference Include="Microsoft.Extensions.Http" />
+        <PackageReference Include="Magick.NET-Q8-AnyCPU" />
         <PackageReference Include="SixLabors.ImageSharp" />
         <PackageReference Include="Spectre.Console" />
         <PackageReference Include="Fantastic.FileSystem" />
