@@ -1,159 +1,15 @@
-﻿using System.ComponentModel.DataAnnotations;
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.QuickGrid;
 using StrawberryShake;
 using Syncfusion.Blazor.Inputs;
 using Syncfusion.Blazor.Notifications;
-using Syncfusion.Blazor.Popups;
 using Syncfusion.Blazor.SplitButtons;
 using TheDiscDb.Client.Contributions;
 using TheDiscDb.Chapters;
 
 namespace TheDiscDb.Client.Pages.Contribute;
-
-public class SeriesEpisodeNames
-{
-    public string SeriesTitle { get; set; } = string.Empty;
-    public string SeriesYear { get; set; } = string.Empty;
-    public ICollection<SeriesEpisodeNameEntry> Episodes { get; set; } = new List<SeriesEpisodeNameEntry>();
-
-    public SeriesEpisodeNameEntry? TryFind(string season, string episode)
-    {
-        return Episodes.FirstOrDefault(e =>
-            string.Equals(e.SeasonNumber, season, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(e.EpisodeNumber, episode, StringComparison.OrdinalIgnoreCase));
-    }
-}
-
-public class SeriesEpisodeNameEntry
-{
-    public string SeasonNumber { get; set; } = string.Empty;
-    public string EpisodeNumber { get; set; } = string.Empty;
-    public string EpisodeName { get; set; } = string.Empty;
-}
-
-public class EpisodeIdentification
-{
-    [Required]
-    public string? Season { get; set; }
-    [Required]
-    public string? Episode { get; set; }
-}
-
-public class ChapterItem
-{
-    public int Index { get; set; }
-    public string? Title { get; set; }
-}
-
-public class AudioTrackItem
-{
-    public int Index { get; set; }
-    public string? Title { get; set; }
-    public IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles_Segments? Segment { get; set; }
-    public string GetDisplayName()
-    {
-        if (this.Segment != null)
-        {
-            return MakeMkv.IdentifyTitlePresentation.AudioName(Segment.Name, Segment.AudioType);
-        }
-
-        return "";
-    }
-}
-
-public class SubtitleTrackItem
-{
-    public int Index { get; set; }
-    public string? Title { get; set; }
-    public IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles_Segments? Segment { get; set; }
-    public string GetDisplayName()
-    {
-        if (this.Segment != null)
-        {
-            return MakeMkv.IdentifyTitlePresentation.SubtitleName(Segment.Name);
-        }
-
-        return "";
-    }
-}
-
-public class AddItemRequest
-{
-    public string Name { get; set; } = string.Empty;
-    public string Source { get; set; } = string.Empty;
-    public string Duration { get; set; } = string.Empty;
-    public string Size { get; set; } = string.Empty;
-    public int ChapterCount { get; set; } = 0;
-    public int SegmentCount { get; set; } = 0;
-    public string SegmentMap { get; set; } = string.Empty;
-    public string Type { get; set; } = string.Empty;
-    public string? Description { get; set; } = string.Empty;
-    public string? Season { get; set; } = string.Empty;
-    public string? Episode { get; set; } = string.Empty;
-}
-
-public class EditItemRequest : AddItemRequest
-{
-}
-
-public class ItemIdentification
-{
-    public required IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles Title { get; set; }
-    [Required]
-    public required string ItemTitle { get; set; }
-    public string? Description { get; set; }
-    public required string Type { get; set; }
-    public EpisodeIdentification? Episode { get; set; } = new EpisodeIdentification();
-    public string? DatabaseId { get; set; }
-    public List<ChapterItem> Chapters { get; set; } = new List<ChapterItem>();
-    public List<AudioTrackItem> AudioTracks { get; set; } = new List<AudioTrackItem>();
-    public List<SubtitleTrackItem> SubtitleTracks { get; set; } = new List<SubtitleTrackItem>();
-    public bool EpisodeTitleUserEdited { get; set; } = false;
-    public Dictionary<IGetDiscLogs_DiscLogs_DiscLogs_Contribution_Discs, IEnumerable<IGetDiscLogs_DiscLogs_DiscLogs_Contribution_Discs_Items>> ChapterMatches { get; set; } = new Dictionary<IGetDiscLogs_DiscLogs_DiscLogs_Contribution_Discs, IEnumerable<IGetDiscLogs_DiscLogs_DiscLogs_Contribution_Discs_Items>>();
-
-    public AddItemRequest CreateAddRequest()
-    {
-        return new AddItemRequest
-        {
-            ChapterCount = Title.ChapterCount,
-            Description = Description,
-            // These map to non-null GraphQL inputs, but a disc description is not obliged to carry
-            // them: MakeMKV omits fields it cannot determine, and the optical disc manifest marks
-            // them optional. Sending an empty value keeps the mutation usable instead of failing
-            // in the generated serializer with an error that points nowhere useful.
-            Size = Title.DisplaySize ?? string.Empty,
-            Duration = Title.Length ?? string.Empty,
-            Name = ItemTitle,
-            SegmentCount = Title.Segments.Count(t => t.Type != null && t.Type.Equals("Video", StringComparison.OrdinalIgnoreCase)),
-            SegmentMap = Title.SegmentMap ?? string.Empty,
-            Source = Title.Playlist ?? string.Empty,
-            Type = Type,
-            Season = Episode?.Season ?? null,
-            Episode = Episode?.Episode ?? null
-        };
-    }
-
-    public EditItemRequest CreateEditRequest()
-    {
-        return new EditItemRequest
-        {
-            ChapterCount = Title.ChapterCount,
-            Description = Description,
-            Size = Title.DisplaySize ?? string.Empty,
-            Duration = Title.Length ?? string.Empty,
-            Name = ItemTitle,
-            SegmentCount = Title.Segments.Count(t => t.Type != null && t.Type.Equals("Video", StringComparison.OrdinalIgnoreCase)),
-            SegmentMap = Title.SegmentMap ?? string.Empty,
-            Source = Title.Playlist ?? string.Empty,
-            Type = Type,
-            Season = Episode != null ? Episode.Season : null,
-            Episode = Episode != null ? Episode.Episode : null
-        };
-    }
-}
 
 [Authorize]
 public partial class IdentifyDiscItems : CancellableComponentBase
@@ -186,7 +42,6 @@ public partial class IdentifyDiscItems : CancellableComponentBase
     private IQueryable<IGetDiscDetailByContentHash_MediaItems_Nodes_Releases_Discs_Titles>? readOnlyTitles = null;
     private readonly Dictionary<IGetDiscDetailByContentHash_MediaItems_Nodes_Releases_Discs_Titles, string> readOnlyFilenamesByItem = new();
     private readonly Dictionary<IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles, ItemIdentification> identifiedTitles = new Dictionary<IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles, ItemIdentification>();
-    //private SeriesEpisodeNames? episodeNames = null;
 #pragma warning disable IDE0044 // Add readonly modifier
     private IGetEpisodeNames_EpisodeNames? episodeNames;
 #pragma warning restore IDE0044 // Add readonly modifier
@@ -201,22 +56,22 @@ public partial class IdentifyDiscItems : CancellableComponentBase
     private string? loadError;
 
     bool showEpisodeDialog = false;
-    SfDialog? episodeDialog;
+    IdentifyItemDialog? episodeDialog;
 
     bool showItemDialog = false;
-    SfDialog? itemDialog;
+    IdentifyItemDialog? itemDialog;
 
     bool showChapterDialog = false;
-    SfDialog? chapterDialog;
+    IdentifyChapterDialog? chapterDialog;
     bool clipboardHasChapters = false;
     List<string>? clipboardChapterNames;
     string? clipboardWarning;
     List<string?>? chapterTitlesSnapshot;
 
     bool showAudioTrackDialog = false;
-    SfDialog? audioTrackDialog;
+    IdentifyTrackDialog? audioTrackDialog;
     bool showSubtitleTrackDialog = false;
-    SfDialog? subtitleTrackDialog;
+    IdentifyTrackDialog? subtitleTrackDialog;
 
     SfToast? toast;
     string? toastContent;
@@ -412,88 +267,11 @@ public partial class IdentifyDiscItems : CancellableComponentBase
     }
 
     private static void InitializeAudioTracks(IGetDiscLogs_DiscLogs_DiscLogs_Disc_Items item, ItemIdentification existingItem, IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles title)
-    {
-        var audioSegments = title.Segments.Where(s => s.Type != null && s.Type.Equals("Audio", StringComparison.OrdinalIgnoreCase)).ToList();
-        bool hasSavedAudioTracks = item.AudioTracks != null && item.AudioTracks.Count > 0;
-        int i = 1;
-        foreach (IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles_Segments? segment in audioSegments)
-        {
-            if (hasSavedAudioTracks)
-            {
-                var existingAudioTrack = item.AudioTracks!.FirstOrDefault(at => at.Index == i);
-                if (existingAudioTrack != null)
-                {
-                    existingItem.AudioTracks.Add(new AudioTrackItem
-                    {
-                        Index = existingAudioTrack.Index,
-                        Title = existingAudioTrack.Title,
-                        Segment = segment
-                    });
-                }
-                else
-                {
-                    existingItem.AudioTracks.Add(new AudioTrackItem
-                    {
-                        Index = i,
-                        Title = "",
-                        Segment = segment
-                    });
-                }
-            }
-            else
-            {
-                existingItem.AudioTracks.Add(new AudioTrackItem
-                {
-                    Index = i,
-                    Title = "",
-                    Segment = segment
-                });
-            }
-            ++i;
-        }
-    }
+        => existingItem.AudioTracks.AddRange(TrackLabels.FromSegments<AudioTrackItem>(title, AudioTrackItem.SegmentType, i => item.AudioTracks?.FirstOrDefault(t => t.Index == i)?.Title));
 
     private static void InitializeSubtitleTracks(IGetDiscLogs_DiscLogs_DiscLogs_Disc_Items item, ItemIdentification existingItem, IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles title)
-    {
-        var subtitleSegments = title.Segments.Where(s => s.Type != null && s.Type.Equals("Subtitles", StringComparison.OrdinalIgnoreCase)).ToList();
-        bool hasSavedSubtitleTracks = item.SubtitleTracks != null && item.SubtitleTracks.Count > 0;
-        int i = 1;
-        foreach (IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles_Segments? segment in subtitleSegments)
-        {
-        if (hasSavedSubtitleTracks)
-        {
-            var existingSubtitleTrack = item.SubtitleTracks!.FirstOrDefault(st => st.Index == i);
-            if (existingSubtitleTrack != null)
-            {
-                existingItem.SubtitleTracks.Add(new SubtitleTrackItem
-                {
-                    Index = existingSubtitleTrack.Index,
-                    Title = existingSubtitleTrack.Title,
-                    Segment = segment
-                });
-            }
-            else
-            {
-                existingItem.SubtitleTracks.Add(new SubtitleTrackItem
-                {
-                    Index = i,
-                    Title = "",
-                    Segment = segment
-                });
-            }
-        }
-        else
-        {
-            existingItem.SubtitleTracks.Add(new SubtitleTrackItem
-            {
-                Index = i,
-                Title = "",
-                Segment = segment
-            });
-        }
-        ++i;
-        }
-    }
+        => existingItem.SubtitleTracks.AddRange(TrackLabels.FromSegments<SubtitleTrackItem>(title, SubtitleTrackItem.SegmentType, i => item.SubtitleTracks?.FirstOrDefault(t => t.Index == i)?.Title));
+
     private static void InitializeChapters(IGetDiscLogs_DiscLogs_DiscLogs_Disc_Items item, ItemIdentification existingItem)
     {
         if (item.Chapters != null && item.Chapters.Count > 0)
@@ -584,17 +362,7 @@ public partial class IdentifyDiscItems : CancellableComponentBase
             this.currentItem = item;
             if (item.AudioTracks.Count == 0)
             {
-                var audioSegments = title.Segments.Where(s => s.Type != null && s.Type.Equals("Audio", StringComparison.OrdinalIgnoreCase));
-                int i = 1;
-                foreach (var segment in audioSegments)
-                {
-                    item.AudioTracks.Add(new AudioTrackItem
-                    {
-                        Index = i++,
-                        Title = "",
-                        Segment = segment
-                    });
-                }
+                item.AudioTracks.AddRange(TrackLabels.FromSegments<AudioTrackItem>(title, AudioTrackItem.SegmentType));
             }
             this.showAudioTrackDialog = true;
         }
@@ -661,17 +429,7 @@ public partial class IdentifyDiscItems : CancellableComponentBase
             this.currentItem = item;
             if (item.SubtitleTracks.Count == 0)
             {
-                var subtitleSegments = title.Segments.Where(s => s.Type != null && s.Type.Equals("Subtitles", StringComparison.OrdinalIgnoreCase));
-                int i = 1;
-                foreach (var segment in subtitleSegments)
-                {
-                    item.SubtitleTracks.Add(new SubtitleTrackItem
-                    {
-                        Index = i++,
-                        Title = "",
-                        Segment = segment
-                    });
-                }
+                item.SubtitleTracks.AddRange(TrackLabels.FromSegments<SubtitleTrackItem>(title, SubtitleTrackItem.SegmentType));
             }
             this.showSubtitleTrackDialog = true;
         }
@@ -822,191 +580,162 @@ public partial class IdentifyDiscItems : CancellableComponentBase
 
     public async Task HandleValidChapterSubmit()
     {
-        if (this.currentItem == null || this.callInProgress)
+        if (await SaveLabelsAsync(this.currentItem?.Chapters, c => c.Title, async (item, c) => await this.ContributionClient.AddChapterToItem.ExecuteAsync(new AddChapterToItemInput
         {
-            return;
-        }
-
-        foreach (var chapter in this.currentItem.Chapters)
+            ContributionId = this.ContributionId!,
+            DiscId = this.DiscId!,
+            ItemId = item.DatabaseId!,
+            ChapterIndex = c.Index,
+            ChapterName = c.Title!
+        }), "Error adding chapter"))
         {
-            if (!string.IsNullOrEmpty(chapter.Title))
-            {
-                this.callInProgress = true;
-                var response = await this.ContributionClient.AddChapterToItem.ExecuteAsync(new AddChapterToItemInput
-                {
-                    ContributionId = this.ContributionId!,
-                    DiscId = this.DiscId!,
-                    ItemId = this.currentItem.DatabaseId!,
-                    ChapterIndex = chapter.Index,
-                    ChapterName = chapter.Title!
-                });
-                this.callInProgress = false;
-
-                if (!response.IsSuccessResult())
-                {
-                    toastContent = "Error adding chapter";
-                    await toast!.ShowAsync();
-                    continue;
-                }
-            }
+            await this.chapterDialog!.HideAsync();
         }
-
-        await this.chapterDialog!.HideAsync();
     }
 
     public async Task HandleValidAudioTrackSubmit()
     {
-        if (this.currentItem == null || this.callInProgress)
+        if (await SaveLabelsAsync(this.currentItem?.AudioTracks, t => t.Title, async (item, t) => await this.ContributionClient.AddAudioTrackToItem.ExecuteAsync(new AddAudioTrackToItemInput
         {
-            return;
-        }
-
-        foreach (var audioTrack in this.currentItem.AudioTracks)
+            ContributionId = this.ContributionId!,
+            DiscId = this.DiscId!,
+            ItemId = item.DatabaseId!,
+            TrackIndex = t.Index,
+            TrackName = t.Title!
+        }), "Error naming audio track"))
         {
-            if (!string.IsNullOrEmpty(audioTrack.Title))
-            {
-                this.callInProgress = true;
-                var response = await this.ContributionClient.AddAudioTrackToItem.ExecuteAsync(new AddAudioTrackToItemInput
-                {
-                    ContributionId = this.ContributionId!,
-                    DiscId = this.DiscId!,
-                    ItemId = this.currentItem.DatabaseId!,
-                    TrackIndex = audioTrack.Index,
-                    TrackName = audioTrack.Title!
-                });
-                this.callInProgress = false;
-
-                if (!response.IsSuccessResult())
-                {
-                    toastContent = "Error naming audio track";
-                    await toast!.ShowAsync();
-                    continue;
-                }
-            }
+            await this.audioTrackDialog!.HideAsync();
         }
-
-        await this.audioTrackDialog!.HideAsync();
     }
 
     public async Task HandleValidSubtitleTrackSubmit()
     {
-        if (this.currentItem == null || this.callInProgress)
+        if (await SaveLabelsAsync(this.currentItem?.SubtitleTracks, t => t.Title, async (item, t) => await this.ContributionClient.AddSubtitleTrackToItem.ExecuteAsync(new AddSubtitleTrackToItemInput
         {
-            return;
+            ContributionId = this.ContributionId!,
+            DiscId = this.DiscId!,
+            ItemId = item.DatabaseId!,
+            TrackIndex = t.Index,
+            TrackName = t.Title!
+        }), "Error naming subtitle track"))
+        {
+            await this.subtitleTrackDialog!.HideAsync();
+        }
+    }
+
+    /// <summary>
+    /// Saves every label that has a title, showing <paramref name="errorMessage"/> for each failure and continuing.
+    /// Returns false when nothing was attempted because there is no current item or another call is in progress.
+    /// </summary>
+    private async Task<bool> SaveLabelsAsync<T>(IEnumerable<T>? labels, Func<T, string?> getTitle, Func<ItemIdentification, T, Task<IOperationResult>> save, string errorMessage)
+    {
+        if (this.currentItem is not { } item || labels == null || this.callInProgress)
+        {
+            return false;
         }
 
-        foreach (var subtitleTrack in this.currentItem.SubtitleTracks)
+        foreach (var label in labels.Where(l => !string.IsNullOrEmpty(getTitle(l))))
         {
-            if (!string.IsNullOrEmpty(subtitleTrack.Title))
+            IOperationResult response;
+            this.callInProgress = true;
+            try
             {
-                this.callInProgress = true;
-                var response = await this.ContributionClient.AddSubtitleTrackToItem.ExecuteAsync(new AddSubtitleTrackToItemInput
-                {
-                    ContributionId = this.ContributionId!,
-                    DiscId = this.DiscId!,
-                    ItemId = this.currentItem.DatabaseId!,
-                    TrackIndex = subtitleTrack.Index,
-                    TrackName = subtitleTrack.Title!
-                });
+                response = await save(item, label);
+            }
+            finally
+            {
                 this.callInProgress = false;
+            }
 
-                if (!response.IsSuccessResult())
-                {
-                    toastContent = "Error naming subtitle track";
-                    await toast!.ShowAsync();
-                    continue;
-                }
+            if (!response.IsSuccessResult())
+            {
+                await ShowToastAsync(errorMessage);
             }
         }
 
-        await this.subtitleTrackDialog!.HideAsync();
+        return true;
+    }
+
+    private enum ItemSaveOutcome
+    {
+        Skipped,
+        Saved,
+        EditFailed,
+        AddFailed
+    }
+
+    /// <summary>
+    /// Adds or updates the current item on the disc and records it as identified on success.
+    /// <paramref name="noun"/> ("item" or "episode") is used in the error toast.
+    /// </summary>
+    private async Task<ItemSaveOutcome> SaveCurrentItemAsync(string noun)
+    {
+        if (this.currentItem is not { } item || this.callInProgress)
+        {
+            return ItemSaveOutcome.Skipped;
+        }
+
+        bool isEdit = IdentifiedItemSubmission.GetSubmissionKind(item.DatabaseId) == ItemSubmissionKind.Edit;
+        this.callInProgress = true;
+        try
+        {
+            if (isEdit)
+            {
+                var updateResponse = await this.ContributionClient.EditItemOnDisc.ExecuteAsync(item.ToEditInput(this.ContributionId!, this.DiscId!));
+                if (!updateResponse.IsSuccessResult())
+                {
+                    await ShowToastAsync($"Error updating identified {noun}");
+                    return ItemSaveOutcome.EditFailed;
+                }
+            }
+            else
+            {
+                var response = await this.ContributionClient.AddItemToDisc.ExecuteAsync(item.ToAddInput(this.ContributionId!, this.DiscId!));
+                if (response?.Data?.AddItemToDisc == null || !response.IsSuccessResult())
+                {
+                    await ShowToastAsync($"Error adding identified {noun}");
+                    return ItemSaveOutcome.AddFailed;
+                }
+
+                item.DatabaseId = response.Data.AddItemToDisc.UserContributionDiscItem!.EncodedId;
+            }
+        }
+        finally
+        {
+            this.callInProgress = false;
+        }
+
+        this.identifiedTitles[item.Title] = item;
+        this.StateHasChanged();
+        return ItemSaveOutcome.Saved;
+    }
+
+    private async Task ShowToastAsync(string message)
+    {
+        this.toastContent = message;
+        await this.toast!.ShowAsync();
     }
 
     public async Task HandleValidItemSubmit()
     {
-        if (this.currentItem == null || callInProgress)
+        var outcome = await SaveCurrentItemAsync("item");
+        // A failed edit keeps the dialog open so the user can retry.
+        if (outcome is ItemSaveOutcome.Skipped or ItemSaveOutcome.EditFailed)
         {
             return;
-        }
-
-        bool isEdit = IdentifiedItemSubmission.GetSubmissionKind(this.currentItem.DatabaseId) == ItemSubmissionKind.Edit;
-        if (isEdit)
-        {
-            callInProgress = true;
-            var updateRequest = currentItem.CreateEditRequest();
-
-            var updateResponse = await this.ContributionClient.EditItemOnDisc.ExecuteAsync(new EditItemOnDiscInput
-            {
-                ContributionId = this.ContributionId!,
-                DiscId = this.DiscId!,
-                ItemId = this.currentItem.DatabaseId!,
-                ChapterCount = updateRequest.ChapterCount,
-                Description = updateRequest.Description,
-                Duration = updateRequest.Duration,
-                Name = updateRequest.Name,
-                SegmentCount = updateRequest.SegmentCount,
-                SegmentMap = updateRequest.SegmentMap,
-                Size = updateRequest.Size,
-                Source = updateRequest.Source,
-                Type = updateRequest.Type,
-                Season = updateRequest.Season,
-                Episode = updateRequest.Episode
-            });
-            callInProgress = false;
-
-            if (updateResponse.IsSuccessResult())
-            {
-                this.identifiedTitles[currentItem.Title] = currentItem;
-                this.StateHasChanged();
-                await this.itemDialog!.HideAsync();
-                return;
-            }
-            else
-            {
-                toastContent = "Error updating identified item";
-                await toast!.ShowAsync();
-                return;
-            }
-        }
-
-        if (callInProgress)
-        {
-            return;
-        }
-
-        callInProgress = true;
-        var addRequest = currentItem.CreateAddRequest();
-        var response = await this.ContributionClient.AddItemToDisc.ExecuteAsync(new AddItemToDiscInput
-        {
-            ContributionId = this.ContributionId!,
-            DiscId = this.DiscId!,
-            ChapterCount = addRequest.ChapterCount,
-            Description = addRequest.Description,
-            Duration = addRequest.Duration,
-            Name = addRequest.Name,
-            SegmentCount = addRequest.SegmentCount,
-            SegmentMap = addRequest.SegmentMap,
-            Size = addRequest.Size,
-            Source = addRequest.Source,
-            Type = addRequest.Type,
-            Season = addRequest.Season,
-            Episode = addRequest.Episode
-        });
-        callInProgress = false;
-
-        if (response?.DataInfo != null && response.IsSuccessResult())
-        {
-            currentItem.DatabaseId = response.Data!.AddItemToDisc.UserContributionDiscItem!.EncodedId;
-            this.identifiedTitles[currentItem.Title] = currentItem;
-            this.StateHasChanged();
-        }
-        else
-        {
-            toastContent = "Error adding identified item";
-            await toast!.ShowAsync();
         }
 
         await this.itemDialog!.HideAsync();
+    }
+
+    public async Task HandleValidEpisodeSubmit()
+    {
+        if (await SaveCurrentItemAsync("episode") == ItemSaveOutcome.Skipped)
+        {
+            return;
+        }
+
+        await this.episodeDialog!.HideAsync();
     }
 
     private async Task ItemDialogCancelClicked()
@@ -1078,88 +807,6 @@ public partial class IdentifyDiscItems : CancellableComponentBase
         }
 
         await this.subtitleTrackDialog!.HideAsync();
-    }
-
-    public async Task HandleValidEpisodeSubmit()
-    {
-        if (this.currentItem == null || this.callInProgress)
-        {
-            return;
-        }
-
-        bool isEdit = IdentifiedItemSubmission.GetSubmissionKind(this.currentItem.DatabaseId) == ItemSubmissionKind.Edit;
-        if (isEdit)
-        {
-            this.callInProgress = true;
-            var updateRequest = currentItem.CreateEditRequest();
-            var updateResponse = await this.ContributionClient.EditItemOnDisc.ExecuteAsync(new EditItemOnDiscInput
-            {
-                ContributionId = this.ContributionId!,
-                DiscId = this.DiscId!,
-                ItemId = this.currentItem.DatabaseId!,
-                ChapterCount = updateRequest.ChapterCount,
-                Description = updateRequest.Description,
-                Duration = updateRequest.Duration,
-                Name = updateRequest.Name,
-                SegmentCount = updateRequest.SegmentCount,
-                SegmentMap = updateRequest.SegmentMap,
-                Size = updateRequest.Size,
-                Source = updateRequest.Source,
-                Type = updateRequest.Type,
-                Season = updateRequest.Season,
-                Episode = updateRequest.Episode
-            });
-            this.callInProgress = false;
-
-            if (updateResponse.IsSuccessResult())
-            {
-                this.identifiedTitles[currentItem.Title] = currentItem;
-                this.StateHasChanged();
-            }
-            else
-            {
-                toastContent = "Error updating identified episode";
-                await toast!.ShowAsync();
-            }
-
-            await this.episodeDialog!.HideAsync();
-            return;
-        }
-
-        this.callInProgress = true;
-        var addRequest = currentItem.CreateAddRequest();
-        var response = await this.ContributionClient.AddItemToDisc.ExecuteAsync(new AddItemToDiscInput
-        {
-            ContributionId = this.ContributionId!,
-            DiscId = this.DiscId!,
-            ChapterCount = addRequest.ChapterCount,
-            Description = addRequest.Description,
-            Duration = addRequest.Duration,
-            Name = addRequest.Name,
-            SegmentCount = addRequest.SegmentCount,
-            SegmentMap = addRequest.SegmentMap,
-            Size = addRequest.Size,
-            Source = addRequest.Source,
-            Type = addRequest.Type,
-            Season = addRequest.Season,
-            Episode = addRequest.Episode
-        });
-
-        this.callInProgress = false;
-
-        if (response?.Data?.AddItemToDisc != null && response.IsSuccessResult())
-        {
-            currentItem.DatabaseId = response.Data.AddItemToDisc.UserContributionDiscItem!.EncodedId;
-            this.identifiedTitles[currentItem.Title] = currentItem;
-            this.StateHasChanged();
-        }
-        else
-        {
-            toastContent = "Error adding identified episode";
-            await toast!.ShowAsync();
-        }
-
-        await this.episodeDialog!.HideAsync();
     }
 
     private async Task EpisodeDialogCancelClicked()

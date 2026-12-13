@@ -1,0 +1,88 @@
+@using TheDiscDb.Client.Contributions
+
+<SfDialog @ref="dialog" Target="body" Width="390px" Visible="@Visible" VisibleChanged="@VisibleChanged" CssClass="e-edit-dialog" IsModal="true" ShowCloseIcon="true" Header="@(IsEpisode ? "Identify Episode" : "Identify Item")">
+    <ChildContent>
+        <DialogAnimationSettings Effect="DialogEffect.Zoom"></DialogAnimationSettings>
+        <EditForm Model="@Item" OnValidSubmit="@OnSave">
+            <DataAnnotationsValidator></DataAnnotationsValidator>
+            @if (IsEpisode)
+            {
+                @EpisodeFields("")
+                <div class="field-container name-container">
+                    <SfTextBox CssClass="item-title e-field" Placeholder="Title" FloatLabelType="@FloatLabelType.Always" @onkeypress="OnTitleKeyPress" @bind-Value="@Item.ItemTitle"></SfTextBox>
+                    <ValidationMessage For="@(() => Item.ItemTitle)" />
+                </div>
+            }
+            else
+            {
+                <div class="field-container name-container">
+                    <SfTextBox CssClass="item-title e-field" Placeholder="Title" FloatLabelType="@FloatLabelType.Always" @bind-Value="@Item.ItemTitle"></SfTextBox>
+                    <ValidationMessage For="@(() => Item.ItemTitle)" />
+                </div>
+                @if (ShowEpisodeFields)
+                {
+                    @EpisodeFields(" (optional)")
+                }
+            }
+            <div class="field-container name-container">
+                <SfTextBox CssClass="@(IsEpisode ? "episode-description e-field" : "item-description e-field")" Placeholder="Description (optional)" FloatLabelType="@FloatLabelType.Always" @bind-Value="@Item.Description"></SfTextBox>
+                <ValidationMessage For="@(() => Item.Description)" />
+            </div>
+            <div class="e-footer-content">
+                <div class="button-container">
+                    <button type="button" class="e-btn e-normal" @onclick="OnCancel">Cancel</button>
+                    <button type="submit" class="e-btn e-normal e-primary">Save</button>
+                </div>
+            </div>
+        </EditForm>
+    </ChildContent>
+</SfDialog>
+
+@code {
+    private SfDialog? dialog;
+
+    [Parameter, EditorRequired]
+    public ItemIdentification Item { get; set; } = null!;
+
+    /// <summary>Episodes require a season and episode number; other items only show them when <see cref="ShowEpisodeFields"/> is set.</summary>
+    [Parameter]
+    public bool IsEpisode { get; set; }
+
+    [Parameter]
+    public bool ShowEpisodeFields { get; set; }
+
+    [Parameter]
+    public bool Visible { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> VisibleChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    [Parameter]
+    public EventCallback<Microsoft.AspNetCore.Components.ChangeEventArgs> OnSeasonChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<Microsoft.AspNetCore.Components.ChangeEventArgs> OnEpisodeChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<KeyboardEventArgs> OnTitleKeyPress { get; set; }
+
+    public Task HideAsync() => this.dialog?.HideAsync() ?? Task.CompletedTask;
+
+    private RenderFragment EpisodeFields(string placeholderSuffix) => __builder =>
+    {
+        <div class="field-container name-container">
+            <SfTextBox CssClass="season-number e-field" Placeholder="@($"Season Number{placeholderSuffix}")" OnChange="OnSeasonChanged" FloatLabelType="@FloatLabelType.Always" @bind-Value="@Item.Episode!.Season"></SfTextBox>
+            <ValidationMessage For="@(() => Item.Episode!.Season)" />
+        </div>
+        <div class="field-container name-container">
+            <SfTextBox CssClass="episode-number e-field" Placeholder="@($"Episode Number{placeholderSuffix}")" OnChange="OnEpisodeChanged" FloatLabelType="@FloatLabelType.Always" @bind-Value="@Item.Episode!.Episode"></SfTextBox>
+            <ValidationMessage For="@(() => Item.Episode!.Episode)" />
+        </div>
+    };
+}

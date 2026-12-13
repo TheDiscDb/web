@@ -1,0 +1,55 @@
+<SfDialog @ref="dialog" Target="body" Width="400px" Visible="@Visible" VisibleChanged="@VisibleChanged" CssClass="e-edit-dialog" IsModal="true" ShowCloseIcon="true" Header="@Header">
+    <ChildContent>
+        <DialogAnimationSettings Effect="DialogEffect.Zoom"></DialogAnimationSettings>
+        <EditForm Model="@Item" OnValidSubmit="@OnSave">
+            <DataAnnotationsValidator></DataAnnotationsValidator>
+            <ol>
+                @foreach (var track in Tracks)
+                {
+                    <li>
+                        <div>@track.GetDisplayName()</div>
+                        @if (track.Segment is { } stream)
+                        {
+                            <small class="text-muted">Language: @(stream.Language ?? stream.LanguageCode ?? "Unknown")</small>
+                        }
+                        <InputText @bind-Value="track.Title" class="form-control" />
+                    </li>
+                }
+            </ol>
+
+            <div class="e-footer-content">
+                <div class="button-container">
+                    <button type="button" class="e-btn e-normal" @onclick="OnCancel">Cancel</button>
+                    <button type="submit" class="e-btn e-normal e-primary">Save</button>
+                </div>
+            </div>
+        </EditForm>
+    </ChildContent>
+</SfDialog>
+
+@code {
+    private SfDialog? dialog;
+
+    [Parameter, EditorRequired]
+    public string Header { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public ItemIdentification Item { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public IEnumerable<TrackLabelItem> Tracks { get; set; } = [];
+
+    [Parameter]
+    public bool Visible { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> VisibleChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    public Task HideAsync() => this.dialog?.HideAsync() ?? Task.CompletedTask;
+}

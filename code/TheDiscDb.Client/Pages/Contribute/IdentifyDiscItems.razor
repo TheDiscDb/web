@@ -14,7 +14,7 @@
 
 <div class="contribute-layout identify-title-page">
     <section class="contribute-hero compact">
-        <h1>Indentify Disc Items</h1>
+        <h1>Identify Disc Items</h1>
         <p>Identify the items on this disc by providing titles and other information.</p>
         <p>You can edit the title by clicking on the title link. Once you have identified all items, click the "Done Identifying" button.</p>
     </section>
@@ -278,189 +278,39 @@
 
 @if (showEpisodeDialog)
 {
-    <SfDialog @ref="episodeDialog" Target="body" Width="390px" @bind-Visible="@showEpisodeDialog" CssClass="e-edit-dialog" IsModal="true" ShowCloseIcon="true" Header="Identify Episode">
-        <ChildContent>
-            <DialogAnimationSettings Effect="DialogEffect.Zoom"></DialogAnimationSettings>
-            <EditForm Model="@currentItem" OnValidSubmit="@HandleValidEpisodeSubmit">
-                <DataAnnotationsValidator></DataAnnotationsValidator>
-                <div class="field-container name-container">
-                    <SfTextBox CssClass="season-number e-field" Placeholder="Season Number" OnChange="SeasonChanged" FloatLabelType="@FloatLabelType.Always" @bind-Value="@currentItem!.Episode!.Season"></SfTextBox>
-                    <ValidationMessage For="@(() => currentItem!.Episode!.Season)" />
-                </div>
-                <div class="field-container name-container">
-                    <SfTextBox CssClass="episode-number e-field" Placeholder="Episode Number" OnChange="EpisodeChanged" FloatLabelType="@FloatLabelType.Always" @bind-Value="@currentItem.Episode.Episode"></SfTextBox>
-                    <ValidationMessage For="@(() => currentItem.Episode.Episode)" />
-                </div>
-                <div class="field-container name-container">
-                    <SfTextBox CssClass="item-title e-field" Placeholder="Title" FloatLabelType="@FloatLabelType.Always" @onkeypress="EpisodeTitleKeyPress" @bind-Value="@currentItem!.ItemTitle"></SfTextBox>
-                    <ValidationMessage For="@(() => currentItem!.ItemTitle)" />
-                </div>
-                <div class="field-container name-container">
-                    <SfTextBox CssClass="episode-description e-field" Placeholder="Description (optional)" FloatLabelType="@FloatLabelType.Always" @bind-Value="@currentItem.Description"></SfTextBox>
-                    <ValidationMessage For="@(() => currentItem.Description)" />
-                </div>
-                <div class="e-footer-content">
-                    <div class="button-container">
-                        <button type="button" class="e-btn e-normal" @onclick="EpisodeDialogCancelClicked">Cancel</button>
-                        <button type="submit" class="e-btn e-normal e-primary">Save</button>
-                    </div>
-                </div>
-            </EditForm>
-        </ChildContent>
-    </SfDialog>
+    <IdentifyItemDialog @ref="episodeDialog" @bind-Visible="showEpisodeDialog" Item="currentItem!" IsEpisode="true"
+                        OnSave="HandleValidEpisodeSubmit" OnCancel="EpisodeDialogCancelClicked"
+                        OnSeasonChanged="SeasonChanged" OnEpisodeChanged="EpisodeChanged" OnTitleKeyPress="EpisodeTitleKeyPress" />
 }
 
 @if (showItemDialog)
 {
-    <SfDialog @ref="itemDialog" Target="body" Width="390px" @bind-Visible="@showItemDialog" CssClass="e-edit-dialog" IsModal="true" ShowCloseIcon="true" Header="Identify Item">
-        <ChildContent>
-            <DialogAnimationSettings Effect="DialogEffect.Zoom"></DialogAnimationSettings>
-            <EditForm Model="@currentItem" OnValidSubmit="@HandleValidItemSubmit">
-                <DataAnnotationsValidator></DataAnnotationsValidator>
-                <div class="field-container name-container">
-                    <SfTextBox CssClass="item-title e-field" Placeholder="Title" FloatLabelType="@FloatLabelType.Always" @bind-Value="@currentItem!.ItemTitle"></SfTextBox>
-                    <ValidationMessage For="@(() => currentItem!.ItemTitle)" />
-                </div>
-                @if (this.mediaType != null && this.mediaType.Equals("series", StringComparison.InvariantCultureIgnoreCase))
-                {
-                    <div class="field-container name-container">
-                        <SfTextBox CssClass="season-number e-field" Placeholder="Season Number (optional)" OnChange="SeasonChanged" FloatLabelType="@FloatLabelType.Always" @bind-Value="@currentItem!.Episode!.Season"></SfTextBox>
-                        <ValidationMessage For="@(() => currentItem!.Episode!.Season)" />
-                    </div>
-                    <div class="field-container name-container">
-                        <SfTextBox CssClass="episode-number e-field" Placeholder="Episode Number (optional)" OnChange="EpisodeChanged" FloatLabelType="@FloatLabelType.Always" @bind-Value="@currentItem.Episode.Episode"></SfTextBox>
-                        <ValidationMessage For="@(() => currentItem.Episode.Episode)" />
-                    </div>
-                }
-                <div class="field-container name-container">
-                    <SfTextBox CssClass="item-description e-field" Placeholder="Description (optional)" FloatLabelType="@FloatLabelType.Always" @bind-Value="@currentItem.Description"></SfTextBox>
-                    <ValidationMessage For="@(() => currentItem.Description)" />
-                </div>
-                <div class="e-footer-content">
-                    <div class="button-container">
-                        <button type="button" class="e-btn e-normal" @onclick="ItemDialogCancelClicked">Cancel</button>
-                        <button type="submit" class="e-btn e-normal e-primary">Save</button>
-                    </div>
-                </div>
-            </EditForm>
-        </ChildContent>
-    </SfDialog>
+    <IdentifyItemDialog @ref="itemDialog" @bind-Visible="showItemDialog" Item="currentItem!"
+                        ShowEpisodeFields="@(this.mediaType != null && this.mediaType.Equals("series", StringComparison.InvariantCultureIgnoreCase))"
+                        OnSave="HandleValidItemSubmit" OnCancel="ItemDialogCancelClicked"
+                        OnSeasonChanged="SeasonChanged" OnEpisodeChanged="EpisodeChanged" />
 }
 
 @if (showChapterDialog)
 {
-    <SfDialog @ref="chapterDialog" Target="body" Width="400px" @bind-Visible="@showChapterDialog" CssClass="e-edit-dialog" IsModal="true" ShowCloseIcon="true" Header="Input Chapters">
-        <ChildContent>
-            <DialogAnimationSettings Effect="DialogEffect.Zoom"></DialogAnimationSettings>
-            <EditForm Model="@currentItem" OnValidSubmit="@HandleValidChapterSubmit">
-                <DataAnnotationsValidator></DataAnnotationsValidator>
-                @if (this.currentItem != null && this.currentItem.ChapterMatches.Any())
-                {
-                    <SfDropDownButton Content="Copy From...">
-                        <DropDownButtonEvents ItemSelected="(args) => CopyChapters(args)"></DropDownButtonEvents>
-                        <DropDownMenuItems>
-                            @for (int i = 0; i < this.currentItem.ChapterMatches.Count; i++)
-                            {
-                                var match = this.currentItem.ChapterMatches.ElementAt(i);
-                                for (int j = 0; j < match.Value.Count(); j++)
-                                {
-                                    var discItem = match.Value.ElementAt(j);
-                                    var name = $"{match.Key.Name} {discItem.Name}";
-                                    <DropDownMenuItem Text="@name" data-matchIndex="@i" data-ItemIndex="@j"></DropDownMenuItem>
-                                }
-                            }
-                        </DropDownMenuItems>
-                    </SfDropDownButton>
-                }
-                @if (this.clipboardHasChapters)
-                {
-                    <button type="button" class="e-btn e-normal" @onclick="PasteChaptersFromClipboard">Paste from Clipboard</button>
-                }
-                @if (!string.IsNullOrEmpty(this.clipboardWarning))
-                {
-                    <div class="alert alert-warning" role="alert">@this.clipboardWarning</div>
-                }
-                <ol>
-                    @foreach (var item in this.currentItem!.Chapters)
-                    {
-                        <li>
-                            <InputText @bind-Value="item.Title" class="form-control" />
-                        </li>
-                    }
-                </ol>
-                <div class="e-footer-content">
-                    <div class="button-container">
-                        <button type="button" class="e-btn e-normal" @onclick="ChapterDialogCancelClicked">Cancel</button>
-                        <button type="submit" class="e-btn e-normal e-primary">Save</button>
-                    </div>
-                </div>
-            </EditForm>
-        </ChildContent>
-    </SfDialog>
+    <IdentifyChapterDialog @ref="chapterDialog" @bind-Visible="showChapterDialog" Item="currentItem!"
+                           ClipboardHasChapters="clipboardHasChapters" ClipboardWarning="@clipboardWarning"
+                           OnCopy="CopyChapters" OnPaste="PasteChaptersFromClipboard"
+                           OnSave="HandleValidChapterSubmit" OnCancel="ChapterDialogCancelClicked" />
 }
 
 @if (showAudioTrackDialog)
 {
-    <SfDialog @ref="audioTrackDialog" Target="body" Width="400px" @bind-Visible="@showAudioTrackDialog" CssClass="e-edit-dialog" IsModal="true" ShowCloseIcon="true" Header="Name Audio Tracks">
-        <ChildContent>
-            <DialogAnimationSettings Effect="DialogEffect.Zoom"></DialogAnimationSettings>
-            <EditForm Model="@currentItem" OnValidSubmit="@HandleValidAudioTrackSubmit">
-                <DataAnnotationsValidator></DataAnnotationsValidator>
-                <ol>
-                    @foreach (var item in this.currentItem!.AudioTracks)
-                    {
-                        <li>
-                            <div>@item.GetDisplayName()</div>
-                            @if (item.Segment is { } stream)
-                            {
-                                <small class="text-muted">Language: @(stream.Language ?? stream.LanguageCode ?? "Unknown")</small>
-                            }
-                            <InputText @bind-Value="item.Title" class="form-control" />
-                        </li>
-                    }
-                </ol>
-
-                <div class="e-footer-content">
-                    <div class="button-container">
-                        <button type="button" class="e-btn e-normal" @onclick="AudioTrackDialogCancelClicked">Cancel</button>
-                        <button type="submit" class="e-btn e-normal e-primary">Save</button>
-                    </div>
-                </div>
-            </EditForm>
-        </ChildContent>
-    </SfDialog>
+    <IdentifyTrackDialog @ref="audioTrackDialog" @bind-Visible="showAudioTrackDialog" Header="Name Audio Tracks"
+                         Item="currentItem!" Tracks="currentItem!.AudioTracks"
+                         OnSave="HandleValidAudioTrackSubmit" OnCancel="AudioTrackDialogCancelClicked" />
 }
 
 @if (showSubtitleTrackDialog)
 {
-    <SfDialog @ref="subtitleTrackDialog" Target="body" Width="400px" @bind-Visible="@showSubtitleTrackDialog" CssClass="e-edit-dialog" IsModal="true" ShowCloseIcon="true" Header="Name Subtitle Tracks">
-        <ChildContent>
-            <DialogAnimationSettings Effect="DialogEffect.Zoom"></DialogAnimationSettings>
-            <EditForm Model="@currentItem" OnValidSubmit="@HandleValidSubtitleTrackSubmit">
-                <DataAnnotationsValidator></DataAnnotationsValidator>
-                <ol>
-                    @foreach (var item in this.currentItem!.SubtitleTracks)
-                    {
-                        <li>
-                            <div>@item.GetDisplayName()</div>
-                            @if (item.Segment is { } stream)
-                            {
-                                <small class="text-muted">Language: @(stream.Language ?? stream.LanguageCode ?? "Unknown")</small>
-                            }
-                            <InputText @bind-Value="item.Title" class="form-control" />
-                        </li>
-                    }
-                </ol>
-
-                <div class="e-footer-content">
-                    <div class="button-container">
-                        <button type="button" class="e-btn e-normal" @onclick="SubtitleTrackDialogCancelClicked">Cancel</button>
-                        <button type="submit" class="e-btn e-normal e-primary">Save</button>
-                    </div>
-                </div>
-            </EditForm>
-        </ChildContent>
-    </SfDialog>
+    <IdentifyTrackDialog @ref="subtitleTrackDialog" @bind-Visible="showSubtitleTrackDialog" Header="Name Subtitle Tracks"
+                         Item="currentItem!" Tracks="currentItem!.SubtitleTracks"
+                         OnSave="HandleValidSubtitleTrackSubmit" OnCancel="SubtitleTrackDialogCancelClicked" />
 }
 
 
