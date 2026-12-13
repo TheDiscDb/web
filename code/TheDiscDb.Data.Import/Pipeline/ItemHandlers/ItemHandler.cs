@@ -8,59 +8,42 @@ public abstract class ItemHandler<T> : IItemHandler<T>
     public abstract bool IsMatch(T item1, T item2);
     public abstract void TryUpdate(T fromDatabase, T newValue);
 
-    /// <summary>Handle updating a sub list of items</summary>
+    /// <summary>
+    /// Merges <paramref name="newValue"/> into <paramref name="fromDatabase"/> by identity
+    /// (<see cref="IItemHandler{T}.IsMatch"/>), never by position. Each existing item is matched at most once,
+    /// unmatched incoming items are added and, when <paramref name="removeMissingItems"/> is set,
+    /// unmatched existing items are removed.
+    /// </summary>
     protected void HandleList<TItem>(ICollection<TItem> fromDatabase, ICollection<TItem> newValue, IItemHandler<TItem> handler, bool removeMissingItems = true)
     {
-        if (removeMissingItems && newValue.Count == fromDatabase.Count
-            && fromDatabase.Zip(newValue).All(pair => handler.IsMatch(pair.First, pair.Second)))
+        List<TItem> unmatched = [.. fromDatabase];
+        List<TItem> toAdd = [];
+
+        foreach (var incoming in newValue)
         {
-            for (int i = 0; i < fromDatabase.Count; i++)
+            int index = unmatched.FindIndex(existing => handler.IsMatch(existing, incoming));
+            if (index >= 0)
             {
-                handler.TryUpdate(fromDatabase.ElementAt(i), newValue.ElementAt(i));
-            }
-        }
-        else
-        {
-            if (fromDatabase.Count == 0 && newValue.Any())
-            {
-                foreach (var newItem in newValue)
-                {
-                    fromDatabase.Add(newItem);
-                }
+                handler.TryUpdate(unmatched[index], incoming);
+                unmatched.RemoveAt(index);
             }
             else
             {
-                foreach (var itemFromDisc in newValue)
-                {
-                    var match = fromDatabase.FirstOrDefault(d => handler.IsMatch(d, itemFromDisc));
-                    if (match != null)
-                    {
-                        handler.TryUpdate(match, itemFromDisc);
-                    }
-                    else
-                    {
-                        fromDatabase.Add(itemFromDisc);
-                    }
-                }
-
-                if (removeMissingItems)
-                {
-                    List<TItem> itemsToRemove = new List<TItem>();
-                    foreach (var itemFromDatabase in fromDatabase)
-                    {
-                        var match = newValue.FirstOrDefault(d => handler.IsMatch(d, itemFromDatabase));
-                        if (match == null)
-                        {
-                            itemsToRemove.Add(itemFromDatabase);
-                        }
-                    }
-
-                    foreach (var itemToRemove in itemsToRemove)
-                    {
-                        fromDatabase.Remove(itemToRemove);
-                    }
-                }
+                toAdd.Add(incoming);
             }
+        }
+
+        if (removeMissingItems)
+        {
+            foreach (var item in unmatched)
+            {
+                fromDatabase.Remove(item);
+            }
+        }
+
+        foreach (var item in toAdd)
+        {
+            fromDatabase.Add(item);
         }
     }
 }
