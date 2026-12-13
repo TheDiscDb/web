@@ -1,0 +1,25 @@
+@namespace TheDiscDb.Client.Pages.Contribute
+
+<div class="mb-3">
+    <label>
+        @Label
+        @if (Required)
+        {
+            <span class="required">*</span>
+        }
+    </label>
+    <div class="hstack gap-3 align-items-start">
+        <SfUploader @ref="uploader" AutoUpload="true" ShowFileList="true" AllowMultiple="false" AllowedExtensions=".jpg, .jpeg">
+            <UploaderButtons Browse="Browse"></UploaderButtons>
+            <UploaderEvents FileSelected="FileSelected" Success="UploadSucceeded" BeforeRemove="BeforeRemove" OnRemove="Removed"></UploaderEvents>
+            <UploaderAsyncSettings SaveUrl="@ReleaseCoverImages.UploadUrl(StorageId, Side)" RemoveUrl="@ReleaseCoverImages.RemoveUrl(StorageId, Side)"></UploaderAsyncSettings>
+        </SfUploader>
+        <span id="@($"{ReleaseCoverImages.Name(Side)}ImagePreview")">
+            @if (ShowPreview)
+            {
+                <img src="@ReleaseCoverImages.PreviewUrl(StorageId, Side)" width="156" height="231" alt="@($"{Side} cover preview")" />
+            }
+        </span>
+    </div>
+    @ChildContent
+</div>

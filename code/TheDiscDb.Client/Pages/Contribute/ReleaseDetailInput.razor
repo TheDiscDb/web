@@ -71,40 +71,16 @@ else
         @* <SfDatePicker TValue="DateTimeOffset" class="form-control" Placeholder='Choose a Release Date or paste from Amazon' @bind-Value="request.ReleaseDate" OnInput="ReleaseDateChanged"></SfDatePicker> *@
         <div class="validation-message">@releaseDateValidationMessage</div>
     </div>
-    <div class="mb-3">
-        <label>Front Image<span class="required">*</span></label>
-        <div class="hstack gap-3 align-items-start">
-            <SfUploader @ref="frontImageUploader" AutoUpload="true" ShowFileList="true" AllowMultiple="false" AllowedExtensions=".jpg, .jpeg">
-                <UploaderButtons Browse="Browse"></UploaderButtons>
-                <UploaderEvents FileSelected="FrontImageSelected" Success="FrontImageUploadSuccess" BeforeRemove="BeforeFrontImageRemove" OnRemove="FrontImageRemoved"></UploaderEvents>
-                <UploaderAsyncSettings SaveUrl="@frontImageUploadUrl" RemoveUrl="@frontImageRemoveUrl"></UploaderAsyncSettings>
-            </SfUploader>
-            <span id="frontImagePreview">
-                @if (!string.IsNullOrEmpty(frontImagePreviewUrl))
-                {
-                    <img src="@frontImagePreviewUrl" width="156" height="231" alt="Front cover preview" />
-                }
-            </span>
-        </div>
+    <ReleaseCoverImageInput @ref="frontCoverImage" Side="ReleaseCoverSide.Front" Label="Front Image" Required="true"
+                            StorageId="id" ShowPreview="showFrontPreview"
+                            OnChange="change => OnCoverImageChanged(ReleaseCoverSide.Front, change)">
         <ValidationMessage For="@(() => form!.FrontImageUrl)" />
-    </div>
-    <div class="mb-3">
-        <label>Back Image</label>
-        <div class="hstack gap-3 align-items-start">
-        <SfUploader @ref="backImageUploader" AutoUpload="true" ShowFileList="true" AllowMultiple="false" AllowedExtensions=".jpg, .jpeg">
-            <UploaderButtons Browse="Browse"></UploaderButtons>
-                <UploaderEvents FileSelected="BackImageSelected" Success="BackImageUploadSuccess" BeforeRemove="BeforeBackImageRemove" OnRemove="BackImageRemoved"></UploaderEvents>
-            <UploaderAsyncSettings SaveUrl="@backImageUploadUrl" RemoveUrl="@backImageRemoveUrl"></UploaderAsyncSettings>
-        </SfUploader>
-            <span id="backImagePreview">
-                @if (!string.IsNullOrEmpty(backImagePreviewUrl))
-                {
-                    <img src="@backImagePreviewUrl" width="156" height="231" alt="Back cover preview" />
-                }
-            </span>
-        </div>
+    </ReleaseCoverImageInput>
+    <ReleaseCoverImageInput @ref="backCoverImage" Side="ReleaseCoverSide.Back" Label="Back Image"
+                            StorageId="id" ShowPreview="showBackPreview"
+                            OnChange="change => OnCoverImageChanged(ReleaseCoverSide.Back, change)">
         <ValidationMessage For="@(() => form!.BackImageUrl)" />
-    </div>
+    </ReleaseCoverImageInput>
     <div class="mb-3">
         <label>Release Title<span class="required">*</span></label>
         <InputText class="form-control" @bind-Value="form!.ReleaseTitle" @oninput="ReleaseTitleChanged" />
