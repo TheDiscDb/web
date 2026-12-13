@@ -16,6 +16,7 @@ public partial class InfiniteScrolling<T> : ComponentBase, IAsyncDisposable
     private bool _loading;
     private bool _newItemsAdded;
     private CancellationTokenSource? _loadItemsCts;
+    private int _generation;
 
     [Parameter]
     public InfiniteScrollingItemsProviderRequestDelegate<T>? ItemsProvider { get; set; }
@@ -28,6 +29,16 @@ public partial class InfiniteScrolling<T> : ComponentBase, IAsyncDisposable
 
     public async Task Refresh()
     {
+        // Abandon any in-flight load so its results can't land in the refreshed list.
+        if (_loadItemsCts != null)
+        {
+            await _loadItemsCts.CancelAsync();
+            _loadItemsCts.Dispose();
+            _loadItemsCts = null;
+        }
+
+        _generation++;
+        _loading = false;
         _items.Clear();
         await LoadMoreItems();
     }
@@ -39,24 +50,30 @@ public partial class InfiniteScrolling<T> : ComponentBase, IAsyncDisposable
             return;
 
         _loading = true;
+        int generation = _generation;
+        var cts = _loadItemsCts ??= new CancellationTokenSource();
         try
         {
-            _loadItemsCts ??= new CancellationTokenSource();
             await InvokeAsync(StateHasChanged);
             try
             {
-                var newItems = await ItemsProvider(new InfiniteScrollingItemsProviderRequest(_items.Count, _loadItemsCts.Token));
+                var newItems = await ItemsProvider(new InfiniteScrollingItemsProviderRequest(_items.Count, cts.Token));
+                if (generation != _generation)
+                    return;
+
                 _items.AddRange(newItems);
                 _newItemsAdded = true;
             }
-            catch (OperationCanceledException oce) when (_loadItemsCts == null || oce.CancellationToken == _loadItemsCts.Token)
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
-                // The pending load was cancelled.
+                // The pending load was cancelled by Refresh or disposal.
+                return;
             }
         }
         finally
         {
-            _loading = false;
+            if (generation == _generation)
+                _loading = false;
         }
 
         await InvokeAsync(StateHasChanged);
@@ -99,6 +116,7 @@ public partial class InfiniteScrolling<T> : ComponentBase, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _generation++;
         if (_loadItemsCts != null)
         {
             await _loadItemsCts.CancelAsync();
