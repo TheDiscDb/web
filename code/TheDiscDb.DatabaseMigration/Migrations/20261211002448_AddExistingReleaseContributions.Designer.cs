@@ -20,7 +20,7 @@ partial class _20261211002448_AddExistingReleaseContributions
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1744,21 +1744,6 @@ partial class _20261211002448_AddExistingReleaseContributions
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
-                b.Property<string>("TargetDiscSnapshot")
-                    .HasColumnType("nvarchar(max)");
-
-                b.Property<string>("TargetMediaType")
-                    .HasMaxLength(16)
-                    .HasColumnType("nvarchar(16)");
-
-                b.Property<string>("TargetReleaseSlug")
-                    .HasMaxLength(256)
-                    .HasColumnType("nvarchar(256)");
-
-                b.Property<string>("TargetSlug")
-                    .HasMaxLength(256)
-                    .HasColumnType("nvarchar(256)");
-
                 b.Property<string>("Title")
                     .HasColumnType("nvarchar(max)");
 
@@ -2105,6 +2090,31 @@ partial class _20261211002448_AddExistingReleaseContributions
                 b.HasIndex("ItemId");
 
                 b.ToTable("UserContributionSubtitleTracks");
+            });
+
+        modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionTarget", b =>
+            {
+                b.Property<int>("UserContributionId")
+                    .HasColumnType("int");
+
+                b.Property<string>("MediaSlug")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<string>("MediaType")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("nvarchar(16)");
+
+                b.Property<string>("ReleaseSlug")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.HasKey("UserContributionId");
+
+                b.ToTable("UserContributionTargets");
             });
 
         modelBuilder.Entity("TheDiscDb.Web.Data.UserFileNameTemplate", b =>
@@ -2599,6 +2609,15 @@ partial class _20261211002448_AddExistingReleaseContributions
                 b.Navigation("Item");
             });
 
+        modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionTarget", b =>
+            {
+                b.HasOne("TheDiscDb.Web.Data.UserContribution", null)
+                    .WithOne("Target")
+                    .HasForeignKey("TheDiscDb.Web.Data.UserContributionTarget", "UserContributionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("TheDiscDb.Web.Data.UserMessage", b =>
             {
                 b.HasOne("TheDiscDb.Web.Data.UserContributionBoxset", "Boxset")
@@ -2704,6 +2723,8 @@ partial class _20261211002448_AddExistingReleaseContributions
                 b.Navigation("Discs");
 
                 b.Navigation("HashItems");
+
+                b.Navigation("Target");
             });
 
         modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionBoxset", b =>

@@ -10,53 +10,31 @@ public partial class _20261211002448_AddExistingReleaseContributions : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.AddColumn<string>(
-            name: "TargetDiscSnapshot",
-            table: "UserContributions",
-            type: "nvarchar(max)",
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "TargetMediaType",
-            table: "UserContributions",
-            type: "nvarchar(16)",
-            maxLength: 16,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "TargetReleaseSlug",
-            table: "UserContributions",
-            type: "nvarchar(256)",
-            maxLength: 256,
-            nullable: true);
-
-        migrationBuilder.AddColumn<string>(
-            name: "TargetSlug",
-            table: "UserContributions",
-            type: "nvarchar(256)",
-            maxLength: 256,
-            nullable: true);
-
+        migrationBuilder.CreateTable(
+            name: "UserContributionTargets",
+            columns: table => new
+            {
+                UserContributionId = table.Column<int>(type: "int", nullable: false),
+                MediaType = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false),
+                MediaSlug = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
+                ReleaseSlug = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_UserContributionTargets", x => x.UserContributionId);
+                table.ForeignKey(
+                    name: "FK_UserContributionTargets_UserContributions_UserContributionId",
+                    column: x => x.UserContributionId,
+                    principalTable: "UserContributions",
+                    principalColumn: "Id",
+                    onDelete: ReferentialAction.Cascade);
+            });
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropColumn(
-            name: "TargetDiscSnapshot",
-            table: "UserContributions");
-
-        migrationBuilder.DropColumn(
-            name: "TargetMediaType",
-            table: "UserContributions");
-
-        migrationBuilder.DropColumn(
-            name: "TargetReleaseSlug",
-            table: "UserContributions");
-
-        migrationBuilder.DropColumn(
-            name: "TargetSlug",
-            table: "UserContributions");
-
+        migrationBuilder.DropTable(
+            name: "UserContributionTargets");
     }
 }
