@@ -58,7 +58,7 @@ public partial class MissingDiscReview : AuthenticatedComponentBase
             if (current.Discs.Count != 1)
                 throw new InvalidOperationException("This flow requires one disc per contribution. The saved draft has not been changed.");
             disc = current.Discs.Single();
-            release = await Targets.ResolveAsync(current.TargetMediaType!, current.TargetSlug!, current.TargetReleaseSlug!);
+            release = await Targets.ResolveAsync(current.Target!.MediaType, current.Target.MediaSlug, current.Target.ReleaseSlug);
             if (current.Status.IsEditableByOwner())
             {
                 if (string.IsNullOrWhiteSpace(disc.Name) || string.IsNullOrWhiteSpace(disc.Slug) ||

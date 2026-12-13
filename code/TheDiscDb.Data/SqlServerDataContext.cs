@@ -260,9 +260,18 @@ public class SqlServerDataContext : DbContext
 
         var userContribution = modelBuilder.Entity<UserContribution>();
         userContribution.HasKey(x => x.Id);
-        userContribution.Property(x => x.TargetMediaType).HasMaxLength(16);
-        userContribution.Property(x => x.TargetSlug).HasMaxLength(256);
-        userContribution.Property(x => x.TargetReleaseSlug).HasMaxLength(256);
+        userContribution.HasOne(x => x.Target)
+            .WithOne()
+            .HasForeignKey<UserContributionTarget>(x => x.UserContributionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        userContribution.Navigation(x => x.Target).AutoInclude();
+
+        var userContributionTarget = modelBuilder.Entity<UserContributionTarget>();
+        userContributionTarget.ToTable("UserContributionTargets");
+        userContributionTarget.HasKey(x => x.UserContributionId);
+        userContributionTarget.Property(x => x.MediaType).IsRequired().HasMaxLength(16);
+        userContributionTarget.Property(x => x.MediaSlug).IsRequired().HasMaxLength(256);
+        userContributionTarget.Property(x => x.ReleaseSlug).IsRequired().HasMaxLength(256);
         userContribution.Property(x => x.Status)
             .HasConversion<string>();
         userContribution.HasMany(x => x.Discs)

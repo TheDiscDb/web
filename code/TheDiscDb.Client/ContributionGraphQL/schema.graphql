@@ -644,9 +644,6 @@ type UserMessage {
 
 type UserContribution {
   isExistingRelease: Boolean!
-  targetMediaType: String
-  targetSlug: String
-  targetReleaseSlug: String
   id: Int!
   userId: String!
   created: DateTime!

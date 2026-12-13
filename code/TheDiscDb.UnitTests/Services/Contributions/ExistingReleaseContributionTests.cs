@@ -1,7 +1,10 @@
 namespace TheDiscDb.UnitTests.Services.Contributions;
 
 using System.Text.Json;
+using HotChocolate;
+using HotChocolate.Execution;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using TheDiscDb.InputModels;
 using TheDiscDb.Data.Import;
 using TheDiscDb.Services.Contributions;
@@ -57,7 +60,14 @@ public class ExistingReleaseContributionTests
         await Assert.That(draft.IsExistingRelease).IsTrue();
         await Assert.That(draft.Discs.Count).IsEqualTo(0);
         await Assert.That(draft.FrontImageUrl).IsEqualTo("existing/front.jpg");
-        await Assert.That(ExistingReleaseContributionService.ReadSnapshot(draft).Single().Slug).IsEqualTo("feature");
+        await using var database = factory.CreateDbContext();
+        var stored = await database.UserContributions.AsNoTracking().SingleAsync();
+        await Assert.That(stored.Target!.UserContributionId).IsEqualTo(draft.Id);
+        await Assert.That(stored.Target.MediaType).IsEqualTo(type);
+        await Assert.That(stored.Target.MediaSlug).IsEqualTo("example");
+        await Assert.That(stored.Target.ReleaseSlug).IsEqualTo("anniversary");
+        await Assert.That(await TheDiscDb.GraphQL.Contribute.ContributionTypeExtension.GetIsExistingRelease(
+            new UserContribution { Id = draft.Id }, database, CancellationToken.None)).IsTrue();
         await service.ValidateAsync(draft);
     }
 
@@ -97,16 +107,28 @@ public class ExistingReleaseContributionTests
     }
 
     [Test]
-    public async Task ValidateAsync_DetectsPublishedMembershipDrift()
+    [Arguments("addition")]
+    [Arguments("replacement")]
+    [Arguments("removal")]
+    public async Task ValidateAsync_AcceptsChangesToOtherPublishedDiscs(string change)
     {
         var factory = await SeedAsync();
         var service = new ExistingReleaseContributionService(factory);
         var draft = await service.CreateAsync("contributor", "movie", "example", "anniversary");
+        draft.Discs.Add(new UserContributionDisc { Slug = "bonus", ContentHash = "bonus" });
         await using var database = factory.CreateDbContext();
-        var release = await database.Releases.Include(item => item.Discs).SingleAsync();
-        release.Discs.Add(new ReleaseDisc { Slug = "other", Index = 2, Disc = new Disc { ContentHash = "other" } });
+        var release = await database.Releases.Include(item => item.Discs).ThenInclude(disc => disc.Disc).SingleAsync();
+        if (change == "addition")
+            release.Discs.Add(new ReleaseDisc { Slug = "other", Index = 5, Disc = new Disc { ContentHash = "other" } });
+        else if (change == "replacement")
+        {
+            release.Discs.Single().Disc!.ContentHash = "replacement";
+            release.Discs.Single().Index = 5;
+        }
+        else
+            database.ReleaseDiscs.Remove(release.Discs.Single());
         await database.SaveChangesAsync();
-        await Assert.That(async () => await service.ValidateAsync(draft)).Throws<InvalidOperationException>();
+        await service.ValidateAsync(draft);
     }
 
     [Test]
@@ -118,14 +140,14 @@ public class ExistingReleaseContributionTests
     }
 
     [Test]
-    public async Task ValidateAsync_RejectsMissingSnapshotAndNewBoxsetMembership()
+    public async Task ValidateAsync_RejectsNewBoxsetMembershipAndMissingTarget()
     {
         var service = new ExistingReleaseContributionService(await SeedAsync());
         var draft = await service.CreateAsync("contributor", "movie", "example", "anniversary");
         draft.BoxsetId = 12;
         await Assert.That(async () => await service.ValidateAsync(draft)).Throws<InvalidOperationException>();
         draft.BoxsetId = null;
-        draft.TargetDiscSnapshot = JsonSerializer.Serialize<object?>(null);
+        draft.Target!.ReleaseSlug = "missing";
         await Assert.That(async () => await service.ValidateAsync(draft)).Throws<InvalidOperationException>();
     }
 
@@ -157,15 +179,83 @@ public class ExistingReleaseContributionTests
     }
 
     [Test]
-    [Arguments("[null]")]
-    [Arguments("[{\"Slug\":\"\",\"Index\":1}]")]
-    [Arguments("[{\"Slug\":\"same\",\"Index\":1},{\"Slug\":\"SAME\",\"Index\":2}]")]
-    public async Task ValidateAsync_RejectsMalformedSnapshotEntries(string json)
+    [Arguments("bonus", "other-hash")]
+    [Arguments("other-slug", "BONUS-HASH")]
+    public async Task ValidateAsync_RejectsContentOrSlugAddedWhileDraftWasOpen(string slug, string hash)
     {
-        var service = new ExistingReleaseContributionService(await SeedAsync());
+        var factory = await SeedAsync();
+        var service = new ExistingReleaseContributionService(factory);
         var draft = await service.CreateAsync("owner", "movie", "example", "anniversary");
-        draft.TargetDiscSnapshot = json;
+        draft.Discs.Add(new UserContributionDisc { Slug = "bonus", ContentHash = "bonus-hash" });
+        await using var database = factory.CreateDbContext();
+        var release = await database.Releases.SingleAsync();
+        release.Discs.Add(new ReleaseDisc { Slug = slug, Index = 2, Disc = new Disc { ContentHash = hash } });
+        await database.SaveChangesAsync();
         await Assert.That(async () => await service.ValidateAsync(draft)).Throws<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task Target_SurvivesReleaseRebuildAndIsDeletedWithContribution()
+    {
+        var factory = await SeedAsync();
+        var service = new ExistingReleaseContributionService(factory);
+        var draft = await service.CreateAsync("owner", "movie", "example", "anniversary");
+        await using var database = factory.CreateDbContext();
+        var media = await database.MediaItems.Include(item => item.Releases).SingleAsync();
+        int originalId = media.Releases.Single().Id;
+        database.Releases.Remove(media.Releases.Single());
+        await database.SaveChangesAsync();
+        var rebuilt = new Release { Slug = "anniversary" };
+        media.Releases.Add(rebuilt);
+        await database.SaveChangesAsync();
+        database.ChangeTracker.Clear();
+        var contribution = await database.UserContributions.SingleAsync();
+        await Assert.That(contribution.IsExistingRelease).IsTrue();
+        await Assert.That((await service.ResolveAsync("movie", "example", "anniversary")).Id).IsNotEqualTo(originalId);
+        await service.ValidateAsync(contribution);
+        database.UserContributions.Remove(contribution);
+        await database.SaveChangesAsync();
+        await Assert.That(await database.Set<UserContributionTarget>().CountAsync()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task GraphQL_ProjectedContributionsKeepAdditionFlagWithoutExposingTargetStorage()
+    {
+        var factory = await SeedAsync();
+        await new ExistingReleaseContributionService(factory).CreateAsync("owner", "movie", "example", "anniversary");
+        await using (var database = factory.CreateDbContext())
+        {
+            database.UserContributions.Add(new UserContribution { UserId = "owner" });
+            await database.SaveChangesAsync();
+        }
+        var services = new ServiceCollection();
+        services.AddSingleton<IDbContextFactory<SqlServerDataContext>>(factory);
+        services.AddSingleton(new IdEncoder(new SqidsEncoder<int>()));
+        services.AddGraphQLServer()
+            .AddProjections().AddFiltering().AddSorting()
+            .RegisterDbContextFactory<SqlServerDataContext>()
+            .AddTypeExtension<TheDiscDb.GraphQL.Contribute.ContributionTypeExtension>()
+            .AddQueryType<ContributionTargetQuery>();
+        await using var provider = services.BuildServiceProvider();
+        var executor = await provider.GetRequiredService<IRequestExecutorResolver>().GetRequestExecutorAsync();
+        var result = await executor.ExecuteAsync("{ contributions { isExistingRelease } }");
+        var json = result.ToJson();
+        await Assert.That(json).DoesNotContain("\"errors\"");
+        using var document = JsonDocument.Parse(json);
+        var flags = document.RootElement.GetProperty("data").GetProperty("contributions")
+            .EnumerateArray().Select(value => value.GetProperty("isExistingRelease").GetBoolean()).ToArray();
+        await Assert.That(flags.Count(value => value)).IsEqualTo(1);
+        await Assert.That(flags.Count(value => !value)).IsEqualTo(1);
+        var fields = executor.Schema.GetType<HotChocolate.Types.ObjectType>(nameof(UserContribution)).Fields;
+        await Assert.That(fields.ContainsField("target")).IsFalse();
+        await Assert.That(fields.ContainsField("targetDiscSnapshot")).IsFalse();
+    }
+
+    public sealed class ContributionTargetQuery
+    {
+        [HotChocolate.Data.UseProjection]
+        public IQueryable<UserContribution> GetContributions(SqlServerDataContext database) =>
+            database.UserContributions.OrderBy(contribution => contribution.Id);
     }
 
     [Test]

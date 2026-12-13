@@ -1,6 +1,5 @@
 namespace TheDiscDb.Services.Contributions;
 
-using System.Text.Json;
 using TheDiscDb.Core.DiscHash;
 using Microsoft.EntityFrameworkCore;
 using TheDiscDb.InputModels;
@@ -43,10 +42,12 @@ public sealed class ExistingReleaseContributionService(IDbContextFactory<SqlServ
         {
             UserId = userId,
             Created = DateTimeOffset.UtcNow,
-            TargetMediaType = mediaType,
-            TargetSlug = slug,
-            TargetReleaseSlug = releaseSlug,
-            TargetDiscSnapshot = JsonSerializer.Serialize(Snapshot(release)),
+            Target = new UserContributionTarget
+            {
+                MediaType = mediaType,
+                MediaSlug = slug,
+                ReleaseSlug = releaseSlug
+            },
             MediaType = mediaType,
             ExternalProvider = "TMDB",
             ExternalId = release.MediaItem?.Externalids?.Tmdb ?? string.Empty,
@@ -114,8 +115,8 @@ public sealed class ExistingReleaseContributionService(IDbContextFactory<SqlServ
             // The serializable range read also makes a retried intake resume its existing draft.
             var existing = await database.UserContributions.Include(item => item.Discs)
                 .FirstOrDefaultAsync(item => item.UserId == userId &&
-                    item.TargetMediaType == request.MediaType && item.TargetSlug == request.Slug &&
-                    item.TargetReleaseSlug == request.ReleaseSlug &&
+                    item.Target != null && item.Target.MediaType == request.MediaType && item.Target.MediaSlug == request.Slug &&
+                    item.Target.ReleaseSlug == request.ReleaseSlug &&
                     (item.Status == UserContributionStatus.Pending || item.Status == UserContributionStatus.ChangesRequested ||
                      item.Status == UserContributionStatus.Rejected) &&
                     item.Discs.Any(disc => disc.ContentHash == scan.DiscHash), cancellationToken);
@@ -169,26 +170,22 @@ public sealed class ExistingReleaseContributionService(IDbContextFactory<SqlServ
             return;
         }
 
-        if (contribution.BoxsetId != null || string.IsNullOrEmpty(contribution.TargetSlug) ||
-            string.IsNullOrEmpty(contribution.TargetReleaseSlug))
+        var target = contribution.Target!;
+        if (contribution.BoxsetId != null || string.IsNullOrEmpty(target.MediaSlug) ||
+            string.IsNullOrEmpty(target.ReleaseSlug))
         {
             throw new InvalidOperationException("An existing-release contribution cannot be retargeted or added to a new boxset.");
         }
 
-        var release = await ResolveAsync(contribution.TargetMediaType!, contribution.TargetSlug,
-            contribution.TargetReleaseSlug, cancellationToken);
-        var snapshot = ReadSnapshot(contribution);
-        if (!snapshot.SequenceEqual(Snapshot(release)))
-        {
-            throw new InvalidOperationException("The release's discs changed. Start a new missing-disc contribution against the updated release.");
-        }
-
-        var slugs = snapshot.Select(disc => disc.Slug).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var release = await ResolveAsync(target.MediaType, target.MediaSlug,
+            target.ReleaseSlug, cancellationToken);
+        var currentDiscs = Snapshot(release);
+        var slugs = currentDiscs.Select(disc => disc.Slug).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (contribution.Discs.Count > 1)
             throw new InvalidOperationException("Add one missing disc per contribution. The disc must be appended to the release.");
         if (requireComplete && contribution.Discs.Count == 0)
             throw new InvalidOperationException("Add at least one missing disc before submitting.");
-        var hashes = snapshot.Where(disc => !string.IsNullOrEmpty(disc.ContentHash))
+        var hashes = currentDiscs.Where(disc => !string.IsNullOrEmpty(disc.ContentHash))
             .Select(disc => disc.ContentHash!).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var disc in contribution.Discs)
         {
@@ -210,8 +207,8 @@ public sealed class ExistingReleaseContributionService(IDbContextFactory<SqlServ
             }
             else if (requireComplete && contribution.IsSingleDiscAddition)
             {
-                var matches = await FindMatchesAsync(contribution.TargetMediaType!, contribution.TargetSlug,
-                    contribution.TargetReleaseSlug, disc.ContentHash, cancellationToken);
+                var matches = await FindMatchesAsync(target.MediaType, target.MediaSlug,
+                    target.ReleaseSlug, disc.ContentHash, cancellationToken);
                 if (!matches.Releases.Any(source => source.SourcePath == disc.ExistingDiscPath))
                     throw new InvalidOperationException("The selected source disc no longer matches this scan. Start a new contribution against the current disc.");
             }
@@ -224,23 +221,6 @@ public sealed class ExistingReleaseContributionService(IDbContextFactory<SqlServ
         .Select(disc => new ExistingReleaseDiscSnapshot(string.IsNullOrEmpty(disc.Slug) ? disc.Index.ToString() : disc.Slug, disc.ContentHash, disc.Index))
         .ToArray();
 
-    public static ExistingReleaseDiscSnapshot[] ReadSnapshot(UserContribution contribution)
-    {
-        try
-        {
-            var snapshot = JsonSerializer.Deserialize<ExistingReleaseDiscSnapshot[]>(contribution.TargetDiscSnapshot ?? "null")
-                ?? throw new InvalidOperationException("The contribution has no release snapshot.");
-            if (snapshot.Any(disc => disc is null || string.IsNullOrWhiteSpace(disc.Slug)) ||
-                snapshot.Select(disc => disc.Slug).Distinct(StringComparer.OrdinalIgnoreCase).Count() != snapshot.Length)
-                throw new InvalidOperationException("The contribution's release snapshot is invalid.");
-            return snapshot;
-        }
-        catch (JsonException exception)
-        {
-            throw new InvalidOperationException("The contribution's release snapshot is invalid.", exception);
-        }
-    }
-
     public static string TargetUrl(UserContribution contribution) =>
-        $"/{contribution.TargetMediaType}/{Uri.EscapeDataString(contribution.TargetSlug!)}/releases/{Uri.EscapeDataString(contribution.TargetReleaseSlug!)}";
+        $"/{contribution.Target!.MediaType}/{Uri.EscapeDataString(contribution.Target.MediaSlug)}/releases/{Uri.EscapeDataString(contribution.Target.ReleaseSlug)}";
 }

@@ -16,13 +16,13 @@ namespace TheDiscDb.Web.Migrations
         // If you encounter a merge conflict in the line below, it means you need to
         // discard one of the migration branches and recreate its migrations on top of
         // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-        public override string LastMigrationId => "20261211002448_AddExistingReleaseContributions";
+        public override string LastMigrationId => "20261213051851_MoveContributionTargetsToSeparateTable";
 
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "11.0.0")
+                .HasAnnotation("ProductVersion", "11.0.1")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1746,21 +1746,6 @@ namespace TheDiscDb.Web.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("TargetDiscSnapshot")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("TargetMediaType")
-                        .HasMaxLength(16)
-                        .HasColumnType("nvarchar(16)");
-
-                    b.Property<string>("TargetReleaseSlug")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("TargetSlug")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
                     b.Property<string>("Title")
                         .HasColumnType("nvarchar(max)");
 
@@ -2107,6 +2092,31 @@ namespace TheDiscDb.Web.Migrations
                     b.HasIndex("ItemId");
 
                     b.ToTable("UserContributionSubtitleTracks");
+                });
+
+            modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionTarget", b =>
+                {
+                    b.Property<int>("UserContributionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MediaSlug")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("ReleaseSlug")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("UserContributionId");
+
+                    b.ToTable("UserContributionTargets");
                 });
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserFileNameTemplate", b =>
@@ -2601,6 +2611,15 @@ namespace TheDiscDb.Web.Migrations
                     b.Navigation("Item");
                 });
 
+            modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionTarget", b =>
+                {
+                    b.HasOne("TheDiscDb.Web.Data.UserContribution", null)
+                        .WithOne("Target")
+                        .HasForeignKey("TheDiscDb.Web.Data.UserContributionTarget", "UserContributionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TheDiscDb.Web.Data.UserMessage", b =>
                 {
                     b.HasOne("TheDiscDb.Web.Data.UserContributionBoxset", "Boxset")
@@ -2706,6 +2725,8 @@ namespace TheDiscDb.Web.Migrations
                     b.Navigation("Discs");
 
                     b.Navigation("HashItems");
+
+                    b.Navigation("Target");
                 });
 
             modelBuilder.Entity("TheDiscDb.Web.Data.UserContributionBoxset", b =>

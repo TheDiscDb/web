@@ -3,9 +3,6 @@ mutation CreateExistingReleaseContribution($mediaType: String!, $slug: String!, 
     userContribution {
       encodedId
       isExistingRelease
-      targetMediaType
-      targetSlug
-      targetReleaseSlug
     }
     errors {
       ... on Error {

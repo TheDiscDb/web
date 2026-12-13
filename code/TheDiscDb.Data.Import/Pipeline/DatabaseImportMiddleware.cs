@@ -226,8 +226,8 @@ namespace TheDiscDb.Data.Import.Pipeline
                 if (addition.ContributionId.HasValue && !string.IsNullOrWhiteSpace(addition.PublicationIdentity))
                 {
                     publication = await database.UserContributions.SingleAsync(value => value.Id == addition.ContributionId.Value, cancellationToken);
-                    if (publication.TargetMediaType != addition.MediaType || publication.TargetSlug != addition.ParentSlug
-                        || publication.TargetReleaseSlug != addition.ReleaseSlug)
+                    if (publication.Target == null || publication.Target.MediaType != addition.MediaType || publication.Target.MediaSlug != addition.ParentSlug
+                        || publication.Target.ReleaseSlug != addition.ReleaseSlug)
                     {
                         throw new InvalidOperationException("The publication no longer matches its immutable contribution target.");
                     }

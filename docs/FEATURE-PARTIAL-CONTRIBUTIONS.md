@@ -36,6 +36,14 @@ setting `Contributions:ExistingReleaseEnabled` to `true`. This rollout switch de
 `false` outside Development and gates entry points and draft creation. Movie/TV entry
 points are on the release edit page. Boxsets are not supported by this flow.
 
+Existing-release destinations live in the optional `UserContributionTargets` table,
+keyed by contribution ID and identified by media type, media slug, and release slug.
+There are no foreign keys to rebuildable media tables and no draft-time disc snapshot.
+Submission validates against the current release; publication assigns the next available
+disc index. Changes to other discs during drafting do not invalidate the contribution.
+The publisher still journals the original and final disc lists at publication time to
+protect file writes, database import, and interrupted-publication retries.
+
 Source reviewed 2026-10-29: the domain/import models do not implement the proposed
 partial reason/note markers, published badges, resolution lifecycle, or partial-data
 hub. [`IntakeReleaseDisc.IsPlaceholder`](../code/TheDiscDb.Data/Models/IntakeReleaseDisc.cs)
