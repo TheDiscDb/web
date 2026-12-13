@@ -141,6 +141,8 @@
             case 'Enter':
                 if (selectedIndex >= 0 && selectedIndex < suggestions.length) {
                     e.preventDefault();
+                    // hideDropdown clears suggestions, so read the selection first.
+                    const url = suggestions[selectedIndex].relativeUrl;
                     hideDropdown(autocomplete);
                     // On mobile, dismiss the offcanvas nav menu
                     const offcanvasEl = document.getElementById('navbarOffcanvas');
@@ -148,7 +150,6 @@
                         const offcanvas = bootstrap.Offcanvas.getInstance(offcanvasEl);
                         offcanvas?.hide();
                     }
-                    const url = suggestions[selectedIndex].relativeUrl;
                     if (url) window.location.href = url.toLowerCase();
                 }
                 break;
