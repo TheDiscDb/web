@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TheDiscDb.GraphQL.Contribute.Exceptions;
 using TheDiscDb.Web.Data;
+using TheDiscDb.Services.Contributions;
 
 namespace TheDiscDb.GraphQL.Contribute.Mutations;
 
@@ -14,8 +15,9 @@ public partial class ContributionMutations
     [Error(typeof(AuthenticationException))]
     [Error(typeof(InvalidIdException))]
     [Error(typeof(InvalidOwnershipException))]
+    [Error(typeof(InvalidOperationException))]
     [Authorize]
-    public async Task<UserContributionDisc> UpdateDisc([Service] SqlServerDataContext database, string contributionId, string discId, string format, string name, string slug, UserManager<TheDiscDbUser> userManager, CancellationToken cancellationToken = default)
+    public async Task<UserContributionDisc> UpdateDisc([Service] SqlServerDataContext database, string contributionId, string discId, string format, string name, string slug, UserManager<TheDiscDbUser> userManager, [Service] ExistingReleaseContributionService existingReleaseService, CancellationToken cancellationToken = default)
     {
         var decodedContributionId = this.idEncoder.Decode(contributionId);
         var contribution = await database.UserContributions
@@ -35,6 +37,7 @@ public partial class ContributionMutations
         disc.Name = name;
         disc.Slug = slug;
 
+        await existingReleaseService.ValidateAsync(contribution, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         return disc;
     }

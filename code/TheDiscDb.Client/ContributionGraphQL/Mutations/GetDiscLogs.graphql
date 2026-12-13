@@ -63,6 +63,7 @@ mutation GetDiscLogs($input: DiscLogsInput!) {
       }
       contribution {
         encodedId
+        isExistingRelease
         mediaType
         title
         year

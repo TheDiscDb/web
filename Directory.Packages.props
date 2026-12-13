@@ -31,7 +31,6 @@
     <PackageVersion Include="Fantastic.FileSystem" Version="2.0.0" />
     <PackageVersion Include="Fantastic.TheMovieDb" Version="2.1.2" />
     <PackageVersion Include="FluentResults" Version="4.0.0" />
-    <PackageVersion Include="FluentResults.Extensions.AspNetCore" Version="0.2.0" />
     <PackageVersion Include="HighlightBlazor" Version="0.1.10" />
     <PackageVersion Include="HotChocolate.AspNetCore" Version="15.1.22" />
     <PackageVersion Include="HotChocolate.AspNetCore.Authorization" Version="15.1.22" />
@@ -55,6 +54,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.Identity" Version="2.3.14" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />

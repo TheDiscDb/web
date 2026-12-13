@@ -12,6 +12,12 @@
             <div class="page-header__sub">Thank you for your contribution — now for some final checks.</div>
         </div>
 
+        <TheDiscDb.Components.Controls.ExistingReleaseContributionSummary Contribution="Contribution" />
+        @if (submissionError != null)
+        {
+            <div class="alert alert-danger" role="alert">@submissionError</div>
+        }
+
         @if (Validators is not null && Validators.Any())
         {
             <section class="info-card validation-summary-card">

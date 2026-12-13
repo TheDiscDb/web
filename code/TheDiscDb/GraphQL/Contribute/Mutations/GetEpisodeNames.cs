@@ -36,7 +36,7 @@ public partial class ContributionMutations
         var contribution = await database.UserContributions
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
-        await EnsureOwnership(userManager, contribution, contributionId, cancellationToken: cancellationToken);
+        await EnsureOwnership(userManager, contribution, contributionId, cancellationToken: cancellationToken, readOnly: true);
 
         var series = await tmdb.GetSeries(contribution!.ExternalId, cancellationToken: cancellationToken);
         if (series == null)

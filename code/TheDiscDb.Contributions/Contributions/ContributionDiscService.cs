@@ -137,10 +137,17 @@ public sealed class ContributionDiscService(
             return null;
         }
 
+        if (contribution.IsExistingRelease && !contribution.Status.IsEditableByOwner())
+        {
+            throw new InvalidOperationException("This missing-disc contribution can no longer be edited.");
+        }
+
         // Idempotent on ContentHash: reuse a disc that's already on the contribution.
         var disc = contribution.Discs.FirstOrDefault(d => d.ContentHash == request.ContentHash);
         if (disc is null)
         {
+            if (contribution.IsSingleDiscAddition && contribution.Discs.Count > 0)
+                throw new InvalidOperationException("Add one missing disc per contribution.");
             var maxIndex = contribution.Discs.Count > 0 ? contribution.Discs.Max(d => d.Index ?? 0) : 0;
             disc = new UserContributionDisc
             {

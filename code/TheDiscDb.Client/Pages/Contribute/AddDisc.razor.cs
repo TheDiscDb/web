@@ -68,6 +68,7 @@ public partial class AddDisc : CancellableComponentBase
     string hash = string.Empty;
     IContributionDiscs_MyContributions_Nodes? contribution = null;
     private bool UseScanFirstFlow => this.contribution?.Boxset is null
+        && this.contribution?.IsExistingRelease != true
         && this.Configuration.GetValue<bool>("Contributions:DiscFirstFlow");
     bool discSelected;
     bool isScanning;
@@ -366,6 +367,7 @@ public partial class AddDisc : CancellableComponentBase
                 ICreateDisc_CreateDisc_Errors_InvalidIdError e => e.Message,
                 ICreateDisc_CreateDisc_Errors_InvalidOwnershipError e => e.Message,
                 ICreateDisc_CreateDisc_Errors_InvalidDiscPathError e => e.Message,
+                ICreateDisc_CreateDisc_Errors_InvalidOperationError e => e.Message,
                 _ => $"Could not save disc ({payloadError.Code})."
             };
         }

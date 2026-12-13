@@ -45,4 +45,14 @@ public class UserContribution : IHasId, IContributionDisplay
     public string? Title { get; set; } = string.Empty;
     public string? Year { get; set; } = string.Empty;
     public string TitleSlug { get; set; } = string.Empty;
+
+    [GraphQLIgnore]
+    public UserContributionTarget? Target { get; set; }
+
+    [NotMapped]
+    public bool IsExistingRelease => Target != null;
+
+    [NotMapped]
+    [GraphQLIgnore]
+    public bool IsSingleDiscAddition => Target?.MediaType is "movie" or "series";
 }

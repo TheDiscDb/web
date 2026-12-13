@@ -128,6 +128,7 @@ type ContributionMutations {
   addChapterToItem(input: AddChapterToItemInput!): AddChapterToItemPayload! @authorize @cost(weight: "10")
   addItemToDisc(input: AddItemToDiscInput!): AddItemToDiscPayload! @authorize @cost(weight: "10")
   createContribution(input: CreateContributionInput!): CreateContributionPayload! @authorize @cost(weight: "10")
+  createExistingReleaseContribution(input: CreateExistingReleaseContributionInput!): CreateExistingReleaseContributionPayload! @authorize @cost(weight: "10")
   createDisc(input: CreateDiscInput!): CreateDiscPayload! @authorize @cost(weight: "10")
   promoteIntakeDisc(input: PromoteIntakeDiscInput!): PromoteIntakeDiscPayload! @authorize @cost(weight: "10")
   deleteContribution(input: DeleteContributionInput!): DeleteContributionPayload! @cost(weight: "10")
@@ -258,6 +259,15 @@ type CouldNotParseLogsError implements Error {
 type CreateContributionPayload {
   userContribution: UserContribution
   errors: [CreateContributionError!]
+}
+
+type CreateExistingReleaseContributionPayload {
+  userContribution: UserContribution
+  errors: [CreateExistingReleaseContributionError!]
+}
+
+type InvalidOperationError implements Error {
+  message: String!
 }
 
 type MarkAllMessagesAsReadPayload {
@@ -633,6 +643,7 @@ type UserMessage {
 }
 
 type UserContribution {
+  isExistingRelease: Boolean!
   id: Int!
   userId: String!
   created: DateTime!
@@ -743,7 +754,9 @@ union AddItemToDiscError = ContributionNotFoundError | DiscNotFoundError | Authe
 
 union CreateContributionError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError
 
-union CreateDiscError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidDiscPathError
+union CreateExistingReleaseContributionError = AuthenticationError | InvalidOperationError
+
+union CreateDiscError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidDiscPathError | InvalidOperationError
 
 union PromoteIntakeDiscError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidContributionStatusError | IntakeDiscMatchNotFoundError
 
@@ -785,7 +798,7 @@ union SendAdminBoxsetMessageError = BoxsetNotFoundError | AuthenticationError | 
 
 union SendBoxsetUserMessageError = BoxsetNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
 
-union UpdateDiscError = ContributionNotFoundError | DiscNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
+union UpdateDiscError = ContributionNotFoundError | DiscNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidOperationError
 
 union ReorderDiscsError = ContributionNotFoundError | DiscNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
 
@@ -877,6 +890,12 @@ input ContributionMutationRequestInput {
 
 input CreateContributionInput {
   input: ContributionMutationRequestInput!
+}
+
+input CreateExistingReleaseContributionInput {
+  mediaType: String!
+  slug: String!
+  releaseSlug: String!
 }
 
 input CreateDiscInput {

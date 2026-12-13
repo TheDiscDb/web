@@ -52,6 +52,11 @@ public partial class ContributionMutations
             throw new InvalidOwnershipException(discId, "Disc");
         }
 
+        if (disc.UserContribution.IsExistingRelease)
+        {
+            throw new InvalidOperationException("Missing-disc contributions cannot be added to a new boxset.");
+        }
+
         // Boxset members must share the boxset's slug because the import-time resolver
         // (DataImportItemFactory.FindBoxsetDisc) uses boxset.Slug as the release directory
         // name when locating each member's release on disk. Block the mismatch up front so

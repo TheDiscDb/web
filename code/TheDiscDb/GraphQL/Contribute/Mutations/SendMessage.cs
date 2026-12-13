@@ -76,7 +76,7 @@ public partial class ContributionMutations
             return await messageService.SendAdminMessageAsync(contribution.Id, userId, contribution.UserId, message, cancellationToken);
         }
 
-        await EnsureOwnership(userManager, contribution, contributionId, cancellationToken: cancellationToken);
+        await EnsureOwnership(userManager, contribution, contributionId, cancellationToken: cancellationToken, readOnly: true);
 
         return await messageService.SendUserMessageAsync(contribution.Id, userId, message, cancellationToken);
     }

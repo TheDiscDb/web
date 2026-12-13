@@ -43,6 +43,11 @@ public partial class ContributionMutations
 
         await EnsureOwnership(userManager, contribution, contributionId, cancellationToken: cancellationToken);
 
+        if (contribution!.IsExistingRelease)
+        {
+            throw new InvalidOperationException("Release metadata is read-only when adding missing discs.");
+        }
+
         if (!EditableStatuses.Contains(contribution!.Status))
         {
             throw new InvalidContributionStatusException(contribution.Status.ToString());

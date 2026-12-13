@@ -7,6 +7,13 @@
 {
     <TheDiscDb.Client.Controls.Breadcrumb PrimaryText="@GetContributionLinkText(Contribution)" Items="[GetRootContributionLink()]" />
 
+    @if (Contribution.IsExistingRelease)
+    {
+        <div class="alert alert-info">
+            Adding missing discs to an existing release. Current discs and release metadata are read-only.
+        </div>
+    }
+
     @if (Contribution.Boxset is not null)
     {
         <div class="alert alert-info" role="status">
@@ -27,11 +34,11 @@
                     <div class="cover-stack">
                         @if (!string.IsNullOrEmpty(Contribution.FrontImageUrl))
                         {
-                            <img src="@GetDirectImageUrl(Contribution.FrontImageUrl)" width="180" height="260" alt="Front cover" class="cover" />
+                            <img src="@GetContributionImageUrl(Contribution.FrontImageUrl, Contribution.IsExistingRelease)" width="180" height="260" alt="Front cover" class="cover" />
                         }
                         @if (!string.IsNullOrEmpty(Contribution.BackImageUrl))
                         {
-                            <img src="@GetDirectImageUrl(Contribution.BackImageUrl)" width="120" height="170" alt="Back cover" class="cover secondary" />
+                            <img src="@GetContributionImageUrl(Contribution.BackImageUrl, Contribution.IsExistingRelease)" width="120" height="170" alt="Back cover" class="cover secondary" />
                         }
                     </div>
                     <dl>
@@ -64,7 +71,7 @@
 
                         <dt>Status</dt>
                         <dd><span class="badge bg-@GetStatusBadgeClass()">@Contribution.Status</span></dd>
-                        @if (IsEditable)
+                        @if (IsEditable && !Contribution.IsExistingRelease)
                         {
                             <a href="/contribution/@ContributionId/edit" class="edit-link" title="Edit release details"><i class="e-icons e-edit"></i> Edit release details</a>
                         }
@@ -148,7 +155,10 @@
         </section>
 
         <div class="cta-row split">
-            <a class="btn btn-secondary" href="/contribute/@Contribution.MediaType!.ToLowerInvariant()">Back to release details</a>
+            @if (!Contribution.IsExistingRelease)
+            {
+                <a class="btn btn-secondary" href="/contribute/@Contribution.MediaType!.ToLowerInvariant()">Back to release details</a>
+            }
             <a class="btn btn-outline-primary" href="/contribution/@ContributionId/messages">Messages</a>
             <button class="btn btn-primary" @onclick="NavigateToReview" disabled="@IsCompleteButtonDisabled">Complete Contribution</button>
         </div>

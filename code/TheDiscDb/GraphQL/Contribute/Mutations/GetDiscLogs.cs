@@ -47,7 +47,7 @@ public partial class ContributionMutations
                 .ThenInclude(d => d.SubtitleTracks)
             .FirstOrDefaultAsync(c => c.Id == decodedContributionId, cancellationToken);
 
-        await EnsureOwnership(userManager, contribution, contributionId, discId, cancellationToken: cancellationToken);
+        await EnsureOwnership(userManager, contribution, contributionId, discId, cancellationToken: cancellationToken, readOnly: true);
 
         disc = contribution!.Discs.FirstOrDefault(d => d.Id == decodedDiscId);
         if (disc == null)

@@ -19,9 +19,9 @@ public class ReleaseDiscItemHandler : ItemHandler<ReleaseDisc>
             return false;
         }
 
-        if (!string.IsNullOrEmpty(d1.Slug) && !string.IsNullOrEmpty(d2.Slug) && d1.Slug.Equals(d2.Slug, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrEmpty(d1.Slug) && !string.IsNullOrEmpty(d2.Slug))
         {
-            return true;
+            return d1.Slug.Equals(d2.Slug, StringComparison.OrdinalIgnoreCase);
         }
 
         return d1.Index == d2.Index;

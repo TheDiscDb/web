@@ -1,0 +1,19 @@
+@page "/contribution/{ContributionId}/addition/submitted"
+@inherits TheDiscDb.Components.AuthenticatedComponentBase
+
+<PageTitle>Disc addition submitted - TheDiscDb</PageTitle>
+<div class="contribute-layout">
+    @if (contribution != null)
+    {
+        <h1>Disc Addition Submitted</h1>
+        <p>Your suggested disc addition to @contribution.Title - @contribution.ReleaseTitle has been submitted for review.</p>
+        <p>It will appear on the release after it has been approved and published.</p>
+        <a class="btn btn-primary" href="@TargetUrl">Back to release</a>
+        <a class="btn btn-secondary" href="/contribute/my">My Contributions</a>
+    }
+    else
+    {
+        <div class="alert alert-warning" role="alert">No submitted disc addition was found for this account.</div>
+        <a href="/contribute/my">My Contributions</a>
+    }
+</div>

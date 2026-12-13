@@ -3,6 +3,7 @@ using HotChocolate.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TheDiscDb.Core.DiscHash;
+using TheDiscDb.Services.Contributions;
 using TheDiscDb.GraphQL.Contribute.Exceptions;
 using TheDiscDb.Web.Data;
 
@@ -15,6 +16,7 @@ public partial class ContributionMutations
     [Error(typeof(InvalidIdException))]
     [Error(typeof(InvalidOwnershipException))]
     [Error(typeof(InvalidDiscPathException))]
+    [Error(typeof(InvalidOperationException))]
     [Authorize]
     public async Task<UserContributionDisc> CreateDisc(
         string contributionId,
@@ -24,6 +26,7 @@ public partial class ContributionMutations
         string slug,
         [Service] SqlServerDataContext database,
         UserManager<TheDiscDbUser> userManager,
+        [Service] ExistingReleaseContributionService existingReleaseService,
         string? existingDiscPath = null,
         string? globalDiscId = null,
         string? fingerprint = null,
@@ -65,6 +68,8 @@ public partial class ContributionMutations
         }
 
         var existingDisc = contribution?.Discs.FirstOrDefault(d => d.ContentHash == disc.ContentHash);
+        if (contribution!.IsSingleDiscAddition && contribution.Discs.Count > 0 && existingDisc == null)
+            throw new InvalidOperationException("Add one missing disc per contribution.");
         if (existingDisc != null)
         {
             existingDisc.Format = format;
@@ -73,6 +78,7 @@ public partial class ContributionMutations
             existingDisc.ExistingDiscPath = existingDiscPath ?? "";
             existingDisc.GlobalDiscId ??= globalDiscId;
             existingDisc.Fingerprint ??= normalizedFingerprint;
+            await existingReleaseService.ValidateAsync(contribution, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
             return existingDisc;
         }
@@ -116,6 +122,7 @@ public partial class ContributionMutations
             }
         }
 
+        await existingReleaseService.ValidateAsync(contribution, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
         return disc;
     }

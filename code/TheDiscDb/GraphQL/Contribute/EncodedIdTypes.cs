@@ -39,6 +39,9 @@ public class ContributionTypeExtension : EncodedIdTypeExtension<UserContribution
     {
         base.Configure(descriptor);
 
+        descriptor.Field(t => t.IsExistingRelease)
+            .ResolveWith<ContributionTypeExtension>(x => GetIsExistingRelease(default!, default!, default));
+
         descriptor.Field(t => t.Discs)
                   .UseFiltering()
                   .UseSorting();
@@ -47,6 +50,12 @@ public class ContributionTypeExtension : EncodedIdTypeExtension<UserContribution
                   .UseFiltering()
                   .UseSorting();
     }
+
+    public static Task<bool> GetIsExistingRelease(
+        [Parent] UserContribution parent,
+        SqlServerDataContext database,
+        CancellationToken cancellationToken) =>
+        database.UserContributions.AnyAsync(contribution => contribution.Id == parent.Id && contribution.Target != null, cancellationToken);
 }
 
 public class ContributionDiscTypeExtension : EncodedIdTypeExtension<UserContributionDisc>

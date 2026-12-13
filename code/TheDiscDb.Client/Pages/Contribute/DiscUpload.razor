@@ -68,7 +68,21 @@
                                 <TabHeader Text="Advanced: MakeMKV log" />
                             </ChildContent>
                             <ContentTemplate>
-                                <AdvancedMakeMkvUpload PowershellCommand="@PowershellCommand"
+                                @if (contribution.IsExistingRelease)
+                                {
+                                    <p>Upload through this signed-in browser so your existing-release contribution stays protected.</p>
+                                    <label>MakeMKV log (.txt)</label>
+                                    <SfUploader AllowMultiple="false" AutoUpload="true" AllowedExtensions=".txt" ShowFileList="false">
+                                        <UploaderEvents ValueChange="ValueChange" />
+                                    </SfUploader>
+                                    <label>Optical Disc Manifest (.odm.json)</label>
+                                    <SfUploader AllowMultiple="false" AutoUpload="true" AllowedExtensions=".json" ShowFileList="false">
+                                        <UploaderEvents ValueChange="ManifestValueChange" />
+                                    </SfUploader>
+                                }
+                                else
+                                {
+                                    <AdvancedMakeMkvUpload PowershellCommand="@PowershellCommand"
                                                        BashCommand="@BashCommand"
                                                        @bind-DriveIndex="DriveIndex"
                                                        DriveIndices="driveIndices"
@@ -76,6 +90,7 @@
                                                        OnCopyBash="CopyBashCommand"
                                                        OnLogValueChange="ValueChange"
                                                        OnManifestValueChange="ManifestValueChange" />
+                                }
                             </ContentTemplate>
                         </TabItem>
                     }

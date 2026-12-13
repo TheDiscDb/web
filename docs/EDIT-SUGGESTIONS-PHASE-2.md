@@ -97,9 +97,13 @@ than scalar fields, and must avoid storing unstable database `int` IDs.
 > **Status: Partial.** Add/remove ships for **disc-items** (`disc-item.add` /
 > `disc-item.delete`), **tracks** (`track.add` / `track.delete`), and **chapters**
 > (`chapter.add` / `chapter.delete`). **Still pending:** adding/removing a whole
-> **disc** on a release (no `disc.add` / `disc.delete` change type yet).
-> [Partial Contributions](FEATURE-PARTIAL-CONTRIBUTIONS.md) owns the proposed
-> add-missing-disc contribution flow; arbitrary disc removal remains here.
+> **disc** through an edit suggestion (no `disc.add` / `disc.delete` change type).
+> Missing-disc additions instead use **Add Missing Disc** on a movie/TV release's
+> edit page, through normal contribution review/import. This
+> opens the folder picker immediately and adds one appended disc per contribution,
+> with disc details, identification when needed, and a compact review where **Done**
+> submits. Boxset missing-disc additions are deferred to future work.
+> Arbitrary disc removal remains pending.
 
 Phase 1 mostly edits records that already exist. Phase 2 should let users
 suggest **structural** changes:
@@ -109,7 +113,8 @@ suggest **structural** changes:
 
 **Approach**: retain the shipped structural operations for disc-items, tracks,
 and chapters. Route missing-disc additions through the retargeted contribution
-design in the Partial Contributions plan. Whole-disc removal still needs an
+contribution mode. This capability does not require partial-state markers.
+Whole-disc removal still needs an
 explicit review operation and matching database/data-repo semantics.
 
 ### 3. Image suggestions (cover art)

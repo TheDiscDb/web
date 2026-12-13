@@ -1180,7 +1180,9 @@ public partial class IdentifyDiscItems : CancellableComponentBase
 
     private void SubmitIdentifications(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
     {
-        this.NavigationManager.NavigateTo($"/contribution/{this.ContributionId}");
+        this.NavigationManager.NavigateTo(contribution?.IsExistingRelease == true && contribution.MediaType is "movie" or "series"
+            ? $"/contribution/{ContributionId}/addition"
+            : $"/contribution/{ContributionId}");
     }
 
     private void SeasonChanged(ChangeEventArgs args)

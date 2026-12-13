@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using System.Security.Cryptography;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Net.Http.Json;
 using FluentResults;
@@ -19,7 +20,7 @@ using TheDiscDb.Web.Data;
 
 namespace TheDiscDb.Web;
 
-public class ContributionEndpoints
+public partial class ContributionEndpoints
 {
     public void MapEndpoints(WebApplication app)
     {
@@ -27,6 +28,8 @@ public class ContributionEndpoints
             .RequireAuthorization("Admin");
 
         var contribute = app.MapGroup("/api/contribute").RequireAuthorization();
+        contribute.MapGet("missing-disc/matches", FindMissingDiscMatches);
+        contribute.MapPost("missing-disc", BeginMissingDisc);
 
         contribute.MapPost("{contributionId}/discs/{discId}/logs", SaveDiscLogs)
             .AllowAnonymous()
@@ -433,7 +436,8 @@ public class ContributionEndpoints
             cancellationToken,
             httpContext.Request.Headers.UserAgent.ToString(),
             comparisonService,
-            logger);
+            logger,
+            userId);
         if (saved.IsFailed)
         {
             return OkOrProblem(saved, $"Unable to attach the scan for contribution {contributionId}, disc {discId}");
@@ -545,7 +549,8 @@ public class ContributionEndpoints
         using (StreamReader reader = new StreamReader(request.Body, Encoding.UTF8))
         {
             string logs = await reader.ReadToEndAsync();
-            var result = await SaveDiscLogsInternal(dbContextFactory, idEncoder, assetStore, contributionId, discId, logs, cancellationToken, comparisonService, logger);
+            var result = await SaveDiscLogsInternal(dbContextFactory, idEncoder, assetStore, contributionId, discId, logs, cancellationToken, comparisonService, logger,
+                request.HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
             // TODO: include a traceid people can share to look up problem later
             return OkOrProblem(result, $"Unable to save disc logs for contribution {contributionId}, disc {discId}");
         }
@@ -600,7 +605,8 @@ public class ContributionEndpoints
         string logs,
         CancellationToken cancellationToken,
         IDiscScanComparisonService? comparisonService = null,
-        ILogger<ContributionEndpoints>? logger = null)
+        ILogger<ContributionEndpoints>? logger = null,
+        string? authenticatedUserId = null)
     {
         int savedDiscId;
         bool manifestExists;
@@ -615,6 +621,10 @@ public class ContributionEndpoints
             {
                 return Result.Fail($"Contribution {contributionId} not found");
             }
+
+            if (contribution.IsExistingRelease &&
+                (contribution.UserId != authenticatedUserId || !contribution.Status.IsEditableByOwner()))
+                return Result.Fail("Only the owner can upload to an editable missing-disc contribution. Upload through the signed-in browser.");
 
             int realDiscId = idEncoder.Decode(discId);
             var disc = contribution.Discs.FirstOrDefault(d => d.Id == realDiscId);
@@ -711,7 +721,8 @@ public class ContributionEndpoints
             cancellationToken,
             request.Headers["User-Agent"].ToString(),
             comparisonService,
-            logger);
+            logger,
+            request.HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
         return OkOrProblem(result, $"Unable to save the disc manifest for contribution {contributionId}, disc {discId}");
     }
 
@@ -725,7 +736,8 @@ public class ContributionEndpoints
         CancellationToken cancellationToken,
         string? userAgent = null,
         IDiscScanComparisonService? comparisonService = null,
-        ILogger<ContributionEndpoints>? logger = null)
+        ILogger<ContributionEndpoints>? logger = null,
+        string? authenticatedUserId = null)
     {
         int savedDiscId;
         bool logExists;
@@ -740,6 +752,10 @@ public class ContributionEndpoints
         {
             return Result.Fail($"Contribution {contributionId} not found");
         }
+
+        if (contribution.IsExistingRelease &&
+            (contribution.UserId != authenticatedUserId || !contribution.Status.IsEditableByOwner()))
+            return Result.Fail("Only the owner can upload to an editable missing-disc contribution. Upload through the signed-in browser.");
 
         int realDiscId = idEncoder.Decode(discId);
         var disc = contribution.Discs.FirstOrDefault(d => d.Id == realDiscId);
@@ -831,18 +847,25 @@ public class ContributionEndpoints
         }
     }
 
-    public async Task<IResult> ClearDiscLogError(IDbContextFactory<SqlServerDataContext> dbContextFactory, IdEncoder idEncoder, string contributionId, string discId, CancellationToken cancellationToken)
+    public async Task<IResult> ClearDiscLogError(IDbContextFactory<SqlServerDataContext> dbContextFactory, IdEncoder idEncoder, string contributionId, string discId, CancellationToken cancellationToken, HttpContext? httpContext = null)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
 
         int realDiscId = idEncoder.Decode(discId);
         var disc = await dbContext.UserContributionDiscs
+            .Include(disc => disc.UserContribution)
             .FirstOrDefaultAsync(d => d.Id == realDiscId, cancellationToken);
 
         if (disc == null)
         {
             return TypedResults.NotFound();
         }
+
+        if (disc.UserContribution.IsExistingRelease &&
+            (disc.UserContribution.Id != idEncoder.Decode(contributionId) ||
+             disc.UserContribution.UserId != httpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier) ||
+             !disc.UserContribution.Status.IsEditableByOwner()))
+            return TypedResults.Forbid();
 
         disc.LogUploadError = null;
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -1019,6 +1042,9 @@ public class ContributionEndpoints
         var userId = userManager.GetUserId(httpContext.User);
         if (string.IsNullOrEmpty(userId) || contribution.UserId != userId)
             return (null, TypedResults.Forbid());
+
+        if (contribution.IsExistingRelease)
+            return (null, TypedResults.BadRequest("Release images are read-only when adding missing discs."));
 
         if (!EditableStatuses.Contains(contribution.Status))
             return (null, TypedResults.BadRequest($"Cannot edit images for a contribution with status '{contribution.Status}'."));
