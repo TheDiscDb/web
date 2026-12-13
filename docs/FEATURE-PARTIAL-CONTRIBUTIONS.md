@@ -24,7 +24,7 @@ The standalone **Add Missing Disc** contribution flow is implemented independent
 movie/TV release edit pages open the folder picker directly, check for duplicates,
 and create a resumable draft in the background. Each contribution adds one disc at
 the end, using the standard disc-details and identification steps followed by a
-compact review. **Done** submits for review and opens a confirmation page.
+compact review. **Submit for review** submits the contribution and opens a confirmation page.
 Known discs reuse existing identification; discs already in the target release
 do not create a contribution. Boxset missing-disc additions are deferred to future
 work. The flow preserves current disc identities and

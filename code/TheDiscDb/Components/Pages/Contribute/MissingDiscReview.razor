@@ -115,7 +115,7 @@
             }
             <div class="cta-row split">
                 <a class="btn btn-secondary" href="/contribute/my?discard=@ContributionId">Discard</a>
-                <button class="btn btn-primary" @onclick="SubmitAsync" disabled="@(isSubmitting || validationErrors.Count > 0)">Done</button>
+                <button class="btn btn-primary" @onclick="SubmitAsync" disabled="@(isSubmitting || validationErrors.Count > 0)">Submit for review</button>
             </div>
         }
         else
