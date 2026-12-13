@@ -45,7 +45,11 @@ namespace TheDiscDb.Data.Import.Pipeline
 
         public async ValueTask DisposeAsync()
         {
-            this.dbContext?.Dispose();
+            if (this.dbContext != null)
+            {
+                await this.dbContext.DisposeAsync();
+                this.dbContext = null;
+            }
         }
 
         public async Task Process(ImportItem item, CancellationToken cancellationToken)
