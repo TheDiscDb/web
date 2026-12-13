@@ -13,5 +13,6 @@ public class ImportItem
     public TmdbMetadata TmdbData { get; set; }
     public string BasePath { get; set; }
     public ReleaseImportScope? ReleaseScope { get; set; }
+    public ExistingReleaseAddition? ExistingReleaseAddition { get; set; }
     public ImportDiagnostics? Diagnostics { get; set; }
 }

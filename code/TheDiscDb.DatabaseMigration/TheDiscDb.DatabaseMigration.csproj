@@ -11,6 +11,8 @@
     <ItemGroup>
         <PackageReference Include="Aspire.Azure.Storage.Blobs" />
         <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" />
+        <!-- Pin the patched cryptography dependency required by Aspire's SQL integration. -->
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

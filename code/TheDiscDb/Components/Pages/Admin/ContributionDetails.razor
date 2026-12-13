@@ -14,7 +14,15 @@
 @if (this.Contribution != null)
 {
     <h2>@this.Contribution.Title (@this.Contribution.Year) - @this.Contribution.ReleaseTitle</h2>
-    <a href="/admin/contribution/@this.ContributionId/edit">Edit Contribution</a>
+    <TheDiscDb.Components.Controls.ExistingReleaseContributionSummary Contribution="Contribution" />
+    @if (approvalError != null)
+    {
+        <div class="alert alert-danger" role="alert">@approvalError</div>
+    }
+    @if (!Contribution.IsExistingRelease)
+    {
+        <a href="/admin/contribution/@this.ContributionId/edit">Edit Contribution</a>
+    }
     <span class="mx-2">|</span>
     <a href="/admin/contribution/@this.ContributionId/history">View History</a>
     if(!string.IsNullOrEmpty(this.Contribution.FrontImageUrl))
@@ -25,11 +33,11 @@
                     <div class="cover-stack">
                         @if (!string.IsNullOrEmpty(Contribution.FrontImageUrl))
                         {
-                            <a href="@BreadCrumbHelper.GetDirectImageUrl(Contribution.FrontImageUrl)" target="_blank"><img src="@BreadCrumbHelper.GetDirectImageUrl(Contribution.FrontImageUrl)" width="180" height="260" alt="Front cover" class="cover" /></a>
+                            <a href="@BreadCrumbHelper.GetContributionImageUrl(Contribution.FrontImageUrl, Contribution.IsExistingRelease)" target="_blank"><img src="@BreadCrumbHelper.GetContributionImageUrl(Contribution.FrontImageUrl, Contribution.IsExistingRelease)" width="180" height="260" alt="Front cover" class="cover" /></a>
                         }
                         @if (!string.IsNullOrEmpty(Contribution.BackImageUrl))
                         {
-                            <a href="@BreadCrumbHelper.GetDirectImageUrl(Contribution.BackImageUrl)" target="_blank"><img src="@BreadCrumbHelper.GetDirectImageUrl(Contribution.BackImageUrl)" width="120" height="170" alt="Back cover" class="cover secondary" /></a>
+                            <a href="@BreadCrumbHelper.GetContributionImageUrl(Contribution.BackImageUrl, Contribution.IsExistingRelease)" target="_blank"><img src="@BreadCrumbHelper.GetContributionImageUrl(Contribution.BackImageUrl, Contribution.IsExistingRelease)" width="120" height="170" alt="Back cover" class="cover secondary" /></a>
                         }
                     </div>
                     <dl>

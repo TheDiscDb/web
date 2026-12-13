@@ -1,6 +1,7 @@
 ﻿using FluentResults;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Syncfusion.Blazor.Buttons;
@@ -41,6 +42,9 @@ public partial class Review : ComponentBase, IAsyncDisposable
     [Inject]
     private ILogger<Review> Logger { get; set; } = null!;
 
+    [CascadingParameter]
+    private Task<AuthenticationState> Authentication { get; set; } = null!;
+
     UserContribution? Contribution { get; set; }
     Dictionary<IContributionValidation, Result> Results { get; set; } = new Dictionary<IContributionValidation, Result>();
     private SqlServerDataContext database = default!;
@@ -49,6 +53,9 @@ public partial class Review : ComponentBase, IAsyncDisposable
 
     private bool PassedValidation => this.Results.Values.All(r => r.IsSuccess);
     private bool IsSubmitForReviewButtonDisabled => !PassedValidation;
+    private string? submissionError;
+    [Inject] private ContributionSubmissionService Submission { get; set; } = default!;
+    private bool isSubmitting;
 
     protected override async Task OnInitializedAsync()
     {
@@ -56,10 +63,11 @@ public partial class Review : ComponentBase, IAsyncDisposable
         {
             var decodedId = this.IdEncoder.Decode(ContributionId!);
             this.database = await DbFactory.CreateDbContextAsync(this.ComponentCt);
+            var userId = UserManager.GetUserId((await Authentication).User);
             this.Contribution = await database.UserContributions
                 .Include(uc => uc.Discs)
                 .Include(uc => uc.Boxset)
-                .FirstOrDefaultAsync(uc => uc.Id == decodedId, this.ComponentCt);
+                .FirstOrDefaultAsync(uc => uc.Id == decodedId && uc.UserId == userId, this.ComponentCt);
 
             if (this.Contribution?.Boxset != null)
             {
@@ -68,6 +76,12 @@ public partial class Review : ComponentBase, IAsyncDisposable
 
             if (this.Contribution != null)
             {
+                if (Contribution.IsSingleDiscAddition)
+                {
+                    NavigationManager.NavigateTo($"/contribution/{ContributionId}/addition", replace: true);
+                    return;
+                }
+                this.IdEncoder.EncodeInPlace(this.Contribution);
                 foreach (var validator in Validators!)
                 {
                     var validationResult = await validator.Validate(this.Contribution, this.ComponentCt);
@@ -129,29 +143,24 @@ public partial class Review : ComponentBase, IAsyncDisposable
 
     private async Task SubmitContribution(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
     {
-        if (this.Contribution != null)
+        if (this.Contribution != null && !isSubmitting)
         {
-            var oldStatus = this.Contribution.Status;
-            if (oldStatus == UserContributionStatus.ReadyForReview)
-            {
-                return;
-            }
-
-            this.Contribution.Status = UserContributionStatus.ReadyForReview;
-            await database.SaveChangesAsync(this.ComponentCt);
-            await HistoryService.RecordStatusChangedAsync(this.Contribution.Id, this.Contribution.UserId, oldStatus, UserContributionStatus.ReadyForReview, this.ComponentCt);
-
-            var dbUser = await UserManager.FindByIdAsync(this.Contribution.UserId);
+            isSubmitting = true;
             try
             {
-                await NotificationService.NotifyContributionCreatedAsync(this.Contribution, dbUser?.Email, dbUser?.UserName, this.ComponentCt);
+                var userId = UserManager.GetUserId((await Authentication).User);
+                var result = await Submission.SubmitAsync(Contribution.Id, userId ?? string.Empty, ComponentCt);
+                if (!result.Succeeded)
+                {
+                    submissionError = string.Join(" ", result.Errors);
+                    return;
+                }
+                this.NavigationManager.NavigateTo("/contribute/my");
             }
-            catch (Exception ex)
+            finally
             {
-                Logger.LogError(ex, "Failed to send submission notification for contribution {Id}", this.Contribution.Id);
+                isSubmitting = false;
             }
-
-            this.NavigationManager.NavigateTo("/contribute/my");
         }
     }
 

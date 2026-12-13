@@ -18,6 +18,10 @@ public class ReleaseImageValidation : IContributionValidation
 
     public async Task<Result> Validate(UserContribution contribution, CancellationToken cancellationToken)
     {
+        if (contribution.IsExistingRelease)
+        {
+            return Result.Ok();
+        }
         if (string.IsNullOrEmpty(contribution.FrontImageUrl))
         {
             return Result.Fail("The release must have at least a front image.");

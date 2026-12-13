@@ -1,0 +1,49 @@
+@inherits CancellableComponentBase
+
+<section class="mb-3">
+    <button class="btn btn-accent btn-large" @onclick="ScanAsync" disabled="@(!ready || isBusy)">
+        <span class="btn-icon">+</span>
+        Add Missing Disc
+    </button>
+    @if (showCompatibilityPicker)
+    {
+        <DiscFolderPickerFallback Disabled="isBusy" OnPickFolder="ScanCompatibleAsync" />
+    }
+    @if (isBusy)
+    {
+        <LoadingIndicator Message="@(progress ?? "Reading disc...")" />
+    }
+    @if (error != null)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+        @if (pendingHash != null)
+        {
+            <button class="btn btn-secondary" @onclick="RetryAsync" disabled="@isBusy">Retry saving scan</button>
+        }
+    }
+</section>
+
+<SfDialog IsModal="true" ShowCloseIcon="true" Width="560px" @bind-Visible="showMatches">
+    <DialogTemplates>
+        <Header>@(matches?.AlreadyInRelease == true ? "Disc already in this release" : "Disc found in the database")</Header>
+        <Content>
+            @if (matches?.AlreadyInRelease == true)
+            {
+                <p>This disc is already part of this release. There is no need to add it again.</p>
+            }
+            else if (matches != null)
+            {
+                <p>This disc is part of the releases below. You can reuse its identification in this release.</p>
+                @foreach (var match in matches.Releases)
+                {
+                    <section class="mb-3" @key="match.SourcePath">
+                        <a href="@match.ReleaseUrl" target="_blank" rel="noopener">@match.MediaTitle - @match.ReleaseTitle</a>
+                        <p>@match.DiscName (@match.Format)</p>
+                        <button class="btn btn-primary" @onclick="() => AcceptAsync(match.SourcePath)" disabled="@isBusy">Add to this release</button>
+                    </section>
+                }
+            }
+            <button class="btn btn-secondary" @onclick="CloseMatches" disabled="@isBusy">Close</button>
+        </Content>
+    </DialogTemplates>
+</SfDialog>

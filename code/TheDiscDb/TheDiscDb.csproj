@@ -16,6 +16,8 @@
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" />
         <PackageReference Include="Microsoft.AspNetCore.Components.QuickGrid.EntityFrameworkAdapter" />
+        <!-- Pin the patched cryptography dependency required by Aspire's SQL integration. -->
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
         <PackageReference Include="Microsoft.Extensions.Azure" />
         <PackageReference Include="SixLabors.Fonts" />
         <PackageReference Include="SixLabors.ImageSharp.Drawing" />
@@ -26,7 +28,6 @@
         <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
         <PackageReference Include="SixLabors.ImageSharp" />
         <PackageReference Include="System.ServiceModel.Syndication" />
-        <PackageReference Include="FluentResults.Extensions.AspNetCore" />
         </ItemGroup>
         <ItemGroup>
             <InternalsVisibleTo Include="TheDiscDb.UnitTests" />

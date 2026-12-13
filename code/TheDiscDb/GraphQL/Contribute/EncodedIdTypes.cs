@@ -39,6 +39,10 @@ public class ContributionTypeExtension : EncodedIdTypeExtension<UserContribution
     {
         base.Configure(descriptor);
 
+        descriptor.Field(t => t.TargetMediaType).IsProjected(true);
+        descriptor.Field(t => t.IsExistingRelease)
+            .Resolve(context => context.Parent<UserContribution>().IsExistingRelease);
+
         descriptor.Field(t => t.Discs)
                   .UseFiltering()
                   .UseSorting();

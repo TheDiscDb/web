@@ -4,6 +4,9 @@ using System.Text.Json.Serialization;
 
 public class DiscReferenceFile
 {
+    public string? Slug { get; set; }
+    public int? Index { get; set; }
+
     [JsonPropertyName("releasePath")]
     public string ReleasePath { get; set; } = string.Empty;
 

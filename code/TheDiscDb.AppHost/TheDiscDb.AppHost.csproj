@@ -16,6 +16,8 @@
         <PackageReference Include="Aspire.Hosting.Azure.Sql" />
         <PackageReference Include="Aspire.Hosting.Azure.Storage" />
         <PackageReference Include="Aspire.Hosting.SqlServer" />
+        <!-- Override vulnerable transitive versions from Aspire's SQL integrations. -->
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
         <PackageReference Include="System.Security.Cryptography.Pkcs" />
     </ItemGroup>
 

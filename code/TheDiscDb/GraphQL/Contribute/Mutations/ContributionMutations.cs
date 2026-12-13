@@ -22,7 +22,7 @@ public partial class ContributionMutations
         this.imageStore = imageStore ?? throw new ArgumentNullException(nameof(imageStore));
     }
 
-    private async Task EnsureOwnership(UserManager<TheDiscDbUser> userManager, UserContribution? contribution, string contributionId, string? discId = null, string? itemId = null, CancellationToken cancellationToken = default)
+    private async Task EnsureOwnership(UserManager<TheDiscDbUser> userManager, UserContribution? contribution, string contributionId, string? discId = null, string? itemId = null, CancellationToken cancellationToken = default, bool readOnly = false)
     {
         var user = principal.Principal ?? throw new AuthenticationException("No user principal available.");
         var userId = userManager.GetUserId(user);
@@ -46,6 +46,11 @@ public partial class ContributionMutations
         if (contribution.UserId != userId)
         {
             throw new InvalidOwnershipException(contributionId, "Contribution");
+        }
+
+        if (contribution.IsExistingRelease && !readOnly && !contribution.Status.IsEditableByOwner())
+        {
+            throw new InvalidContributionStatusException(contribution.Status.ToString(), "modified");
         }
 
         if (!string.IsNullOrEmpty(discId) && contribution.Discs.Any())

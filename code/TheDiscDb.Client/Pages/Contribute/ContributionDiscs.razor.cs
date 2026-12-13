@@ -63,6 +63,11 @@ public partial class ContributionDiscs : CancellableComponentBase
             this.Contribution = result.Data!.MyContributions!.Nodes!.FirstOrDefault();
             if (this.Contribution != null)
             {
+                if (Contribution.IsExistingRelease && Contribution.MediaType is "movie" or "series")
+                {
+                    NavigationManager.NavigateTo($"/contribution/{ContributionId}/addition", replace: true);
+                    return;
+                }
                 this.discList = this.Contribution.Discs!
                     .OrderBy(d => d.Index ?? int.MaxValue)
                     .ThenBy(d => d.EncodedId)

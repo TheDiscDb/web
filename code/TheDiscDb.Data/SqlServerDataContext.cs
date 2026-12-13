@@ -260,6 +260,9 @@ public class SqlServerDataContext : DbContext
 
         var userContribution = modelBuilder.Entity<UserContribution>();
         userContribution.HasKey(x => x.Id);
+        userContribution.Property(x => x.TargetMediaType).HasMaxLength(16);
+        userContribution.Property(x => x.TargetSlug).HasMaxLength(256);
+        userContribution.Property(x => x.TargetReleaseSlug).HasMaxLength(256);
         userContribution.Property(x => x.Status)
             .HasConversion<string>();
         userContribution.HasMany(x => x.Discs)

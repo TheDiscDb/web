@@ -11,7 +11,8 @@ public abstract class ItemHandler<T> : IItemHandler<T>
     /// <summary>Handle updating a sub list of items</summary>
     protected void HandleList<TItem>(ICollection<TItem> fromDatabase, ICollection<TItem> newValue, IItemHandler<TItem> handler, bool removeMissingItems = true)
     {
-        if (removeMissingItems && newValue.Count == fromDatabase.Count)
+        if (removeMissingItems && newValue.Count == fromDatabase.Count
+            && fromDatabase.Zip(newValue).All(pair => handler.IsMatch(pair.First, pair.Second)))
         {
             for (int i = 0; i < fromDatabase.Count; i++)
             {

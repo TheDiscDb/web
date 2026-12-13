@@ -19,11 +19,20 @@ public class ReleaseDiscItemHandler : ItemHandler<ReleaseDisc>
             return false;
         }
 
-        if (!string.IsNullOrEmpty(d1.Slug) && !string.IsNullOrEmpty(d2.Slug) && d1.Slug.Equals(d2.Slug, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrEmpty(d1.Slug) && !string.IsNullOrEmpty(d2.Slug))
         {
-            return true;
+            return d1.Slug.Equals(d2.Slug, StringComparison.OrdinalIgnoreCase);
         }
 
+        // A numeric slug pins the original URL identity of a legacy slugless disc.
+        if (!string.IsNullOrEmpty(d1.Slug))
+        {
+            return d1.Slug == d2.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        if (!string.IsNullOrEmpty(d2.Slug))
+        {
+            return d2.Slug == d1.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
         return d1.Index == d2.Index;
     }
 

@@ -57,6 +57,13 @@ namespace TheDiscDb.Data.Import.Pipeline
             // identity conflict during DetectChanges).
             this.GetDbContext().ChangeTracker.Clear();
 
+            if (item.ExistingReleaseAddition != null)
+            {
+                await this.ImportExistingReleaseAddition(item, item.ExistingReleaseAddition, cancellationToken);
+                await this.Next(item, cancellationToken);
+                return;
+            }
+
             if (item.ReleaseScope != null)
             {
                 await this.ImportNewRelease(item, item.ReleaseScope, cancellationToken);
@@ -177,6 +184,159 @@ namespace TheDiscDb.Data.Import.Pipeline
 
             await this.Next(item, cancellationToken);
         }
+
+        private async Task ImportExistingReleaseAddition(ImportItem item, ExistingReleaseAddition addition, CancellationToken cancellationToken)
+        {
+            if (addition.MediaType is not ("movie" or "series"))
+            {
+                throw new InvalidOperationException("Missing-disc imports support movie and TV releases only.");
+            }
+            var incoming = item.MediaItem?.Releases.Single()
+                ?? throw new InvalidOperationException("An existing-release import requires exactly one release.");
+            var database = this.GetDbContext();
+            await database.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                database.ChangeTracker.Clear();
+                await using var transaction = database.Database.IsRelational()
+                    ? await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+                    : null;
+                if (await database.EditSuggestionChanges.AnyAsync(change => change.AppliedAt != null && change.SyncedToFilesAt == null, cancellationToken))
+                {
+                    throw new InvalidOperationException("Sync approved edits to files before importing missing discs.");
+                }
+                var query = database.Releases
+                    .Include(release => release.Contributors)
+                    .Include(release => release.MediaItem).ThenInclude(parent => parent!.Externalids)
+                    .Include(release => release.Discs).ThenInclude(disc => disc.Disc).ThenInclude(disc => disc!.Titles).ThenInclude(title => title.Item)
+                    .Include(release => release.Discs).ThenInclude(disc => disc.Disc).ThenInclude(disc => disc!.Titles).ThenInclude(title => title.Tracks)
+                    .AsSplitQuery();
+                var stored = await query.SingleOrDefaultAsync(release => release.Slug == addition.ReleaseSlug
+                        && release.MediaItem!.Slug == addition.ParentSlug
+                        && release.MediaItem.Type.ToLower() == addition.MediaType, cancellationToken);
+                if (stored == null || !string.Equals(incoming.Slug, addition.ReleaseSlug, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("The existing release no longer exists or changed identity.");
+                }
+                var expected = addition.OriginalSnapshot.OrderBy(disc => disc.Index).ToArray();
+                var actual = Snapshot(stored.Discs);
+                var final = Snapshot(incoming.Discs);
+                UserContribution publication = null;
+                string marker = $"Missing discs imported.<!-- missing-discs-publication:{addition.PublicationIdentity} -->";
+                bool ownsPublication = false;
+                if (addition.ContributionId.HasValue && !string.IsNullOrWhiteSpace(addition.PublicationIdentity))
+                {
+                    publication = await database.UserContributions.SingleAsync(value => value.Id == addition.ContributionId.Value, cancellationToken);
+                    if (publication.TargetMediaType != addition.MediaType || publication.TargetSlug != addition.ParentSlug
+                        || publication.TargetReleaseSlug != addition.ReleaseSlug)
+                    {
+                        throw new InvalidOperationException("The publication no longer matches its immutable contribution target.");
+                    }
+                    ownsPublication = await database.ContributionHistory.AnyAsync(value => value.ContributionId == publication.Id
+                        && value.Type == ContributionHistoryType.AdminMessage && value.Description == marker, cancellationToken);
+                    bool trusted = publication.Status == UserContributionStatus.ReadyForReview
+                        && await database.Users.AnyAsync(user => user.Id == publication.UserId && user.ContributionRank == ContributionRank.Archivist, cancellationToken);
+                    if ((publication.Status != UserContributionStatus.Approved && !trusted
+                            && !(publication.Status == UserContributionStatus.Imported && ownsPublication))
+                        || publication.BoxsetId != null
+                        || await database.UserContributionBoxsetMembers.AnyAsync(member => member.Disc != null
+                            && member.Disc.UserContribution.Id == publication.Id, cancellationToken))
+                    {
+                        throw new InvalidOperationException("The contribution is no longer eligible for standalone publication.");
+                    }
+                }
+                if (addition.FinalSnapshot != null && !SameSnapshot(final, addition.FinalSnapshot))
+                {
+                    throw new InvalidOperationException("The generated files or a referenced source changed after publication preflight.");
+                }
+                var newDiscs = incoming.Discs.Where(disc => !expected.Any(old => string.Equals(old.Slug, DiscKey(disc), StringComparison.OrdinalIgnoreCase))).ToArray();
+                if (expected.Select(disc => disc.Slug).Distinct(StringComparer.OrdinalIgnoreCase).Count() != expected.Length
+                    || final.Select(disc => disc.Slug).Distinct(StringComparer.OrdinalIgnoreCase).Count() != final.Length
+                    || !expected.Select(disc => disc.Slug).SequenceEqual(
+                        final.Where(disc => expected.Any(old => string.Equals(old.Slug, disc.Slug, StringComparison.OrdinalIgnoreCase))).Select(disc => disc.Slug), StringComparer.OrdinalIgnoreCase)
+                    || expected.Any(old => !final.Any(disc => string.Equals(old.Slug, disc.Slug, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(old.ContentHash, disc.ContentHash, StringComparison.OrdinalIgnoreCase))))
+                {
+                    throw new InvalidOperationException("An existing-release addition may not remove, reorder, or replace published discs.");
+                }
+                if (!SameSnapshot(actual, expected) && !(addition.AllowReplay && ownsPublication && SameSnapshot(actual, final)))
+                {
+                    throw new InvalidOperationException("Another import changed this release. Refresh the contribution before publishing.");
+                }
+                if (!SameSnapshot(actual, final))
+                {
+                    foreach (var old in stored.Discs)
+                    {
+                        string key = DiscKey(old);
+                        var placement = final.Single(disc => string.Equals(disc.Slug, key, StringComparison.OrdinalIgnoreCase));
+                        old.Slug = key;
+                        old.Index = placement.Index;
+                    }
+                    foreach (var disc in newDiscs)
+                    {
+                        if (disc.Disc == null || string.IsNullOrWhiteSpace(disc.Slug)
+                            || string.IsNullOrWhiteSpace(disc.ContentHash) || string.IsNullOrWhiteSpace(disc.Format)
+                            || stored.Discs.Any(old => string.Equals(old.ContentHash, disc.ContentHash, StringComparison.OrdinalIgnoreCase)
+                                && string.Equals(old.Format, disc.Format, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            throw new InvalidOperationException("A new disc is invalid or duplicates existing release content.");
+                        }
+                        var canonical = await database.Discs.FirstOrDefaultAsync(value => value.ContentHash == disc.ContentHash && value.Format == disc.Format, cancellationToken);
+                        if (canonical != null)
+                        {
+                            // Adding a link must never replay stale source files over shared canonical content.
+                            disc.Disc = canonical;
+                        }
+                        stored.Discs.Add(disc);
+                    }
+                    foreach (var contributor in incoming.Contributors)
+                    {
+                        if (!stored.Contributors.Any(value => string.Equals(value.Name, contributor.Name, StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(value.Source, contributor.Source, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            var existing = await database.Contributors.FirstOrDefaultAsync(value =>
+                                value.Name == contributor.Name && value.Source == contributor.Source, cancellationToken);
+                            stored.Contributors.Add(existing ?? contributor);
+                        }
+                    }
+                    await this.NormalizeReleaseDiscGlobalIds(newDiscs, cancellationToken);
+                    await this.NormalizeReleaseDiscFingerprint(newDiscs, cancellationToken);
+                    if (publication != null && !ownsPublication)
+                    {
+                        database.ContributionHistory.Add(new ContributionHistory
+                        {
+                            ContributionId = publication.Id,
+                            UserId = publication.UserId,
+                            TimeStamp = DateTimeOffset.UtcNow,
+                            Type = ContributionHistoryType.AdminMessage,
+                            Description = marker
+                        });
+                    }
+                    await database.SaveChangesAsync(cancellationToken);
+                }
+                if (transaction != null)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                }
+                item.ReleaseScope = null;
+                await database.Entry(stored.MediaItem!).Collection(parent => parent.Releases).Query()
+                    .Include(release => release.Discs).ThenInclude(disc => disc.Disc).ThenInclude(disc => disc!.Titles).ThenInclude(title => title.Item)
+                    .Include(release => release.Discs).ThenInclude(disc => disc.Disc).ThenInclude(disc => disc!.Titles).ThenInclude(title => title.Tracks)
+                    .LoadAsync(cancellationToken);
+                await database.Entry(stored.MediaItem!).Collection(parent => parent.MediaItemGroups).Query().Include(link => link.Group).LoadAsync(cancellationToken);
+                item.MediaItem = stored.MediaItem!;
+            });
+        }
+
+        private static string DiscKey(ReleaseDisc disc) => string.IsNullOrEmpty(disc.Slug)
+            ? disc.Index.ToString(System.Globalization.CultureInfo.InvariantCulture) : disc.Slug;
+
+        private static ExistingReleaseDiscSnapshot[] Snapshot(IEnumerable<ReleaseDisc> discs) => discs.OrderBy(disc => disc.Index)
+            .Select(disc => new ExistingReleaseDiscSnapshot(DiscKey(disc), disc.ContentHash, disc.Index)).ToArray();
+
+        private static bool SameSnapshot(IReadOnlyList<ExistingReleaseDiscSnapshot> left, IReadOnlyList<ExistingReleaseDiscSnapshot> right)
+            => left.Count == right.Count && left.Zip(right).All(pair => pair.First.Index == pair.Second.Index
+                && string.Equals(pair.First.Slug, pair.Second.Slug, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(pair.First.ContentHash, pair.Second.ContentHash, StringComparison.OrdinalIgnoreCase));
 
         private async Task ImportNewRelease(ImportItem item, ReleaseImportScope scope, CancellationToken cancellationToken)
         {

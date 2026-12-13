@@ -10,7 +10,13 @@
 <TheDiscDb.Client.Controls.Breadcrumb Items="[GetRootAdminLink(), GetAdminContributionLink(this.Contribution)]" PrimaryText="Edit" />
 
 <h1>Contribution Details</h1>
-@if (this.Contribution != null)
+@if (this.Contribution?.IsExistingRelease == true)
+{
+    <TheDiscDb.Components.Controls.ExistingReleaseContributionSummary Contribution="Contribution" />
+    <p>Release metadata and covers are read-only for a missing-disc contribution.</p>
+    <a href="/admin/contribution/@ContributionId">Back to review</a>
+}
+else if (this.Contribution != null)
 {
     <h2>@this.Contribution.Title (@this.Contribution.Year) - @this.Contribution.ReleaseTitle</h2>
 

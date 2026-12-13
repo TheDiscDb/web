@@ -66,6 +66,15 @@ public static partial class BreadCrumbHelper
         return imageUrl;
     }
 
+    public static string GetContributionImageUrl(string? imageUrl, bool existingRelease)
+    {
+        if (!existingRelease) return GetDirectImageUrl(imageUrl);
+        if (string.IsNullOrEmpty(imageUrl)) return string.Empty;
+        return imageUrl.StartsWith('/') || imageUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? imageUrl
+            : "/images/" + imageUrl;
+    }
+
     public static string GetDirectImageUrl(string? imageUrl, long version)
     {
         string url = GetDirectImageUrl(imageUrl);

@@ -47,6 +47,9 @@ public partial class MyContributions : CancellableComponentBase
     [SupplyParameterFromQuery(Name = "count")]
     public int? Count { get; set; }
 
+    [SupplyParameterFromQuery(Name = "discard")]
+    public string? DiscardId { get; set; }
+
     public IQueryable<MyItemRow>? Items { get; set; }
 
     public int CurrentPage { get; private set; } = 1;
@@ -72,6 +75,11 @@ public partial class MyContributions : CancellableComponentBase
         PageSize = Count is > 0 ? Count.Value : DefaultPageSize;
 
         await LoadAsync();
+        if (DiscardId != null)
+        {
+            var draft = mergedRows.FirstOrDefault(row => !row.IsBoxset && row.EncodedId == DiscardId && CanDelete(row));
+            if (draft != null) ConfirmDelete(draft);
+        }
 
         // Clamp page to available range after load
         if (CurrentPage > TotalPages)

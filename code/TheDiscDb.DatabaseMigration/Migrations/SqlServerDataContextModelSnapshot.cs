@@ -16,7 +16,7 @@ namespace TheDiscDb.Web.Migrations
         // If you encounter a merge conflict in the line below, it means you need to
         // discard one of the migration branches and recreate its migrations on top of
         // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-        public override string LastMigrationId => "20261207190925_AddUserContributionRank";
+        public override string LastMigrationId => "20261211002448_AddExistingReleaseContributions";
 
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
@@ -1745,6 +1745,21 @@ namespace TheDiscDb.Web.Migrations
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TargetDiscSnapshot")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TargetMediaType")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("TargetReleaseSlug")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("TargetSlug")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("Title")
                         .HasColumnType("nvarchar(max)");

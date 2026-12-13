@@ -9,6 +9,9 @@ query GetDisc($contrubtionId: EncodedIdFilter!, $discId: EncodedIdFilter!) {
     nodes {
       encodedId
       title
+      mediaType
+      isExistingRelease
+      status
       discs (where: { encodedId: { eq: $discId}}) {
         encodedId
         contentHash
@@ -18,6 +21,7 @@ query GetDisc($contrubtionId: EncodedIdFilter!, $discId: EncodedIdFilter!) {
         slug
         existingDiscPath
         logsUploaded
+        manifestUploaded
       }
     }
   }

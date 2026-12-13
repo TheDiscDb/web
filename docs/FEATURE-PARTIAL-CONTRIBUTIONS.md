@@ -20,6 +20,22 @@ file-sync tool (ContributionBuddy) to write back into `/data` via a PR.
 
 🔵 **Proposed** — no implementation started.
 
+The standalone **Add Missing Disc** contribution flow is implemented independently:
+movie/TV release edit pages open the folder picker directly, check for duplicates,
+and create a resumable draft in the background. Each contribution adds one disc at
+the end, using the standard disc-details and identification steps followed by a
+compact review. **Done** submits for review and opens a confirmation page.
+Known discs reuse existing identification; discs already in the target release
+do not create a contribution. Boxset missing-disc additions are deferred to future
+work. The flow preserves current disc identities and
+does not create partial markers, badges, a hub, or marker-clearing behavior. The
+remaining partial-state feature described below is still proposed.
+
+Deploy the compatible database migration, importer, and ContributionBuddy publisher before
+setting `Contributions:ExistingReleaseEnabled` to `true`. This rollout switch defaults to
+`false` outside Development and gates entry points and draft creation. Movie/TV entry
+points are on the release edit page. Boxsets are not supported by this flow.
+
 Source reviewed 2026-10-29: the domain/import models do not implement the proposed
 partial reason/note markers, published badges, resolution lifecycle, or partial-data
 hub. [`IntakeReleaseDisc.IsPlaceholder`](../code/TheDiscDb.Data/Models/IntakeReleaseDisc.cs)
@@ -110,6 +126,10 @@ build):
   (submit disc logs/images → identify), but **attach to the existing release** instead of creating
   a new one; it flows through the normal contribution **review/import**. (Owns the
   missing-disc addition part of the edit-suggestion backlog, not arbitrary disc removal.)
+  This retargeting is now available independently through **Add Missing Disc** on movie/TV
+  release edit pages. Existing discs are read-only; release-local ordering and
+  source metadata preserve existing filenames, URLs, and shared references. Standard
+  contribution review and trusted-contributor rules apply.
 - **Partial / empty disc → existing suggested-edit flow**: contributors already can add/edit disc
   items via edit suggestions; approving those fills in the identification.
 

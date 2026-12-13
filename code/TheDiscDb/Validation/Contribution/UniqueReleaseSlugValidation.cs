@@ -17,6 +17,11 @@ public class UniqueReleaseSlugValidation : IContributionValidation
 
     public async Task<Result> Validate(UserContribution contribution, CancellationToken cancellationToken)
     {
+        if (contribution.IsExistingRelease)
+        {
+            // ExistingReleaseContributionValidation verifies the explicit immutable target.
+            return Result.Ok();
+        }
         await using var dbContext = await this.dbContextFactory.CreateDbContextAsync(cancellationToken);
         {
             var externalIds = await dbContext.ExternalIds

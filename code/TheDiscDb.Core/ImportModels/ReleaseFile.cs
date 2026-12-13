@@ -19,6 +19,7 @@
         public string? BackImageUrl { get; set; }
         public DateTimeOffset ReleaseDate { get; set; }
         public DateTimeOffset DateAdded { get; set; }
+        public IList<string>? DiscOrder { get; set; }
         public ICollection<Contributor> Contributors { get; set; } = new HashSet<Contributor>();
         public ICollection<string> Groups { get; set; } = new List<string>();
     }

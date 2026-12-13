@@ -70,7 +70,7 @@ public partial class ContributionMutations
             throw new ContributionNotFoundException(contributionId);
         }
 
-        await EnsureOwnership(userManager, contribution, contributionId, cancellationToken: cancellationToken);
+        await EnsureOwnership(userManager, contribution, contributionId, cancellationToken: cancellationToken, readOnly: true);
 
         // First check blob storage to see if the episode names file exists
         string filePath = $"{contributionId}/tmdb.json";

@@ -85,7 +85,7 @@ public partial class DiscUpload : CancellableComponentBase
     private IReadOnlyList<string> scanWarnings = [];
     private bool scanUploadSucceeded;
 
-    private bool IsDefaultMode => string.Equals(
+    private bool IsDefaultMode => contribution?.IsExistingRelease == true || string.Equals(
         Configuration.GetValue<string>("Contributions:DiscScanMode"),
         "Default",
         StringComparison.OrdinalIgnoreCase);

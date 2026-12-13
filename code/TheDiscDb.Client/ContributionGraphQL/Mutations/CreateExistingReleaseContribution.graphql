@@ -1,0 +1,16 @@
+mutation CreateExistingReleaseContribution($mediaType: String!, $slug: String!, $releaseSlug: String!) {
+  createExistingReleaseContribution(input: { mediaType: $mediaType, slug: $slug, releaseSlug: $releaseSlug }) {
+    userContribution {
+      encodedId
+      isExistingRelease
+      targetMediaType
+      targetSlug
+      targetReleaseSlug
+    }
+    errors {
+      ... on Error {
+        message
+      }
+    }
+  }
+}

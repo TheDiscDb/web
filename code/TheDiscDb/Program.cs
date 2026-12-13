@@ -395,6 +395,9 @@ else
 builder.Services.AddEditSuggestionNotifications(builder.Configuration);
 
 builder.Services.AddSingleton<IContributionValidation, UniqueReleaseSlugValidation>();
+builder.Services.AddSingleton<TheDiscDb.Services.Contributions.ExistingReleaseContributionService>();
+builder.Services.AddScoped<TheDiscDb.Services.ContributionSubmissionService>();
+builder.Services.AddSingleton<IContributionValidation, ExistingReleaseContributionValidation>();
 builder.Services.AddSingleton<IContributionValidation, UniqueDiscSlugValidation>();
 builder.Services.AddSingleton<IContributionValidation, ReleaseHasDiscsValidation>();
 builder.Services.AddSingleton<IContributionValidation, ReleaseImageValidation>();

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using TheDiscDb.Client;
 using TheDiscDb.Services;
 using TheDiscDb.Services.Admin;
+using TheDiscDb.Services.Contributions;
 using TheDiscDb.Services.Server;
 using TheDiscDb.Web.Data;
 
@@ -40,6 +41,9 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
     [Inject]
     private ILogger<ContributionDetails> logger { get; set; } = null!;
 
+    [Inject]
+    private ExistingReleaseContributionService ExistingReleaseService { get; set; } = null!;
+
     [Parameter]
     public string? ContributionId { get; set; }
 
@@ -53,6 +57,7 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
     private UserContributionDisc? draggedDisc;
     private UserContributionDisc? dragOverDisc;
     private bool isSaving;
+    private string? approvalError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -111,6 +116,37 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
     {
         if (this.Contribution != null)
         {
+            if (this.Contribution.IsExistingRelease)
+            {
+                try
+                {
+                    await using var currentDatabase = await DbFactory.CreateDbContextAsync(this.ComponentCt);
+                    var current = await currentDatabase.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+                    {
+                        currentDatabase.ChangeTracker.Clear();
+                        await using var transaction = await currentDatabase.Database.BeginTransactionAsync(
+                            System.Data.IsolationLevel.Serializable, this.ComponentCt);
+                        var contribution = await currentDatabase.UserContributions.Include(item => item.Discs)
+                            .SingleAsync(item => item.Id == this.Contribution.Id, this.ComponentCt);
+                        if (contribution.Status != UserContributionStatus.ReadyForReview)
+                            throw new InvalidOperationException("The contribution's status changed. Reload before reviewing.");
+                        await ExistingReleaseService.ValidateAsync(contribution, this.ComponentCt, requireComplete: true);
+                        contribution.Status = UserContributionStatus.Approved;
+                        await currentDatabase.SaveChangesAsync(this.ComponentCt);
+                        await transaction.CommitAsync(this.ComponentCt);
+                        return contribution;
+                    });
+                    await HistoryService.RecordStatusChangedAsync(current.Id, current.UserId,
+                        UserContributionStatus.ReadyForReview, UserContributionStatus.Approved, this.ComponentCt);
+                    this.Contribution.Status = current.Status;
+                    approvalError = null;
+                }
+                catch (InvalidOperationException exception)
+                {
+                    approvalError = exception.Message;
+                }
+                return;
+            }
             var oldStatus = this.Contribution.Status;
             this.Contribution.Status = UserContributionStatus.Approved;
             await this.database.SaveChangesAsync();

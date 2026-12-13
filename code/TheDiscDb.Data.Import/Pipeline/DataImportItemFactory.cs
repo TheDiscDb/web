@@ -72,7 +72,7 @@ public class DataImportItemFactory
                 var imdbFilePath = this.fileSystem.Path.Combine(inputDirectory, "imdb.json");
                 TitleData imdbTitle = null;
 
-                if (metadata.DateAdded == default)
+                if (metadata.DateAdded == default && releaseScope?.PreserveFiles != true)
                 {
                     AnsiConsole.WriteLine("Warning: DateAdded is not set in metadata file for {0}", metaDataFile);
                     metadata.DateAdded = metadata.ReleaseDate;
@@ -138,7 +138,7 @@ public class DataImportItemFactory
                             throw new InvalidOperationException($"Release identity changed while importing '{releaseFolder}'.");
                         }
 
-                        if (releaseFile.DateAdded == default)
+                        if (releaseFile.DateAdded == default && releaseScope?.PreserveFiles != true)
                         {
                             AnsiConsole.WriteLine("Warning: DateAdded is not set in release file for {0}", releaseFilePath);
                             releaseFile.DateAdded = releaseFile.ReleaseDate;
@@ -171,13 +171,14 @@ public class DataImportItemFactory
                         {
                             if (this.IsDiscBundleFile(file))
                             {
-                                var disc = await this.LoadDiscFromBundleFile(file, mediaLibraryRoot, cancellationToken);
+                                var disc = await this.LoadReleaseDiscFromBundleFile(file, mediaLibraryRoot, cancellationToken);
                                 if (disc != null)
                                 {
-                                    release.Discs.Add(this.ToReleaseDisc(disc));
+                                    release.Discs.Add(disc);
                                 }
                             }
                         }
+                        ApplyDiscOrder(release.Discs, releaseFile.DiscOrder);
                     }
                 }
 
@@ -287,6 +288,54 @@ public class DataImportItemFactory
         }
 
         return baseDirectory;
+    }
+
+    public static void ApplyDiscOrder(ICollection<ReleaseDisc> discs, IList<string>? order)
+    {
+        if (order == null)
+        {
+            return;
+        }
+
+        var keyedDiscs = discs.Select(d => new
+        {
+            Disc = d,
+            Key = string.IsNullOrEmpty(d.Slug) ? d.Index.ToString(System.Globalization.CultureInfo.InvariantCulture) : d.Slug
+        }).ToArray();
+        if (order.Count != discs.Count
+            || order.Any(string.IsNullOrWhiteSpace)
+            || order.Distinct(StringComparer.OrdinalIgnoreCase).Count() != order.Count
+            || keyedDiscs.Select(d => d.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count() != discs.Count
+            || order.Any(key => !keyedDiscs.Any(d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase))))
+        {
+            throw new InvalidOperationException("DiscOrder must contain every release-local disc key exactly once.");
+        }
+
+        for (int i = 0; i < order.Count; i++)
+        {
+            var keyed = keyedDiscs.Single(d => string.Equals(d.Key, order[i], StringComparison.OrdinalIgnoreCase));
+            keyed.Disc.Slug = keyed.Key;
+            keyed.Disc.Index = i + 1;
+        }
+    }
+
+    public async Task<IReadOnlyList<ReleaseDisc>> ReadPublishedDiscs(string directory, string dataRoot, CancellationToken cancellationToken = default)
+    {
+        List<ReleaseDisc> result = [];
+        var json = await this.fileSystem.File.ReadAllText(this.fileSystem.Path.Combine(directory, ReleaseFile.Filename), cancellationToken);
+        var file = JsonSerializer.Deserialize<ReleaseFile>(json, DataImporter.JsonOptions)
+            ?? throw new InvalidOperationException("Invalid release file.");
+        foreach (var path in await this.fileSystem.Directory.GetFiles(directory, "disc*.*", cancellationToken))
+        {
+            if (this.IsDiscBundleFile(path))
+            {
+                var disc = await this.LoadReleaseDiscFromBundleFile(path, dataRoot, cancellationToken)
+                    ?? throw new InvalidOperationException($"Empty disc bundle '{path}'.");
+                result.Add(disc);
+            }
+        }
+        ApplyDiscOrder(result, file.DiscOrder);
+        return result.OrderBy(d => d.Index).ToArray();
     }
 
     private async Task<bool> IsMediaLibraryRoot(string path, CancellationToken cancellationToken)
@@ -611,6 +660,24 @@ public class DataImportItemFactory
             Fingerprint = disc.Fingerprint,
             Disc = disc
         };
+    }
+
+    private async Task<ReleaseDisc?> LoadReleaseDiscFromBundleFile(string path, string dataRoot, CancellationToken cancellationToken)
+    {
+        var disc = await this.LoadDiscFromBundleFile(path, dataRoot, cancellationToken);
+        if (disc == null)
+        {
+            return null;
+        }
+        var link = this.ToReleaseDisc(disc);
+        if (this.fileSystem.Path.GetExtension(path).Equals(".ref", StringComparison.OrdinalIgnoreCase))
+        {
+            var reference = JsonSerializer.Deserialize<DiscReferenceFile>(
+                await this.fileSystem.File.ReadAllText(path, cancellationToken), DataImporter.JsonOptions)!;
+            link.Slug = reference.Slug ?? link.Slug;
+            link.Index = reference.Index ?? link.Index;
+        }
+        return link;
     }
 
     private async Task<string> ResolveReferencedReleasePath(string dataRoot, string releasePath, CancellationToken cancellationToken)

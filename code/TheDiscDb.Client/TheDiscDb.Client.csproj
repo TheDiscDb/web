@@ -11,6 +11,7 @@
         <NoWarn>CS0108;RZ10012</NoWarn>
     </PropertyGroup>
     <ItemGroup>
+        <GenerateGraphQLCodeItems Include="ContributionGraphQL\**\*.graphql" />
         <GraphQL Remove="contributiongraphql\mutations\addAudioTrackToItem.graphql" />
         <GraphQL Remove="contributiongraphql\mutations\AddSubtitleTrackToItem.graphql" />
         <GraphQL Remove="contributiongraphql\mutations\AddChapterToItem.graphql" />

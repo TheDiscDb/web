@@ -1,0 +1,126 @@
+@page "/contribution/{ContributionId}/addition"
+@rendermode InteractiveServer
+@inherits TheDiscDb.Components.AuthenticatedComponentBase
+
+<PageTitle>Review disc addition - TheDiscDb</PageTitle>
+<div class="contribute-layout contribution-discs-page">
+    <section class="contribute-hero compact">
+        @if (contribution != null)
+        {
+            <h1>@contribution.Title (@contribution.Year)</h1>
+            <p>Review the release summary and the disc you are adding before submitting.</p>
+        }
+        else
+        {
+            <h1>Review Disc Addition</h1>
+        }
+    </section>
+    @if (error != null)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+        <a class="btn btn-secondary" href="/contribute/my">Back to My Contributions</a>
+    }
+    else if (contribution != null && release != null && disc != null)
+    {
+        <section class="info-grid single-column">
+            <article class="info-card release-summary-card">
+                <div class="release-summary">
+                    <div class="cover-stack flex-wrap">
+                        @if (!string.IsNullOrEmpty(release.ImageUrl))
+                        {
+                            <img src="@GetContributionImageUrl(release.ImageUrl, true)" width="180" height="260" alt="Front cover" class="cover" />
+                        }
+                        @if (!string.IsNullOrEmpty(release.BackImageUrl))
+                        {
+                            <img src="@GetContributionImageUrl(release.BackImageUrl, true)" width="120" height="170" alt="Back cover" class="cover secondary" />
+                        }
+                    </div>
+                    <dl>
+                        <dt>Release title</dt>
+                        <dd><a href="@TargetUrl">@release.Title</a></dd>
+
+                        <dt>Release date</dt>
+                        <dd>@release.ReleaseDate.ToString("yyyy-MM-dd")</dd>
+
+                        <dt>Locale / Region</dt>
+                        <dd>@release.Locale &middot; @(string.IsNullOrEmpty(release.RegionCode) ? "N/A" : release.RegionCode)</dd>
+
+                        @if (!string.IsNullOrEmpty(release.Asin))
+                        {
+                            <dt>ASIN</dt>
+                            <dd>@release.Asin</dd>
+                        }
+
+                        @if (!string.IsNullOrEmpty(release.Upc))
+                        {
+                            <dt>UPC/EAN</dt>
+                            <dd>@release.Upc</dd>
+                        }
+
+                        @if (!string.IsNullOrEmpty(contribution.ExternalProvider))
+                        {
+                            <dt>External provider</dt>
+                            <dd>@contribution.ExternalProvider (@contribution.ExternalId)</dd>
+                        }
+
+                        <dt>Status</dt>
+                        <dd><span class="badge bg-@StatusBadgeClass">@contribution.Status</span></dd>
+                    </dl>
+                </div>
+            </article>
+        </section>
+        <section class="info-card mb-3">
+            <h2>
+                Disc being added
+                @if (contribution.Status.IsEditableByOwner())
+                {
+                    <a class="fs-6 fw-normal" href="@DetailsUrl" title="Edit disc details">(edit)</a>
+                }
+            </h2>
+            <h3>@disc.Name</h3>
+            <p>@disc.Format | @contents.Count identified @(contents.Count == 1 ? "title" : "titles")</p>
+            <p>Will be added as the last disc. Existing discs and release details will not be changed.</p>
+            @if (!string.IsNullOrEmpty(disc.ExistingDiscPath))
+            {
+                <p>Reuses the existing disc's identification.</p>
+            }
+            <details>
+                <summary>
+                    Disc contents
+                    @if (contribution.Status.IsEditableByOwner() && string.IsNullOrEmpty(disc.ExistingDiscPath))
+                    {
+                        <a href="@IdentifyUrl" title="Edit identification">(edit)</a>
+                    }
+                </summary>
+                <ul>
+                    @foreach (var item in contents)
+                    {
+                        <li>@item</li>
+                    }
+                </ul>
+            </details>
+        </section>
+        @if (contribution.Status.IsEditableByOwner())
+        {
+            @if (validationErrors.Count > 0)
+            {
+                <div class="alert alert-warning" role="alert">
+                    <ul>
+                        @foreach (var message in validationErrors)
+                        {
+                            <li>@message</li>
+                        }
+                    </ul>
+                </div>
+            }
+            <div class="cta-row split">
+                <a class="btn btn-secondary" href="/contribute/my?discard=@ContributionId">Discard</a>
+                <button class="btn btn-primary" @onclick="SubmitAsync" disabled="@(isSubmitting || validationErrors.Count > 0)">Done</button>
+            </div>
+        }
+        else
+        {
+            <a class="btn btn-primary" href="@TargetUrl">Back to release</a>
+        }
+    }
+</div>
