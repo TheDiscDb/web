@@ -15,13 +15,10 @@ public partial class ContributionMutations
     public async Task<UserContribution> CreateExistingReleaseContribution(
         string mediaType, string slug, string releaseSlug,
         ExistingReleaseContributionService service,
-        IConfiguration configuration,
         IContributionHistoryService history,
         UserManager<TheDiscDbUser> userManager,
         CancellationToken cancellationToken)
     {
-        if (!configuration.GetValue<bool>("Contributions:ExistingReleaseEnabled"))
-            throw new InvalidOperationException("Missing-disc contributions are not currently available.");
         var user = principal.Principal ?? throw new AuthenticationException("No user principal available.");
         var userId = userManager.GetUserId(user) ?? throw new AuthenticationException("UserId not found");
         var contribution = await service.CreateAsync(userId, mediaType, slug, releaseSlug, cancellationToken);

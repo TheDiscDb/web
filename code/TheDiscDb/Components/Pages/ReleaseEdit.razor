@@ -1,6 +1,5 @@
 @page "/{type:regex(^(movie|series|boxset)$)}/{slug}/releases/{releaseSlug}/edit"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
-@inject IConfiguration Configuration
 
 <PageTitle>Edit Release - TheDiscDb</PageTitle>
 
@@ -13,7 +12,7 @@ else
     <TheDiscDb.Client.Controls.Breadcrumb Items="[GetRootLink(Item), GetMediaItemLink(Item), GetReleaseLink(Item, Release)]" PrimaryText="Suggest Edit" />
     <h1>Suggest Edits to @Release.FullTitle</h1>
 
-    @if (Type is "movie" or "series" && Configuration.GetValue<bool>("Contributions:ExistingReleaseEnabled"))
+    @if (Type is "movie" or "series")
     {
         <TheDiscDb.Client.Pages.Contribute.MissingDiscStart MediaType="@Type" Slug="@Slug" ReleaseSlug="@ReleaseSlug"
             @rendermode="new InteractiveWebAssemblyRenderMode(prerender: false)" />

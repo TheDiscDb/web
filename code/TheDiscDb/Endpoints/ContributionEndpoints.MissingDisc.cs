@@ -16,10 +16,8 @@ public partial class ContributionEndpoints
 {
     private static async Task<IResult> FindMissingDiscMatches(
         string mediaType, string slug, string releaseSlug, string hash,
-        IConfiguration configuration, ExistingReleaseContributionService service, CancellationToken cancellationToken)
+        ExistingReleaseContributionService service, CancellationToken cancellationToken)
     {
-        if (!configuration.GetValue<bool>("Contributions:ExistingReleaseEnabled"))
-            return TypedResults.BadRequest("Missing-disc contributions are not currently available.");
         if (mediaType is not ("movie" or "series") || !DiscLookupQuery.IsValidDiscHash(hash))
             return TypedResults.BadRequest("Select a movie or TV release and a valid disc scan.");
         try
@@ -33,14 +31,12 @@ public partial class ContributionEndpoints
     }
 
     private async Task<IResult> BeginMissingDisc(
-        MissingDiscIntakeRequest request, IConfiguration configuration, ExistingReleaseContributionService service,
+        MissingDiscIntakeRequest request, ExistingReleaseContributionService service,
         IDbContextFactory<SqlServerDataContext> dbContextFactory, IdEncoder idEncoder,
         UserManager<TheDiscDbUser> userManager, HttpContext httpContext, IStaticAssetStore assetStore,
         IDiscScanComparisonService comparisonService, ILogger<ContributionEndpoints> logger,
         IWebHostEnvironment environment, IContributionHistoryService history, CancellationToken cancellationToken)
     {
-        if (!configuration.GetValue<bool>("Contributions:ExistingReleaseEnabled"))
-            return TypedResults.BadRequest("Missing-disc contributions are not currently available.");
         var userId = userManager.GetUserId(httpContext.User);
         if (string.IsNullOrEmpty(userId)) return TypedResults.Unauthorized();
         if (!DiscLookupQuery.IsValidDiscHash(request.DiscHash))

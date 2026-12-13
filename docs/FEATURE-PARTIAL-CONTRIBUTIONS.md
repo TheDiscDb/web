@@ -31,10 +31,7 @@ work. The flow preserves current disc identities and
 does not create partial markers, badges, a hub, or marker-clearing behavior. The
 remaining partial-state feature described below is still proposed.
 
-Deploy the compatible database migration, importer, and ContributionBuddy publisher before
-setting `Contributions:ExistingReleaseEnabled` to `true`. This rollout switch defaults to
-`false` outside Development and gates entry points and draft creation. Movie/TV entry
-points are on the release edit page. Boxsets are not supported by this flow.
+Movie/TV entry points are on the release edit page. Boxsets are not supported by this flow.
 
 Existing-release destinations live in the optional `UserContributionTargets` table,
 keyed by contribution ID and identified by media type, media slug, and release slug.
