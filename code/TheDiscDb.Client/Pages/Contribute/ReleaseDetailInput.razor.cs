@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using StrawberryShake;
-using Syncfusion.Blazor.Inputs;
 using Syncfusion.Blazor.Notifications;
 using TheDiscDb.Client.Contributions;
 using TheDiscDb.Client.Controls;
@@ -74,12 +73,10 @@ public partial class ReleaseDetailInput : CancellableComponentBase
     private string? externalDataError;
     private bool isLoadingExternalData = true;
     private Guid id = Guid.NewGuid();
-    private string frontImageUploadUrl => $"/api/contribute/images/front/upload/{id}";
-    private string frontImageRemoveUrl => $"/api/contribute/images/front/remove/{id}";
-    private string backImageUploadUrl => $"/api/contribute/images/back/upload/{id}";
-    private string backImageRemoveUrl => $"/api/contribute/images/back/remove/{id}";
-    string frontImagePreviewUrl = "";
-    string backImagePreviewUrl = "";
+    private bool showFrontPreview;
+    private bool showBackPreview;
+    private ReleaseCoverImageInput? frontCoverImage;
+    private ReleaseCoverImageInput? backCoverImage;
     private string? boxsetTitle;
     private string? intakePrefillMessage;
     private string? draftSaveError;
@@ -97,8 +94,6 @@ public partial class ReleaseDetailInput : CancellableComponentBase
     private bool ImportFromAmazonDisabled => this.form?.AsinNotAvailable == true || !AsinRegex.IsMatch(this.request.Asin ?? string.Empty) || IsAmazonImportInProgress;
     private bool IsAmazonImportInProgress = false;
 
-    private SfUploader? frontImageUploader;
-    private SfUploader? backImageUploader;
     SfToast? toast;
 #pragma warning disable IDE0044 // Add readonly modifier
     string? toastContent = "Test";
@@ -209,9 +204,7 @@ public partial class ReleaseDetailInput : CancellableComponentBase
         var saved = await this.DraftStorage.GetAsync<ReleaseDetailDraftState>(
             this.DiscHash,
             this.CancellationToken);
-        if (saved is null
-            || !string.Equals(saved.MediaType, this.request.MediaType, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(saved.ExternalId, this.request.ExternalId, StringComparison.Ordinal))
+        if (saved is null || !saved.BelongsTo(this.request.MediaType, this.request.ExternalId))
         {
             this.savedDraftState = null;
             return;
@@ -225,33 +218,12 @@ public partial class ReleaseDetailInput : CancellableComponentBase
             this.DiscScanDraft = this.DiscScanDraft with { ContributionId = saved.ContributionId };
         }
 
-        if (saved.StorageId != Guid.Empty)
-        {
-            this.id = saved.StorageId;
-            this.request.StorageId = this.id;
-        }
-
-        this.request.Asin = saved.Asin;
+        saved.ApplyTo(this.request);
+        this.id = this.request.StorageId;
         this.form.AsinNotAvailable = saved.AsinNotAvailable;
-        this.request.Upc = saved.Upc;
-        this.request.FrontImageUrl = saved.FrontImageUrl;
-        this.request.BackImageUrl = saved.BackImageUrl;
-        this.request.ReleaseTitle = saved.ReleaseTitle;
-        this.request.ReleaseSlug = saved.ReleaseSlug;
-        this.request.Locale = saved.Locale;
-        this.request.RegionCode = saved.RegionCode;
-        this.request.ReleaseDate = saved.ReleaseDate;
         this.releaseDate = saved.ReleaseDateText;
-
-        if (!string.IsNullOrWhiteSpace(saved.FrontImageUrl))
-        {
-            this.frontImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{this.id}/front.jpg";
-        }
-
-        if (!string.IsNullOrWhiteSpace(saved.BackImageUrl))
-        {
-            this.backImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{this.id}/back.jpg";
-        }
+        this.showFrontPreview = !string.IsNullOrWhiteSpace(saved.FrontImageUrl);
+        this.showBackPreview = !string.IsNullOrWhiteSpace(saved.BackImageUrl);
     }
 
     private async Task PersistReleaseDraftAsync()
@@ -261,24 +233,12 @@ public partial class ReleaseDetailInput : CancellableComponentBase
             return;
         }
 
-        var state = new ReleaseDetailDraftState
-        {
-            MediaType = this.request.MediaType,
-            ExternalId = this.request.ExternalId,
-            StorageId = this.id,
-            Asin = this.request.Asin ?? string.Empty,
-            AsinNotAvailable = this.form.AsinNotAvailable,
-            Upc = this.request.Upc ?? string.Empty,
-            FrontImageUrl = this.request.FrontImageUrl ?? string.Empty,
-            BackImageUrl = this.request.BackImageUrl,
-            ReleaseTitle = this.request.ReleaseTitle ?? string.Empty,
-            ReleaseSlug = this.request.ReleaseSlug ?? string.Empty,
-            Locale = this.request.Locale ?? string.Empty,
-            RegionCode = this.request.RegionCode ?? string.Empty,
-            ReleaseDate = this.request.ReleaseDate,
-            ReleaseDateText = this.releaseDate,
-            ContributionId = this.DiscScanDraft?.ContributionId,
-        };
+        var state = ReleaseDetailDraft.Capture(
+            this.request,
+            this.id,
+            this.form.AsinNotAvailable,
+            this.releaseDate,
+            this.DiscScanDraft?.ContributionId);
 
         await this.DraftStorage.SetAsync(this.DiscHash, state, this.CancellationToken);
         this.savedDraftState = state;
@@ -375,39 +335,11 @@ public partial class ReleaseDetailInput : CancellableComponentBase
                     // without (or after a copy failure) doesn't leave stale URLs in the form.
                     this.request.FrontImageUrl = string.Empty;
                     this.request.BackImageUrl = string.Empty;
-                    this.frontImagePreviewUrl = string.Empty;
-                    this.backImagePreviewUrl = string.Empty;
+                    this.showFrontPreview = false;
+                    this.showBackPreview = false;
 
-                    if (!string.IsNullOrEmpty(boxset.FrontImageUrl))
-                    {
-                        try
-                        {
-                            this.request.FrontImageUrl = await UploadImage(this.id.ToString(), boxset.FrontImageUrl, this.frontImageUploadUrl, "front", this.frontImageUploader) ?? string.Empty;
-                            if (!string.IsNullOrEmpty(this.request.FrontImageUrl))
-                            {
-                                this.frontImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{this.id}/front.jpg";
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            Console.WriteLine($"Failed to copy boxset front image: {ex.Message}");
-                        }
-                    }
-                    if (!string.IsNullOrEmpty(boxset.BackImageUrl))
-                    {
-                        try
-                        {
-                            this.request.BackImageUrl = await UploadImage(this.id.ToString(), boxset.BackImageUrl, this.backImageUploadUrl, "back", this.backImageUploader);
-                            if (!string.IsNullOrEmpty(this.request.BackImageUrl))
-                            {
-                                this.backImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{this.id}/back.jpg";
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            Console.WriteLine($"Failed to copy boxset back image: {ex.Message}");
-                        }
-                    }
+                    await this.TryCopyCoverImageAsync(ReleaseCoverSide.Front, boxset.FrontImageUrl, "boxset");
+                    await this.TryCopyCoverImageAsync(ReleaseCoverSide.Back, boxset.BackImageUrl, "boxset");
                 }
             }
 
@@ -484,49 +416,15 @@ public partial class ReleaseDetailInput : CancellableComponentBase
         }
 
         if (string.IsNullOrWhiteSpace(this.request.FrontImageUrl) &&
-            !string.IsNullOrWhiteSpace(match.FrontImageUrl))
+            await this.TryCopyCoverImageAsync(ReleaseCoverSide.Front, match.FrontImageUrl, "intake"))
         {
-            try
-            {
-                this.request.FrontImageUrl = await UploadImage(
-                    this.id.ToString(),
-                    match.FrontImageUrl,
-                    this.frontImageUploadUrl,
-                    "front",
-                    this.frontImageUploader) ?? string.Empty;
-                if (!string.IsNullOrWhiteSpace(this.request.FrontImageUrl))
-                {
-                    this.frontImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{this.id}/front.jpg";
-                    applied = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Failed to copy intake front image: {ex.Message}");
-            }
+            applied = true;
         }
 
         if (string.IsNullOrWhiteSpace(this.request.BackImageUrl) &&
-            !string.IsNullOrWhiteSpace(match.BackImageUrl))
+            await this.TryCopyCoverImageAsync(ReleaseCoverSide.Back, match.BackImageUrl, "intake"))
         {
-            try
-            {
-                this.request.BackImageUrl = await UploadImage(
-                    this.id.ToString(),
-                    match.BackImageUrl,
-                    this.backImageUploadUrl,
-                    "back",
-                    this.backImageUploader);
-                if (!string.IsNullOrWhiteSpace(this.request.BackImageUrl))
-                {
-                    this.backImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{this.id}/back.jpg";
-                    applied = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Failed to copy intake back image: {ex.Message}");
-            }
+            applied = true;
         }
 
         if (this.slugInput != null && !string.IsNullOrWhiteSpace(this.form.ReleaseSlug))
@@ -942,42 +840,83 @@ public partial class ReleaseDetailInput : CancellableComponentBase
         return slug;
     }
 
-    private async Task FrontImageSelected(SelectedEventArgs args)
+    private async Task OnCoverImageChanged(ReleaseCoverSide side, ReleaseCoverImageChange change)
     {
-        this.request.FrontImageUrl = $"{this.id}/front.jpg";
+        switch (change)
+        {
+            case ReleaseCoverImageChange.Selected:
+                this.SetCoverImageUrl(side, ReleaseCoverImages.StoredPath(this.id, side));
+                break;
+            case ReleaseCoverImageChange.Uploaded:
+                this.SetCoverPreview(side, true);
+                break;
+            case ReleaseCoverImageChange.Removed:
+                this.SetCoverImageUrl(side, string.Empty);
+                this.SetCoverPreview(side, false);
+                break;
+        }
+
         await this.PersistReleaseDraftAsync();
     }
 
-    private async Task FrontImageUploadSuccess(SuccessEventArgs args)
+    private void SetCoverImageUrl(ReleaseCoverSide side, string? value)
     {
-        this.frontImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{this.id}/front.jpg";
-        await this.PersistReleaseDraftAsync();
+        if (side == ReleaseCoverSide.Front)
+        {
+            this.request.FrontImageUrl = value ?? string.Empty;
+        }
+        else
+        {
+            this.request.BackImageUrl = value;
+        }
     }
 
-    private async Task FrontImageRemoved(RemovingEventArgs args)
+    private void SetCoverPreview(ReleaseCoverSide side, bool show)
     {
-        this.request.FrontImageUrl = "";
-        this.frontImagePreviewUrl = "";
-        await this.PersistReleaseDraftAsync();
+        if (side == ReleaseCoverSide.Front)
+        {
+            this.showFrontPreview = show;
+        }
+        else
+        {
+            this.showBackPreview = show;
+        }
     }
 
-    private async Task BackImageSelected(SelectedEventArgs args)
+    /// <summary>
+    /// Copies a remote cover image into this release's temp upload location and shows it in
+    /// the matching upload control. Returns true when the image was stored.
+    /// </summary>
+    private async Task<bool> TryCopyCoverImageAsync(ReleaseCoverSide side, string? remoteUrl, string source)
     {
-        this.request.BackImageUrl = $"{this.id}/back.jpg";
-        await this.PersistReleaseDraftAsync();
-    }
+        if (string.IsNullOrWhiteSpace(remoteUrl))
+        {
+            return false;
+        }
 
-    private async Task BackImageUploadSuccess(SuccessEventArgs args)
-    {
-        this.backImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{this.id}/back.jpg";
-        await this.PersistReleaseDraftAsync();
-    }
+        try
+        {
+            var copied = await ReleaseCoverImages.CopyFromUrlAsync(this.HttpClient, this.id, side, remoteUrl);
+            this.SetCoverImageUrl(side, copied?.StoredPath);
+            if (copied is null)
+            {
+                return false;
+            }
 
-    private async Task BackImageRemoved(RemovingEventArgs args)
-    {
-        this.request.BackImageUrl = "";
-        this.backImagePreviewUrl = "";
-        await this.PersistReleaseDraftAsync();
+            var input = side == ReleaseCoverSide.Front ? this.frontCoverImage : this.backCoverImage;
+            if (input != null)
+            {
+                await input.ShowUploadedFileAsync(copied.File);
+            }
+
+            this.SetCoverPreview(side, true);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Failed to copy {source} {ReleaseCoverImages.Name(side)} image: {ex.Message}");
+            return false;
+        }
     }
 
     private async Task ImportFromAmazon(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
@@ -1022,31 +961,8 @@ public partial class ReleaseDetailInput : CancellableComponentBase
                 }
             }
 
-            if (!string.IsNullOrEmpty(details.FrontImageUrl))
-            {
-                try
-                {
-                    request.FrontImageUrl = await UploadImage(this.id.ToString(), details.FrontImageUrl, this.frontImageUploadUrl, "front", frontImageUploader) ?? string.Empty;
-                    this.frontImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{id}/front.jpg";
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Failed to upload front image: {ex.Message}");
-                }
-            }
-
-            if (!string.IsNullOrEmpty(details.BackImageUrl))
-            {
-                try
-                {
-                    request.BackImageUrl = await UploadImage(this.id.ToString(), details.BackImageUrl, this.backImageUploadUrl, "back", backImageUploader);
-                    this.backImagePreviewUrl = $"/api/contribute/images/Contributions/releaseImages/{id}/back.jpg";
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Failed to upload back image: {ex.Message}");
-                }
-            }
+            await this.TryCopyCoverImageAsync(ReleaseCoverSide.Front, details.FrontImageUrl, "Amazon");
+            await this.TryCopyCoverImageAsync(ReleaseCoverSide.Back, details.BackImageUrl, "Amazon");
         }
         catch (Exception ex)
         {
@@ -1058,81 +974,6 @@ public partial class ReleaseDetailInput : CancellableComponentBase
         {
             IsAmazonImportInProgress = false;
             await this.PersistReleaseDraftSafelyAsync();
-        }
-    }
-
-    private async Task<string?> UploadImage(string id, string url, string uploadUrl, string name, SfUploader? uploader)
-    {
-        using var downloadResponse = await this.HttpClient.GetAsync(url);
-        downloadResponse.EnsureSuccessStatusCode();
-        var data = await downloadResponse.Content.ReadAsByteArrayAsync();
-        var contentType = downloadResponse.Content.Headers.ContentType?.MediaType ?? "image/jpeg";
-        var extension = contentType.ToLowerInvariant() switch
-        {
-            "image/png" => ".png",
-            "image/webp" => ".webp",
-            _ => ".jpg",
-        };
-        var fileName = $"{name}{extension}";
-        var imageContent = new ByteArrayContent(data);
-        imageContent.Headers.ContentType =
-            System.Net.Http.Headers.MediaTypeHeaderValue.Parse(contentType);
-        var content = new MultipartFormDataContent
-        {
-            { imageContent, name, fileName }
-        };
-
-        var uploadResponse = await this.HttpClient.PostAsync(uploadUrl, content);
-        if (uploadResponse != null && uploadResponse.IsSuccessStatusCode)
-        {
-            if (uploader != null)
-            {
-                await uploader.CreateFileList(
-                [
-                    new Syncfusion.Blazor.Inputs.FileInfo
-                    {
-                        Id = id,
-                        Name = fileName,
-                        Size = data.Length,
-                        Type = contentType,
-                        StatusCode = "Uploaded",
-                        Status = "File uploaded successfully",
-                        LastModifiedDate = DateTime.UtcNow
-                    }
-                ]);
-            }
-
-            return $"{this.id}/{name}.jpg";
-        }
-        else
-        {
-            Console.WriteLine("Failed to upload image " + uploadResponse?.StatusCode);
-        }
-
-        return null;
-    }
-
-    private async Task BeforeFrontImageRemove(BeforeRemoveEventArgs args)
-    {
-        if (frontImageUploader != null)
-        {
-            await frontImageUploader.ClearAllAsync();
-            await this.HttpClient.PostAsync(this.frontImageRemoveUrl, null);
-            this.request.FrontImageUrl = "";
-            this.frontImagePreviewUrl = "";
-            await this.PersistReleaseDraftAsync();
-        }
-    }
-
-    private async Task BeforeBackImageRemove(BeforeRemoveEventArgs args)
-    {
-        if (backImageUploader != null)
-        {
-            await backImageUploader.ClearAllAsync();
-            await this.HttpClient.PostAsync(this.backImageRemoveUrl, null);
-            this.request.BackImageUrl = null;
-            this.backImagePreviewUrl = "";
-            await this.PersistReleaseDraftAsync();
         }
     }
 
