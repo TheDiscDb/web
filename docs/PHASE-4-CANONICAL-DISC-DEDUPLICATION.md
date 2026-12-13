@@ -10,10 +10,10 @@
 >   (creates `ReleaseDiscs`, adds unique `(Format, ContentHash)` index, collapses
 >   duplicate discs, re-points `Titles.DiscId`, drops `ReleaseId/Name/Slug/Index`
 >   from `Disc`).
-> - Import-time dedup: `DataImporter.ToReleaseDisc` resolves an existing canonical disc by
->   `Format + ContentHash` (`code/TheDiscDb.Data.Import/DataImporter.cs`).
+> - Import-time dedup: `DatabaseImportMiddleware.CanonicalizeReleaseDiscs` resolves an existing canonical disc by
+>   `Format + ContentHash` (`code/TheDiscDb.Data.Import/Pipeline/DatabaseImportMiddleware.cs`).
 > - `data/` repo `disc*.ref` resolution: `DiscReferenceFile` +
->   `LoadDiscFromBundleFile` / `ResolveReferencedReleasePath`.
+>   `LoadDiscFromBundleFile` / `ResolveReferencedReleasePath` in `DataImportItemFactory`.
 > - GraphQL: `ReleaseDisc` input model (tracks/chapters/titles navigation) +
 >   `ReleaseDiscProjectionTypeInterceptor`.
 
@@ -25,7 +25,7 @@ format are shipped; this is not a pending rebuild project.
 
 ## Current implementation (source reviewed 2026-10-29)
 
-- [`DataImporter.ToReleaseDisc`](../code/TheDiscDb.Data.Import/DataImporter.cs)
+- [`DatabaseImportMiddleware.CanonicalizeReleaseDiscs`](../code/TheDiscDb.Data.Import/Pipeline/DatabaseImportMiddleware.cs)
   resolves a canonical row by the existing **format + content hash** when both
   are supplied. The hash is the legacy size-based **MD5**, not a SHA-256 digest
   of serialized tracks/chapters. The newer inventory fingerprint is a separate
@@ -355,7 +355,7 @@ When a user finishes a copied-disc contribution, import just sets `DiscId` inste
 
 > **As shipped (deviation from the sketch above):** `UserContributionDisc` does *not*
 > store an `int? DiscId`. It carries `ContentHash` + `Format` (plus `ExistingDiscPath`),
-> and the canonical `Disc` is resolved at import time by `DataImporter.ToReleaseDisc`.
+> and the canonical `Disc` is resolved at import time by `DatabaseImportMiddleware.CanonicalizeReleaseDiscs`.
 > This keeps contributions free of unstable database `int` IDs and reuses the same
 > hash-based dedup path as the importer.
 
