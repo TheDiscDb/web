@@ -127,8 +127,8 @@ build):
   a new one; it flows through the normal contribution **review/import**. (Owns the
   missing-disc addition part of the edit-suggestion backlog, not arbitrary disc removal.)
   This retargeting is now available independently through **Add Missing Disc** on movie/TV
-  release edit pages. Existing discs are read-only; release-local ordering and
-  source metadata preserve existing filenames, URLs, and shared references. Standard
+  release edit pages. Existing discs are read-only; additions use the next release-local
+  index without renumbering existing discs or changing their filenames, URLs, and shared references. Standard
   contribution review and trusted-contributor rules apply.
 - **Partial / empty disc → existing suggested-edit flow**: contributors already can add/edit disc
   items via edit suggestions; approving those fills in the identification.

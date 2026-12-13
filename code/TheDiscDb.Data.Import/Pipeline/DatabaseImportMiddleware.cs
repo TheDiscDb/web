@@ -249,14 +249,14 @@ namespace TheDiscDb.Data.Import.Pipeline
                     throw new InvalidOperationException("The generated files or a referenced source changed after publication preflight.");
                 }
                 var newDiscs = incoming.Discs.Where(disc => !expected.Any(old => string.Equals(old.Slug, DiscKey(disc), StringComparison.OrdinalIgnoreCase))).ToArray();
+                int nextIndex = checked(expected.Select(disc => disc.Index).DefaultIfEmpty(0).Max() + 1);
                 if (expected.Select(disc => disc.Slug).Distinct(StringComparer.OrdinalIgnoreCase).Count() != expected.Length
                     || final.Select(disc => disc.Slug).Distinct(StringComparer.OrdinalIgnoreCase).Count() != final.Length
-                    || !expected.Select(disc => disc.Slug).SequenceEqual(
-                        final.Where(disc => expected.Any(old => string.Equals(old.Slug, disc.Slug, StringComparison.OrdinalIgnoreCase))).Select(disc => disc.Slug), StringComparer.OrdinalIgnoreCase)
-                    || expected.Any(old => !final.Any(disc => string.Equals(old.Slug, disc.Slug, StringComparison.OrdinalIgnoreCase)
-                        && string.Equals(old.ContentHash, disc.ContentHash, StringComparison.OrdinalIgnoreCase))))
+                    || newDiscs.Length == 0
+                    || !SameSnapshot(expected, final.Take(expected.Length).ToArray())
+                    || final.Skip(expected.Length).Where((disc, index) => disc.Index != checked(nextIndex + index)).Any())
                 {
-                    throw new InvalidOperationException("An existing-release addition may not remove, reorder, or replace published discs.");
+                    throw new InvalidOperationException("An existing-release addition must append new discs without changing published discs.");
                 }
                 if (!SameSnapshot(actual, expected) && !(addition.AllowReplay && ownsPublication && SameSnapshot(actual, final)))
                 {
@@ -264,13 +264,6 @@ namespace TheDiscDb.Data.Import.Pipeline
                 }
                 if (!SameSnapshot(actual, final))
                 {
-                    foreach (var old in stored.Discs)
-                    {
-                        string key = DiscKey(old);
-                        var placement = final.Single(disc => string.Equals(disc.Slug, key, StringComparison.OrdinalIgnoreCase));
-                        old.Slug = key;
-                        old.Index = placement.Index;
-                    }
                     foreach (var disc in newDiscs)
                     {
                         if (disc.Disc == null || string.IsNullOrWhiteSpace(disc.Slug)

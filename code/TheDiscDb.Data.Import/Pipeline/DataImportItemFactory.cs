@@ -178,7 +178,6 @@ public class DataImportItemFactory
                                 }
                             }
                         }
-                        ApplyDiscOrder(release.Discs, releaseFile.DiscOrder);
                     }
                 }
 
@@ -290,41 +289,9 @@ public class DataImportItemFactory
         return baseDirectory;
     }
 
-    public static void ApplyDiscOrder(ICollection<ReleaseDisc> discs, IList<string>? order)
-    {
-        if (order == null)
-        {
-            return;
-        }
-
-        var keyedDiscs = discs.Select(d => new
-        {
-            Disc = d,
-            Key = string.IsNullOrEmpty(d.Slug) ? d.Index.ToString(System.Globalization.CultureInfo.InvariantCulture) : d.Slug
-        }).ToArray();
-        if (order.Count != discs.Count
-            || order.Any(string.IsNullOrWhiteSpace)
-            || order.Distinct(StringComparer.OrdinalIgnoreCase).Count() != order.Count
-            || keyedDiscs.Select(d => d.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count() != discs.Count
-            || order.Any(key => !keyedDiscs.Any(d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase))))
-        {
-            throw new InvalidOperationException("DiscOrder must contain every release-local disc key exactly once.");
-        }
-
-        for (int i = 0; i < order.Count; i++)
-        {
-            var keyed = keyedDiscs.Single(d => string.Equals(d.Key, order[i], StringComparison.OrdinalIgnoreCase));
-            keyed.Disc.Slug = keyed.Key;
-            keyed.Disc.Index = i + 1;
-        }
-    }
-
     public async Task<IReadOnlyList<ReleaseDisc>> ReadPublishedDiscs(string directory, string dataRoot, CancellationToken cancellationToken = default)
     {
         List<ReleaseDisc> result = [];
-        var json = await this.fileSystem.File.ReadAllText(this.fileSystem.Path.Combine(directory, ReleaseFile.Filename), cancellationToken);
-        var file = JsonSerializer.Deserialize<ReleaseFile>(json, DataImporter.JsonOptions)
-            ?? throw new InvalidOperationException("Invalid release file.");
         foreach (var path in await this.fileSystem.Directory.GetFiles(directory, "disc*.*", cancellationToken))
         {
             if (this.IsDiscBundleFile(path))
@@ -334,7 +301,6 @@ public class DataImportItemFactory
                 result.Add(disc);
             }
         }
-        ApplyDiscOrder(result, file.DiscOrder);
         return result.OrderBy(d => d.Index).ToArray();
     }
 
