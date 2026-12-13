@@ -156,7 +156,7 @@ public class DataImportItemFactoryTests
     [Arguments("disc01.ref", false)]
     public async Task IsOpticalDiscManifestFile_RecognizesOnlyManifests(string fileName, bool expected)
     {
-        var result = TheDiscDb.Data.Import.DataImporter.IsOpticalDiscManifestFile(fileName);
+        var result = DataImportItemFactory.IsOpticalDiscManifestFile(fileName);
 
         await Assert.That(result).IsEqualTo(expected);
     }

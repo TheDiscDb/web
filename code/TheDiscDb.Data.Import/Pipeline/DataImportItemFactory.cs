@@ -68,7 +68,7 @@ public class DataImportItemFactory
             if (await this.fileSystem.File.Exists(metaDataFile, cancellationToken))
             {
                 string json = await this.fileSystem.File.ReadAllText(metaDataFile, cancellationToken);
-                var metadata = JsonSerializer.Deserialize<MetadataFile>(json, DataImporter.JsonOptions);
+                var metadata = JsonSerializer.Deserialize<MetadataFile>(json, ImportJson.Options);
                 var imdbFilePath = this.fileSystem.Path.Combine(inputDirectory, "imdb.json");
                 TitleData imdbTitle = null;
 
@@ -78,14 +78,14 @@ public class DataImportItemFactory
                     metadata.DateAdded = metadata.ReleaseDate;
 
                     // re-save the metadata file
-                    json = JsonSerializer.Serialize(metadata, DataImporter.JsonOptions);
+                    json = JsonSerializer.Serialize(metadata, ImportJson.Options);
                     await this.fileSystem.File.WriteAllText(metaDataFile, json, cancellationToken);
                 }
 
                 if (await this.fileSystem.File.Exists(imdbFilePath, cancellationToken))
                 {
                     json = await this.fileSystem.File.ReadAllText(imdbFilePath, cancellationToken);
-                    imdbTitle = JsonSerializer.Deserialize<TitleData>(json, DataImporter.JsonOptions);
+                    imdbTitle = JsonSerializer.Deserialize<TitleData>(json, ImportJson.Options);
                 }
 
                 TmdbMetadata tmdbData = null;
@@ -132,7 +132,7 @@ public class DataImportItemFactory
                     if (await this.fileSystem.File.Exists(releaseFilePath, cancellationToken))
                     {
                         json = await this.fileSystem.File.ReadAllText(releaseFilePath, cancellationToken);
-                        var releaseFile = JsonSerializer.Deserialize<ReleaseFile>(json, DataImporter.JsonOptions);
+                        var releaseFile = JsonSerializer.Deserialize<ReleaseFile>(json, ImportJson.Options);
                         if (releaseScope != null && !string.Equals(releaseFile?.Slug, releaseScope.ReleaseSlug, StringComparison.OrdinalIgnoreCase))
                         {
                             throw new InvalidOperationException($"Release identity changed while importing '{releaseFolder}'.");
@@ -144,7 +144,7 @@ public class DataImportItemFactory
                             releaseFile.DateAdded = releaseFile.ReleaseDate;
 
                             // re-save the release file
-                            json = JsonSerializer.Serialize(releaseFile, DataImporter.JsonOptions);
+                            json = JsonSerializer.Serialize(releaseFile, ImportJson.Options);
                             await this.fileSystem.File.WriteAllText(releaseFilePath, json, cancellationToken);
                         }
 
@@ -206,7 +206,7 @@ public class DataImportItemFactory
             if (await this.fileSystem.File.Exists(boxsetFile, cancellationToken))
             {
                 string json = await this.fileSystem.File.ReadAllText(boxsetFile, cancellationToken);
-                var file = JsonSerializer.Deserialize<BoxSetReleaseFile>(json, DataImporter.JsonOptions);
+                var file = JsonSerializer.Deserialize<BoxSetReleaseFile>(json, ImportJson.Options);
 
                 boxset = new Boxset
                 {
@@ -347,7 +347,7 @@ public class DataImportItemFactory
                 if (await this.fileSystem.File.Exists(metaDataFile, cancellationToken))
                 {
                     string json = await this.fileSystem.File.ReadAllText(metaDataFile, cancellationToken);
-                    var metadata = JsonSerializer.Deserialize<MetadataFile>(json, DataImporter.JsonOptions);
+                    var metadata = JsonSerializer.Deserialize<MetadataFile>(json, ImportJson.Options);
                     if (!string.IsNullOrEmpty(metadata.Slug) && metadata.Slug.Equals(disc.TitleSlug, StringComparison.OrdinalIgnoreCase))
                     {
                         await foreach (var releaseDirectory in this.fileSystem.Directory.EnumerateDirectories(mediaItemDirectory, cancellationToken))
@@ -359,7 +359,7 @@ public class DataImportItemFactory
                             }
 
                             var releaseJson = await this.fileSystem.File.ReadAllText(releaseFilePath, cancellationToken);
-                            var release = JsonSerializer.Deserialize<ReleaseFile>(releaseJson, DataImporter.JsonOptions);
+                            var release = JsonSerializer.Deserialize<ReleaseFile>(releaseJson, ImportJson.Options);
                             if (!string.Equals(release?.Slug, file.Slug, StringComparison.OrdinalIgnoreCase))
                             {
                                 continue;
@@ -493,6 +493,13 @@ public class DataImportItemFactory
         instance.Writers = metadata.Writers;
     }
 
+    /// <summary>
+    /// A release folder can hold a disc's Optical Disc Manifest (<c>discNN.odm.json</c>) next to
+    /// its disc file (<c>discNN.json</c>). The manifest is a source file, not a disc bundle.
+    /// </summary>
+    public static bool IsOpticalDiscManifestFile(string fileName)
+        => fileName.EndsWith(".odm.json", StringComparison.OrdinalIgnoreCase);
+
     public static bool HasInvalidChars(string slug)
     {
         if (string.IsNullOrEmpty(slug))
@@ -542,7 +549,7 @@ public class DataImportItemFactory
     {
         string fileName = this.fileSystem.Path.GetFileName(path);
         if (!fileName.StartsWith("disc", StringComparison.OrdinalIgnoreCase)
-            || DataImporter.IsOpticalDiscManifestFile(fileName))
+            || IsOpticalDiscManifestFile(fileName))
         {
             return false;
         }
@@ -558,7 +565,7 @@ public class DataImportItemFactory
         if (extension.Equals(".json", StringComparison.OrdinalIgnoreCase))
         {
             var json = await this.fileSystem.File.ReadAllText(path, cancellationToken);
-            return JsonSerializer.Deserialize<Disc>(json, DataImporter.JsonOptions);
+            return JsonSerializer.Deserialize<Disc>(json, ImportJson.Options);
         }
 
         if (!extension.Equals(".ref", StringComparison.OrdinalIgnoreCase))
@@ -567,7 +574,7 @@ public class DataImportItemFactory
         }
 
         var refJson = await this.fileSystem.File.ReadAllText(path, cancellationToken);
-        var reference = JsonSerializer.Deserialize<DiscReferenceFile>(refJson, DataImporter.JsonOptions);
+        var reference = JsonSerializer.Deserialize<DiscReferenceFile>(refJson, ImportJson.Options);
         if (reference == null || string.IsNullOrWhiteSpace(reference.ReleasePath) || string.IsNullOrWhiteSpace(reference.Disc))
         {
             throw new InvalidOperationException($"Invalid disc reference file '{path}'. Expected releasePath and disc.");
@@ -581,7 +588,7 @@ public class DataImportItemFactory
         }
 
         var referencedJson = await this.fileSystem.File.ReadAllText(referencedDiscPath, cancellationToken);
-        var referencedDisc = JsonSerializer.Deserialize<Disc>(referencedJson, DataImporter.JsonOptions);
+        var referencedDisc = JsonSerializer.Deserialize<Disc>(referencedJson, ImportJson.Options);
         if (referencedDisc is not null)
         {
             ApplyReferenceOverrides(referencedDisc, reference);
@@ -639,7 +646,7 @@ public class DataImportItemFactory
         if (this.fileSystem.Path.GetExtension(path).Equals(".ref", StringComparison.OrdinalIgnoreCase))
         {
             var reference = JsonSerializer.Deserialize<DiscReferenceFile>(
-                await this.fileSystem.File.ReadAllText(path, cancellationToken), DataImporter.JsonOptions)!;
+                await this.fileSystem.File.ReadAllText(path, cancellationToken), ImportJson.Options)!;
             link.Slug = reference.Slug ?? link.Slug;
             link.Index = reference.Index ?? link.Index;
         }

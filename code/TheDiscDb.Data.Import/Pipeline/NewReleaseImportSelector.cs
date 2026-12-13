@@ -34,9 +34,9 @@ public sealed class NewReleaseImportSelector
         string parentDirectory = this.fileSystem.Path.GetDirectoryName(directory);
         string metadataPath = this.fileSystem.Path.Combine(parentDirectory, MetadataFile.Filename);
         var metadata = JsonSerializer.Deserialize<MetadataFile>(
-            await this.fileSystem.File.ReadAllText(metadataPath, cancellationToken), DataImporter.JsonOptions);
+            await this.fileSystem.File.ReadAllText(metadataPath, cancellationToken), ImportJson.Options);
         var release = JsonSerializer.Deserialize<ReleaseFile>(
-            await this.fileSystem.File.ReadAllText(releasePath, cancellationToken), DataImporter.JsonOptions);
+            await this.fileSystem.File.ReadAllText(releasePath, cancellationToken), ImportJson.Options);
         if (string.IsNullOrWhiteSpace(metadata?.Slug) || string.IsNullOrWhiteSpace(release?.Slug))
         {
             throw new InvalidDataException($"Parent metadata and release slugs are required to import '{directory}'.");

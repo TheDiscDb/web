@@ -15,8 +15,8 @@ that were deferred out of Phase 4.
 
 Relevant existing entry points:
 - Entities: `Disc`, `ReleaseDisc`, `Track`, `Chapter` (`code/TheDiscDb.Core/InputModels/`).
-- Canonical resolution on import: `DataImporter.ToReleaseDisc`
-  (`code/TheDiscDb.Data.Import/DataImporter.cs`).
+- Canonical resolution on import: `DatabaseImportMiddleware.CanonicalizeReleaseDiscs`
+  (`code/TheDiscDb.Data.Import/Pipeline/DatabaseImportMiddleware.cs`).
 - Contribution disc hashing/upload: `UserContributionDisc`
   (`code/TheDiscDb.Data/Models/UserContributionDisc.cs`), `DiscHash`
   (`code/TheDiscDb/GraphQL/Contribute/Models/DiscHash.cs`).
