@@ -14,17 +14,14 @@
 
         public static TrackInformationLogLine Parse(string line)
         {
-            int openQuote = line.IndexOf('"');
-            string codePart = line.Substring(6, openQuote - 6);
-            string messagePart = line.Substring(openQuote + 1, line.Length - (openQuote + 2));
-            string[] parts = codePart.Split(',');
+            var fields = ReadFields(line, "TINFO");
 
             return new TrackInformationLogLine
             {
-                Index = TryParseInt(0, parts),
-                Code = TryParseInt(1, parts),
-                SubCode = TryParseInt(2, parts),
-                Message = messagePart,
+                Index = fields.TryParseInt(),
+                Code = fields.TryParseInt(),
+                SubCode = fields.TryParseInt(),
+                Message = fields.GetString(),
                 OriginalLine = line
             };
         }

@@ -17,17 +17,18 @@
 
         public static DriveScanLogLine Parse(string line)
         {
-            string[] parts = line.Substring(3).Split(',');
+            var fields = ReadFields(line, "DRV");
 
             return new DriveScanLogLine
             {
-                Index = TryParseInt(0, parts),
-                Visible = TryParseBoolean(1, parts),
-                Enabled = TryParseBoolean(2, parts),
-                Flags = GetString(3, parts),
-                DriveName = GetString(4, parts),
-                DiscName = GetString(5, parts),
-                DriveLetter = GetString(6, parts)
+                Index = fields.TryParseInt(),
+                Visible = fields.TryParseBoolean(),
+                Enabled = fields.TryParseBoolean(),
+                Flags = fields.GetString(),
+                DriveName = fields.GetString(),
+                DiscName = fields.GetString(),
+                DriveLetter = fields.GetString(),
+                OriginalLine = line
             };
         }
     }

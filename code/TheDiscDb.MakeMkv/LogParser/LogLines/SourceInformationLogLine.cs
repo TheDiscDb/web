@@ -13,13 +13,13 @@
 
         public static SourceInformationLogLine Parse(string line)
         {
-            string[] parts = line.Substring(6).Split(',');
+            var fields = ReadFields(line, "CINFO");
 
             return new SourceInformationLogLine
             {
-                Code = TryParseInt(0, parts),
-                SubCode = TryParseInt(1, parts),
-                Message = GetString(2, parts),
+                Code = fields.TryParseInt(),
+                SubCode = fields.TryParseInt(),
+                Message = fields.GetString(),
                 OriginalLine = line
             };
         }
