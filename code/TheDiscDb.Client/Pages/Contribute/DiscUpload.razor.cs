@@ -73,8 +73,9 @@ public partial class DiscUpload : CancellableComponentBase
 
     private string GetMakeMkvPath() => "C:\\Program Files (x86)\\MakeMKV\\makemkvcon64.exe";
 
-    private Timer? startSpinnerTimer;
-    private Timer? pollUploadedTimer;
+    private CancellationTokenSource? pollCts;
+    private TimeSpan spinnerDelay = TimeSpan.FromSeconds(4);
+    private TimeSpan pollInterval = TimeSpan.FromSeconds(2);
 
     private bool showSpinner;
     private string? uploadError;
@@ -97,7 +98,7 @@ public partial class DiscUpload : CancellableComponentBase
             this.selectedIndex = 0;
         }
 
-        this.startSpinnerTimer = new Timer(SpinnerTimerTick!, null, 4000, Timeout.Infinite);
+        StartPolling();
 
         var response = await this.ContributionClient.DiscUploadPageData.ExecuteAsync(this.ContributionId ?? string.Empty, this.CancellationToken);
         if (response != null && response.IsSuccessResult())
@@ -106,41 +107,47 @@ public partial class DiscUpload : CancellableComponentBase
         }
     }
 
-    private void SpinnerTimerTick(object state)
+    private void StartPolling()
     {
-        this.showSpinner = true;
-        this.startSpinnerTimer?.Dispose();
-        InvokeAsync(StateHasChanged);
-
-        this.pollUploadedTimer = new Timer(PollTimerTick!, null, 0, 2000);
+        StopPolling();
+        this.pollCts = CancellationTokenSource.CreateLinkedTokenSource(this.CancellationToken);
+        _ = PollUploadStatusAsync(this.pollCts.Token);
     }
 
-    private void PollTimerTick(object state)
+    private void StopPolling()
     {
-        var input = new DiscUploadStatusInput
+        this.pollCts?.Cancel();
+        this.pollCts?.Dispose();
+        this.pollCts = null;
+    }
+
+    // Waits for the log to arrive from wherever the user ran the command, one request at a time.
+    private async Task PollUploadStatusAsync(CancellationToken cancellationToken)
+    {
+        try
         {
-            DiscId = this.DiscId ?? string.Empty
-        };
+            await Task.Delay(this.spinnerDelay, cancellationToken);
+            this.showSpinner = true;
+            await InvokeAsync(StateHasChanged);
 
-        this.ContributionClient.GetDiscUploadStatus.ExecuteAsync(input, this.CancellationToken).ContinueWith(t =>
-        {
-            if (t == null || t.IsFaulted)
+            var input = new DiscUploadStatusInput { DiscId = this.DiscId ?? string.Empty };
+            using var timer = new PeriodicTimer(this.pollInterval);
+            do
             {
-                return;
-            }
-
-            var status = t.Result?.Data?.DiscUploadStatus?.DiscUploadStatus;
-            if (status == null)
-            {
-                return;
-            }
-
-            if (status.LogsUploaded)
-            {
-                InvokeAsync(() =>
+                IGetDiscUploadStatus_DiscUploadStatus_DiscUploadStatus? uploadStatus = null;
+                try
                 {
-                    this.pollUploadedTimer?.Dispose();
-                    if (!IsDefaultMode && !status.ManifestUploaded)
+                    var result = await this.ContributionClient.GetDiscUploadStatus.ExecuteAsync(input, cancellationToken);
+                    uploadStatus = result.Data?.DiscUploadStatus?.DiscUploadStatus;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    Console.WriteLine(ex.Message);
+                }
+
+                if (uploadStatus?.LogsUploaded == true)
+                {
+                    if (!IsDefaultMode && !uploadStatus.ManifestUploaded)
                     {
                         NavigateToScanOffer();
                     }
@@ -148,19 +155,22 @@ public partial class DiscUpload : CancellableComponentBase
                     {
                         NavigateToIdentify();
                     }
-                });
-            }
-            else if (!string.IsNullOrEmpty(status.LogUploadError))
-            {
-                InvokeAsync(() =>
+                    return;
+                }
+
+                if (!string.IsNullOrEmpty(uploadStatus?.LogUploadError))
                 {
-                    this.pollUploadedTimer?.Dispose();
-                    this.uploadError = status.LogUploadError;
+                    this.uploadError = uploadStatus.LogUploadError;
                     this.showSpinner = false;
-                    StateHasChanged();
-                });
+                    await InvokeAsync(StateHasChanged);
+                    return;
+                }
             }
-        });
+            while (await timer.WaitForNextTickAsync(cancellationToken));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
     }
 
     private async Task CopyTextToClipboard()
@@ -304,12 +314,16 @@ public partial class DiscUpload : CancellableComponentBase
     {
         this.uploadError = null;
         this.showSpinner = false;
-        this.pollUploadedTimer?.Dispose();
-        this.pollUploadedTimer = null;
-        this.startSpinnerTimer?.Dispose();
+        StopPolling();
 
         await HttpClient.DeleteAsync(GetClearErrorUri(), this.CancellationToken);
 
-        this.startSpinnerTimer = new Timer(SpinnerTimerTick!, null, 4000, Timeout.Infinite);
+        StartPolling();
+    }
+
+    public override void Dispose()
+    {
+        StopPolling();
+        base.Dispose();
     }
 }
