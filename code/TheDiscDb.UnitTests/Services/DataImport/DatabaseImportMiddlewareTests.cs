@@ -171,6 +171,20 @@ public class DatabaseImportMiddlewareTests
         await Assert.That(exception!.Message).Contains("different canonical disc");
     }
 
+    [Test]
+    public async Task Process_AfterDisposeAsync_CreatesNewContext()
+    {
+        var factory = new InMemoryContextFactory();
+        await using var middleware = CreateMiddleware(factory);
+        await middleware.Process(CreateItem("first-movie", "first-disc-id", "first-hash"), default);
+
+        await middleware.DisposeAsync();
+        await middleware.Process(CreateItem("second-movie", "second-disc-id", "second-hash"), default);
+
+        await using var database = factory.CreateDbContext();
+        await Assert.That(await database.MediaItems.CountAsync()).IsEqualTo(2);
+    }
+
     private static DatabaseImportMiddleware CreateMiddleware(IDbContextFactory<SqlServerDataContext> factory)
     {
         var titleHandler = new TitleItemHandler(new TrackItemHandler(), new DiscItemReferenceItemHandler());

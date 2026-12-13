@@ -91,28 +91,22 @@ public class DataSeeder
             .Use(this.groupImportMiddleware)
             .Build();
 
-        try
+        // The middlewares are DI-owned singletons reused by every SeedItems call, so the pipeline is not disposed here.
+        foreach (var itemPath in items)
         {
-            foreach (var itemPath in items)
+            this.logger.LogInformation("Importing {Path}", itemPath);
+            try
             {
-                this.logger.LogInformation("Importing {Path}", itemPath);
-                try
+                var importItems = await this.itemFactory.FindMediaItemsToProcess(itemPath, cancellationToken);
+                foreach (var importItem in importItems)
                 {
-                    var importItems = await this.itemFactory.FindMediaItemsToProcess(itemPath, cancellationToken);
-                    foreach (var importItem in importItems)
-                    {
-                        await pipeline.ProcessItem(importItem, cancellationToken);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    this.logger.LogError(ex, "Unable to import {Path}", itemPath);
+                    await pipeline.ProcessItem(importItem, cancellationToken);
                 }
             }
-        }
-        finally
-        {
-            await pipeline.DisposeAsync();
+            catch (Exception ex)
+            {
+                this.logger.LogError(ex, "Unable to import {Path}", itemPath);
+            }
         }
     }
 

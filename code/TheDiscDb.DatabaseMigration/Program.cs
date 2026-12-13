@@ -1,9 +1,7 @@
 using Fantastic.FileSystem;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using TheDiscDb.Data.Import;
-using TheDiscDb.Data.Import.Pipeline;
 using TheDiscDb.DatabaseMigration;
 using TheDiscDb.Web.Data;
 
@@ -21,14 +19,17 @@ builder.Services.AddHostedService<Worker>();
 builder.Services.AddOpenTelemetry()
     .WithTracing(tracing => tracing.AddSource(Worker.ActivitySourceName));
 
-builder.AddSqlServerDbContext<SqlServerDataContext>("thediscdb", configureDbContextOptions: options =>
+// Import middlewares are singletons that create their own contexts from the factory;
+// Identity and the Worker use the scoped context.
+builder.Services.AddPooledDbContextFactory<SqlServerDataContext>(options =>
 {
-    options.UseSqlServer(x =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("thediscdb"), x =>
     {
         x.MigrationsAssembly("TheDiscDb.DatabaseMigration");
     });
 });
-builder.Services.AddScoped<IDbContextFactory<SqlServerDataContext>, SingletonDbContextFactory>();
+builder.EnrichSqlServerDbContext<SqlServerDataContext>();
+builder.Services.AddScoped<SqlServerDataContext>(p => p.GetRequiredService<IDbContextFactory<SqlServerDataContext>>().CreateDbContext());
 
 builder.Services.AddIdentity<TheDiscDbUser, IdentityRole>()
     .AddEntityFrameworkStores<SqlServerDataContext>()
@@ -43,12 +44,6 @@ builder.Services.AddSingleton<IFileSystem, PhysicalFileSystem>();
 
 builder.Services.Configure<DataImporterOptions>(builder.Configuration.GetSection("DataImporter"));
 builder.Services.AddImportPipeline(includeSearchIndex: false);
-
-// These pipeline services depend on scoped IDbContextFactory or UserManager.
-// Override their lifetime to scoped for this host.
-builder.Services.Replace(ServiceDescriptor.Scoped<NewReleaseImportSelector, NewReleaseImportSelector>());
-builder.Services.Replace(ServiceDescriptor.Scoped<DatabaseImportMiddleware, DatabaseImportMiddleware>());
-builder.Services.Replace(ServiceDescriptor.Scoped<GroupImportMiddleware, GroupImportMiddleware>());
 
 builder.Services.Configure<DatabaseMigrationOptions>(builder.Configuration.GetSection("DatabaseMigration"));
 builder.Services.AddScoped<DataSeeder>();
