@@ -15,15 +15,15 @@
 
         public static SegmentInformationLogLine Parse(string line)
         {
-            string[] parts = line.Substring(5).Split(',');
+            var fields = ReadFields(line, "SINFO");
 
             return new SegmentInformationLogLine
             {
-                TrackIndex = TryParseInt(0, parts),
-                SegmentIndex = TryParseInt(1, parts),
-                Code = TryParseInt(2, parts),
-                SubCode = TryParseInt(3, parts),
-                Message = GetString(4, parts),
+                TrackIndex = fields.TryParseInt(),
+                SegmentIndex = fields.TryParseInt(),
+                Code = fields.TryParseInt(),
+                SubCode = fields.TryParseInt(),
+                Message = fields.GetString(),
                 OriginalLine = line
             };
         }

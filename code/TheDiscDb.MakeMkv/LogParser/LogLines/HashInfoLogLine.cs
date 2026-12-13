@@ -16,15 +16,15 @@ public class HashInfoLogLine : LogLine
 
     public static HashInfoLogLine Parse(string line)
     {
-        string[] parts = line.Substring(4).Split(',');
+        var fields = ReadFields(line, LinePrefix);
 
         var result = new HashInfoLogLine
         {
             OriginalLine = line,
-            Index = TryParseInt(0, parts),
-            Name = GetString(1, parts),
-            CreationTime = TryParseDateTime(2, parts),
-            Size = TryParseLong(3, parts)
+            Index = fields.TryParseInt(),
+            Name = fields.GetString(),
+            CreationTime = fields.TryParseDateTime(),
+            Size = fields.TryParseLong()
         };
 
         return result;

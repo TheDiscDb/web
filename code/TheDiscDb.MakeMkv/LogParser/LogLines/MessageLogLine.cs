@@ -18,7 +18,7 @@
 
         public static MessageLogLine Parse(string line)
         {
-            var enumerator = new CsvEnumerator(line[4..]);
+            var enumerator = ReadFields(line, "MSG");
 
             var result = new MessageLogLine
             {
