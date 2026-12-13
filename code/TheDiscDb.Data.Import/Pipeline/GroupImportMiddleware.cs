@@ -190,23 +190,27 @@ namespace TheDiscDb.Data.Import.Pipeline
                     {
                         Group = group,
                         MediaItem = item,
-                        Role = Roles.Genre
+                        Role = Roles.CustomGroup
                     };
 
                     this.GetDbContext().MediaItemGroup.Add(mig);
                     item.MediaItemGroups.Add(mig);
-                    mediaItemGroupCache.TryAdd($"{Roles.Genre}-{slug}-{item.Id}", mig);
+                    mediaItemGroupCache.TryAdd($"{Roles.CustomGroup}-{slug}-{item.Id}", mig);
                 }
                 else
                 {
-                    var mediaItemGroup = await TryGetMediaItemGroup(Roles.CustomGroup, group, item.Id, cancellationToken);
+                    // Before custom groups were written with Roles.CustomGroup, this middleware stored
+                    // them as Roles.Genre. Treat an existing Genre link as a match so re-imports
+                    // don't add a second row for the same group.
+                    var mediaItemGroup = await TryGetMediaItemGroup(Roles.CustomGroup, group, item.Id, cancellationToken)
+                        ?? await TryGetMediaItemGroup(Roles.Genre, group, item.Id, cancellationToken);
                     if (mediaItemGroup == null)
                     {
                         var newGroup = new MediaItemGroup
                         {
                             Group = group,
                             MediaItem = item,
-                            Role = Roles.Genre
+                            Role = Roles.CustomGroup
                         };
                         item.MediaItemGroups.Add(newGroup);
                         mediaItemGroupCache.TryAdd($"{Roles.CustomGroup}-{group.Slug}-{item.Id}", newGroup);
