@@ -51,6 +51,12 @@ smoke test, or public release has been completed.
   records local fixes and the new 491-pair usefulness replay separately from
   that frozen audit. Navigation remediation remains blocked on captures.
 
+## Reference
+
+- [ODM spec drift](ODM-SPEC-DRIFT.md) lists where the manifest generator and its
+  bundled schema differ from the published Optical Disc Manifest v1 spec, such as
+  `sampleRate` strings and DVD two-letter language codes.
+
 ## Remaining work by delivery type
 
 - **Implementation:** image master-store migration; user preferences; achievements;

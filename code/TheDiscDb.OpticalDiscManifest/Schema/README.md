@@ -11,3 +11,7 @@ rejects.
 
 Refresh it whenever the published v1 schema changes, and rerun the generator
 tests: they assert generated manifests satisfy it.
+
+The copy has diverged from the published schema, for example in `sampleRate`,
+`language` and the extension fields. [ODM spec drift](../../../docs/ODM-SPEC-DRIFT.md)
+lists every difference; update it when refreshing this file.
