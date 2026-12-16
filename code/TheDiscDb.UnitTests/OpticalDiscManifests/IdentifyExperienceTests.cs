@@ -327,7 +327,8 @@ public class IdentifyExperienceTests
     }
 
     [Test]
-    [Arguments("MSG:3344,0,0,\"Using Java runtime\",\"\"\nMSG:4041,0,0,\"Failed to launch Java\",\"\"\n", MakeMkvJavaPathStatus.Failed)]
+    [Arguments("MSG:3344,0,1,\"Using Java runtime from C:\\\\jdk\\\\bin\\\\java.exe\",\"Using Java runtime from %1\",\"C:\\\\jdk\\\\bin\\\\java.exe\"\nMSG:4041,0,2,\"Failed to execute external program 'java' from location 'C:\\\\temp'\",\"Failed to execute external program '%1' from location '%2'\",\"java\",\"C:\\\\temp\"\n", MakeMkvJavaPathStatus.Failed)]
+    [Arguments("MSG:3345,0,0,\"Java runtime not found\",\"Java runtime not found\"\n", MakeMkvJavaPathStatus.Missing)]
     [Arguments("MSG:1005,0,1,\"MakeMKV v1.17.7\",\"\"\n", MakeMkvJavaPathStatus.NotUsed)]
     [Arguments("TINFO:0,16,0,\"00200.mpls\"\n", MakeMkvJavaPathStatus.Unknown)]
     public async Task JavaPath_OtherLogsAreComparedUnchanged(string logText, MakeMkvJavaPathStatus status)

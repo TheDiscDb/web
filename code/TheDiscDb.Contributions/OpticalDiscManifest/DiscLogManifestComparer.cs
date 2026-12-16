@@ -400,30 +400,12 @@ public static partial class DiscLogManifestComparer
 
     public static string? ExtractMakeMkvVersion(string logText)
     {
-        foreach (string line in logText.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries))
+        foreach (var message in MakeMkvMessages.Parse(logText))
         {
-            if (!line.StartsWith("MSG:", StringComparison.Ordinal))
+            var match = VersionRegex().Match(message.Message ?? string.Empty);
+            if (match.Success)
             {
-                continue;
-            }
-
-            MessageLogLine message;
-            try
-            {
-                message = MessageLogLine.Parse(line);
-            }
-            catch
-            {
-                continue;
-            }
-
-            if (message.Code == "1005" || VersionRegex().IsMatch(message.Message ?? string.Empty))
-            {
-                var match = VersionRegex().Match(message.Message ?? string.Empty);
-                if (match.Success)
-                {
-                    return match.Groups[1].Value;
-                }
+                return match.Groups[1].Value;
             }
         }
 

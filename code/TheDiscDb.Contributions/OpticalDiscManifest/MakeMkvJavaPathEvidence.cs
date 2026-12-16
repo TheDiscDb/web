@@ -10,7 +10,8 @@ public enum MakeMkvJavaPathStatus
     Unknown,
     NotUsed,
     Failed,
-    Used
+    Used,
+    Missing
 }
 
 public sealed record MakeMkvJavaPathEvidence(
@@ -30,34 +31,15 @@ public sealed record MakeMkvJavaPathEvidence(
 /// </summary>
 public static class MakeMkvJavaPathNormalizer
 {
-    private const string JavaUsedCode = "3344";
-    private const string JavaFailedCode = "4041";
-
     public static MakeMkvJavaPathStatus Detect(string logText)
-    {
-        ArgumentNullException.ThrowIfNull(logText);
-
-        bool messages = false;
-        bool used = false;
-        bool failed = false;
-        foreach (string line in logText.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries))
+        => MakeMkvJavaRuntime.Analyze(logText).Status switch
         {
-            if (!line.StartsWith("MSG:", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            messages = true;
-            string? code = new CsvEnumerator(line[4..]).GetString();
-            used |= code == JavaUsedCode;
-            failed |= code == JavaFailedCode;
-        }
-
-        return !messages ? MakeMkvJavaPathStatus.Unknown
-            : failed ? MakeMkvJavaPathStatus.Failed
-            : used ? MakeMkvJavaPathStatus.Used
-            : MakeMkvJavaPathStatus.NotUsed;
-    }
+            MakeMkvJavaStatus.Ran => MakeMkvJavaPathStatus.Used,
+            MakeMkvJavaStatus.Failed => MakeMkvJavaPathStatus.Failed,
+            MakeMkvJavaStatus.Missing => MakeMkvJavaPathStatus.Missing,
+            MakeMkvJavaStatus.NotReported => MakeMkvJavaPathStatus.NotUsed,
+            _ => MakeMkvJavaPathStatus.Unknown
+        };
 
     public static (DiscInfo Log, MakeMkvJavaPathEvidence Evidence) Normalize(string logText, DiscInfo log, DiscInfo scan)
     {
@@ -71,6 +53,7 @@ public static class MakeMkvJavaPathNormalizer
             {
                 MakeMkvJavaPathStatus.Unknown => "The log contains no MSG rows; Java runtime use cannot be determined.",
                 MakeMkvJavaPathStatus.Failed => "MakeMKV could not launch the Java runtime (MSG:4041).",
+                MakeMkvJavaPathStatus.Missing => "MakeMKV found no Java runtime (MSG:3345).",
                 _ => "MakeMKV did not use the Java runtime."
             };
             return (log, new(status, reason, [], []));
