@@ -52,4 +52,24 @@ else
         SlugOrIndexString="@SlugOrIndexString"
         ContentHash="@ContentHash"
         @rendermode="new InteractiveWebAssemblyRenderMode(prerender: false)" />
+
+    @if (!string.IsNullOrEmpty(NavigationLinks.PreviousUrl) || !string.IsNullOrEmpty(NavigationLinks.NextUrl))
+    {
+        <nav class="d-flex justify-content-between gap-2 mt-4" aria-label="Disc navigation">
+            @if (!string.IsNullOrEmpty(NavigationLinks.PreviousUrl))
+            {
+                <a class="btn btn-outline-primary d-inline-flex align-items-center gap-2" href="@NavigationLinks.PreviousUrl" rel="prev">
+                    <i class="e-icons e-arrow-left" aria-hidden="true"></i>
+                    Previous disc
+                </a>
+            }
+            @if (!string.IsNullOrEmpty(NavigationLinks.NextUrl))
+            {
+                <a class="btn btn-outline-primary d-inline-flex align-items-center gap-2 ms-auto" href="@NavigationLinks.NextUrl" rel="next">
+                    Next disc
+                    <i class="e-icons e-arrow-right" aria-hidden="true"></i>
+                </a>
+            }
+        </nav>
+    }
 }

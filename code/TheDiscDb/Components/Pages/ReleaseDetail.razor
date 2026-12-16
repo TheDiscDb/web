@@ -62,7 +62,7 @@ else
                     {
                         <h3 class="disc-list-heading">Discs</h3>
                         <ul class="disc-list">
-                            @foreach (var disc in Release.Discs)
+                            @foreach (var disc in Release.Discs.OrderBy(d => d.Index))
                             {
                                 var features = NavigationExtensions.GetDiscFeatures(disc).ToList();
                                 <li class="disc-list-item">
