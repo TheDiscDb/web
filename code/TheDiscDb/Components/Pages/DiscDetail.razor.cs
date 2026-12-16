@@ -34,6 +34,7 @@ public partial class DiscDetail : ComponentBase
     private Boxset? BoxsetItem { get; set; }
     private Release? DiscRelease { get; set; }
     private ReleaseDisc? Disc { get; set; }
+    private DiscNavigation NavigationLinks { get; set; } = new(null, null);
 
     protected override async Task OnInitializedAsync()
     {
@@ -84,6 +85,8 @@ public partial class DiscDetail : ComponentBase
             }
         }
 
+        NavigationLinks = GetDiscNavigation(DiscRelease, Disc, Item, BoxsetItem);
+
         if (DiscRelease == null || Disc == null)
         {
             if (HttpContext != null && !HttpContext.Response.HasStarted)
@@ -91,6 +94,35 @@ public partial class DiscDetail : ComponentBase
                 HttpContext.Response.StatusCode = StatusCodes.Status404NotFound;
             }
         }
+    }
+
+    public static DiscNavigation GetDiscNavigation(Release? release, ReleaseDisc? currentDisc, MediaItem? item, Boxset? boxset)
+    {
+        if (release == null || currentDisc == null)
+        {
+            return new(null, null);
+        }
+
+        var discs = release.Discs.OrderBy(d => d.Index).ToList();
+        int position = discs.IndexOf(currentDisc);
+        if (position < 0)
+        {
+            return new(null, null);
+        }
+
+        string? GetUrl(ReleaseDisc disc)
+        {
+            if (item != null)
+            {
+                return BreadCrumbHelper.GetDiscLink(item, release, disc).Url;
+            }
+
+            return boxset != null ? BreadCrumbHelper.GetBoxsetDiscLink(boxset, disc).Url : null;
+        }
+
+        return new(
+            position > 0 ? GetUrl(discs[position - 1]) : null,
+            position < discs.Count - 1 ? GetUrl(discs[position + 1]) : null);
     }
 
     private string GetDiscEditUrl()
@@ -103,3 +135,5 @@ public partial class DiscDetail : ComponentBase
         return $"/{Type}/{Slug}/releases/{ReleaseSlug}/discs/{SlugOrIndexString}/edit";
     }
 }
+
+public sealed record DiscNavigation(string? PreviousUrl, string? NextUrl);
