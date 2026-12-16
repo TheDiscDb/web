@@ -237,6 +237,17 @@ public sealed class OpticalDiscManifestGeneratorTests
                 Assert.Null(stream.HdrPlusFlag);
             });
 
+        // On audio streams formatCode/rateCode are presentation type and sampling frequency, not video format.
+        Assert.All(
+            clip.Streams!.Concat(result.Manifest.Disc.Titles!.SelectMany(title => title.Streams ?? []))
+                .Where(stream => stream.Type != "video"),
+            stream =>
+            {
+                Assert.Null(stream.Resolution);
+                Assert.Null(stream.FrameRate);
+                Assert.Null(stream.IsInterlaced);
+            });
+
         Assert.All(
             files.Where(file => file.Path.EndsWith(".m2ts", StringComparison.OrdinalIgnoreCase)),
             file => Assert.Equal(0, file.ReadCount));

@@ -129,12 +129,18 @@ internal static class ManifestStreamMapper
             HdrPlusFlag = clipEvidence?.HdrPlusFlag,
             Language = NormalizeLanguage(language),
             AudioLayout = MapAudioLayout(formatCode, category),
-            Resolution = MapVideoResolution(formatCode),
+            Resolution = IsVideo(category) ? MapVideoResolution(formatCode) : null,
             AspectRatio = MapAspectRatio(clipEvidence?.AspectCode),
-            FrameRate = MapFrameRate(rateCode),
-            IsInterlaced = MapIsInterlaced(formatCode),
+            FrameRate = IsVideo(category) ? MapFrameRate(rateCode) : null,
+            IsInterlaced = IsVideo(category) ? MapIsInterlaced(formatCode) : null,
             SampleRate = MapSampleRate(rateCode, category),
         };
+
+    // formatCode and rateCode mean video format/frame rate on video streams but audio
+    // presentation type/sampling frequency on audio streams, so each mapping is category-specific.
+    private static bool IsVideo(string category) => category is "Video" or "SecondaryVideo" or "DolbyVisionVideo";
+
+    private static bool IsAudio(string category) => category is "Audio" or "SecondaryAudio";
 
     private static string MapStreamType(string category)
         => category switch
@@ -202,7 +208,7 @@ internal static class ManifestStreamMapper
 
     private static string? MapSampleRate(int? rateCode, string category)
     {
-        if (category is not ("Audio" or "SecondaryAudio"))
+        if (!IsAudio(category))
         {
             return null;
         }
@@ -217,7 +223,7 @@ internal static class ManifestStreamMapper
     }
 
     private static string? MapAudioLayout(int? formatCode, string category)
-        => category is "Audio" or "SecondaryAudio"
+        => IsAudio(category)
             ? formatCode switch
             {
                 1 => "mono",
