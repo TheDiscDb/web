@@ -55,6 +55,10 @@ public sealed class LocalDiscSource
 
         var warnings = new List<string>();
         var files = EnumerateFiles(discRoot, warnings, requireCompleteInventory);
+        if (requireCompleteInventory && warnings.Count > 0)
+        {
+            throw new IOException("A complete file inventory could not be read: " + string.Join("; ", warnings.Take(3)));
+        }
         string format = DetectFormat(files);
         if (format == "unknown")
         {
