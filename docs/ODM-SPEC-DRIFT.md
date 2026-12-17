@@ -60,6 +60,10 @@ Deploy aligned producer/intake code together. An already-loaded old browser clie
 may still generate an obsolete draft and must refresh/rescan after rejection.
 Diagnostics are no longer recoverable from a final ODM alone; absence of a
 diagnostic sidecar is not evidence that the scan had no warnings.
+Browser uploads and saved scan drafts reject generation errors even when the
+remaining JSON conforms; structural validity is not proof of a successful scan.
+Public filesystem scans fail on incomplete inventories before format detection,
+preserving the underlying access/I/O error rather than reporting "no disc".
 
 The public scanner is `tools/tools/OdmScanner`; `OdmScanner.Dev` is the separate
 research harness. The old web CLI project now supplies the filesystem adapter,
