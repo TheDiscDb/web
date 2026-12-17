@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "producer": { "name": "example-producer", "version": "1.0.0" },
+  "disc": {
+    "format": "blu-ray",
+    "identifiers": [{ "kind": "thediscdb-content-hash", "value": "0123456789ABCDEF0123456789ABCDEF" }],
+    "titles": [{
+      "source": { "path": "BDMV/PLAYLIST/00001.mpls", "part": 0 },
+      "label": "First part",
+      "segments": [{ "clip": "00001", "dependentClip": "00002" }]
+    }]
+  }
+}

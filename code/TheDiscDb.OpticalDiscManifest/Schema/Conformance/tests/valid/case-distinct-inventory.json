@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "producer": { "name": "conformance", "version": "1" },
+  "disc": {
+    "format": "blu-ray",
+    "identifiers": [{ "kind": "thediscdb-content-hash", "value": "D41D8CD98F00B204E9800998ECF8427E" }],
+    "files": [
+      { "path": "README", "sizeBytes": 1 },
+      { "path": "readme", "sizeBytes": 2 }
+    ]
+  }
+}

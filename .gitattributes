@@ -1,0 +1,3 @@
+# Canonical schema/fixture digests must survive Windows checkouts byte-for-byte.
+/code/TheDiscDb.OpticalDiscManifest/Schema/*.json text eol=lf
+/code/TheDiscDb.OpticalDiscManifest/Schema/Conformance/** text eol=lf

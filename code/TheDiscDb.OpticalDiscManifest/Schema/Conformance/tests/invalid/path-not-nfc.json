@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "producer": { "name": "test", "version": "1" },
+  "disc": {
+    "format": "unknown",
+    "identifiers": [{ "kind": "thediscdb-content-hash", "value": "D41D8CD98F00B204E9800998ECF8427E" }],
+    "files": [{ "path": "cafe\u0301.txt", "sizeBytes": 1 }]
+  }
+}

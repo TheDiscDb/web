@@ -119,17 +119,12 @@ public sealed class LocalDiscSource
         {
             RecurseSubdirectories = true,
             IgnoreInaccessible = !requireCompleteInventory,
-            AttributesToSkip = FileAttributes.System,
+            AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Device,
         };
         try
         {
             foreach (string path in Directory.EnumerateFiles(root, "*", enumeration))
             {
-                if (IsIgnoredPath(path))
-                {
-                    continue;
-                }
-
                 try
                 {
                     files.Add(new LocalDiscFile(
@@ -321,10 +316,6 @@ public sealed class LocalDiscSource
     private static string TrimTrailingDirectorySeparator(string path)
         => path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-    private static bool IsIgnoredPath(string path)
-        => path.Contains($"{Path.DirectorySeparatorChar}System Volume Information{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
-            || path.Contains($"{Path.DirectorySeparatorChar}$RECYCLE.BIN{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
-
     private static StringComparer PathComparer
         => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparer.OrdinalIgnoreCase
@@ -364,12 +355,25 @@ public sealed class LocalDiscSource
             long maxAllowedSize,
             CancellationToken cancellationToken = default)
         {
-            if (Size > maxAllowedSize)
+            if (Size > maxAllowedSize || Size > Array.MaxLength)
             {
                 throw new IOException($"{Path} exceeds the {maxAllowedSize}-byte read limit.");
             }
 
-            return await File.ReadAllBytesAsync(fullPath, cancellationToken);
+            await using var stream = File.OpenRead(fullPath);
+            if (stream.Length != Size)
+            {
+                throw new IOException($"{Path} changed size while being read.");
+            }
+
+            byte[] bytes = new byte[(int)Size];
+            await stream.ReadExactlyAsync(bytes, cancellationToken);
+            if (stream.ReadByte() != -1)
+            {
+                throw new IOException($"{Path} grew while being read.");
+            }
+
+            return bytes;
         }
     }
 }

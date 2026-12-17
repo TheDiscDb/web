@@ -64,7 +64,7 @@ public partial class ContributionMutations
         if (await this.assetStore.Exists(manifestPath, cancellationToken))
         {
             var blob = await this.assetStore.Download(manifestPath, cancellationToken);
-            var parsed = new OpticalDiscManifestValidator().Parse(blob.ToString());
+            var parsed = OpticalDiscManifestValidator.ParseStoredDraft(blob.ToString());
             int chapterCount = Math.Max(item.ChapterCount, item.Chapters.Max(c => c.Index));
             var timing = parsed.IsValid
                 ? OpticalDiscManifestChapterTimings.Match(

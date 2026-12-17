@@ -116,7 +116,7 @@ public partial class ContributionMutations
         DiscInfo info;
         try
         {
-            var parsed = new OpticalDiscManifestValidator().Parse(blob.ToString());
+            var parsed = OpticalDiscManifestValidator.ParseStoredDraft(blob.ToString());
             if (!parsed.IsValid)
             {
                 throw new InvalidOperationException(parsed.Error);

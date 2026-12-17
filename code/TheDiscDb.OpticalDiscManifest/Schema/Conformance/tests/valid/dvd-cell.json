@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "producer": { "name": "example-producer", "version": "1.0.0" },
+  "disc": {
+    "format": "dvd",
+    "identifiers": [{ "kind": "thediscdb-content-hash", "value": "0123456789ABCDEF0123456789ABCDEF" }],
+    "titles": [{
+      "source": { "title": 1, "titleSet": 1, "titleSetTitle": 1 },
+      "segments": [{ "clip": "1-2", "cell": 1 }],
+      "streams": [{ "type": "audio", "codec": "AC-3", "language": "eng", "sampleRate": 48000 }]
+    }]
+  }
+}

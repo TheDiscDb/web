@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>Library</OutputType>
     <TargetFramework>net11.0</TargetFramework>
-    <AssemblyName>thediscdb-scan</AssemblyName>
+    <AssemblyName>TheDiscDb.DiscScan</AssemblyName>
     <RootNamespace>TheDiscDb.DiscScan.Cli</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -15,7 +15,7 @@
 
   <ItemGroup>
     <PackageReference Include="System.CommandLine" />
-    <InternalsVisibleTo Include="TheDiscDb.DiscScan.Cli.Tests" />
+    <InternalsVisibleTo Include="OdmScanner.Cli.Tests" />
     <ProjectReference Include="..\TheDiscDb.OpticalDiscManifest\TheDiscDb.OpticalDiscManifest.csproj" />
   </ItemGroup>
 

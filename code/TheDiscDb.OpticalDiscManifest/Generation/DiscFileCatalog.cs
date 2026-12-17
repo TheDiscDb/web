@@ -1,7 +1,8 @@
-using System.Buffers.Binary;
 using System.Collections;
+using System.Text;
 using TheDiscDb.Core.DiscHash;
 using TheDiscDb.OpticalDiscManifest.Models;
+using TheDiscDb.OpticalDiscManifest.Validation;
 
 namespace TheDiscDb.OpticalDiscManifest.Generation;
 
@@ -13,7 +14,7 @@ internal sealed class DiscFileCatalog : IReadOnlyList<NormalizedFile>
     private DiscFileCatalog(IReadOnlyList<NormalizedFile> files)
     {
         this.files = files;
-        byPath = files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
+        byPath = files.ToDictionary(file => file.Path, StringComparer.Ordinal);
     }
 
     public int Count => files.Count;
@@ -25,7 +26,7 @@ internal sealed class DiscFileCatalog : IReadOnlyList<NormalizedFile>
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     internal int EnumerationIndexOf(string? path)
-        => path is not null && byPath.TryGetValue(path, out var file) ? file.EnumerationIndex : int.MaxValue;
+        => path is not null ? Find(this, path)?.EnumerationIndex ?? int.MaxValue : int.MaxValue;
 
     internal static string NormalizePath(string path)
     {
@@ -38,7 +39,7 @@ internal sealed class DiscFileCatalog : IReadOnlyList<NormalizedFile>
             throw new InvalidDataException($"Invalid disc-relative path: {path}");
         }
 
-        return string.Join('/', segments);
+        return string.Join('/', segments).Normalize(NormalizationForm.FormC);
     }
 
     internal static DiscFileCatalog NormalizeFiles(
@@ -46,7 +47,7 @@ internal sealed class DiscFileCatalog : IReadOnlyList<NormalizedFile>
         ICollection<ManifestDiagnostic> diagnostics)
     {
         var files = new List<NormalizedFile>(source.Count);
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in source)
         {
             string path;
@@ -71,7 +72,7 @@ internal sealed class DiscFileCatalog : IReadOnlyList<NormalizedFile>
                 {
                     Severity = "error",
                     Code = "ODM_PATH_DUPLICATE",
-                    Message = "The selected directory contains duplicate case-insensitive paths.",
+                    Message = "The selected directory contains duplicate NFC-normalized paths.",
                     Path = path,
                 });
                 continue;
@@ -139,49 +140,21 @@ internal sealed class DiscFileCatalog : IReadOnlyList<NormalizedFile>
 
     private static string ComputeContentHash(IReadOnlyList<NormalizedFile> files, string format)
     {
-        var payloadFiles = files
-            .Where(item => IsContentHashInput(item.Path, format))
-            .OrderBy(item => Path.GetFileName(item.Path), StringComparer.Ordinal);
-
-        // System.Security.Cryptography.MD5 throws Cryptography_UnknownHashAlgorithm in
-        // Blazor WebAssembly, where the crypto backend only exposes SubtleCrypto's SHA family.
-        var hash = new Md5Digest();
-        Span<byte> sizeBytes = stackalloc byte[sizeof(long)];
-        foreach (var file in payloadFiles)
-        {
-            if (file.File.Size < 0)
-            {
-                throw new InvalidDataException($"File '{file.Path}' has a negative size and cannot be hashed.");
-            }
-
-            BinaryPrimitives.WriteInt64LittleEndian(sizeBytes, file.File.Size);
-            hash.Append(sizeBytes);
-        }
-
-        return Convert.ToHexString(hash.Finish());
-    }
-
-    private static bool IsContentHashInput(string path, string format)
-    {
-        if (path.StartsWith("BDMV/BACKUP/", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith(".ssif", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        return format switch
-        {
-            "blu-ray" or "uhd-blu-ray" => IsControlFile(path, "BDMV/STREAM", ".m2ts"),
-            "dvd" => path.StartsWith("VIDEO_TS/", StringComparison.OrdinalIgnoreCase)
-                && (path.EndsWith(".vob", StringComparison.OrdinalIgnoreCase)
-                    || path.EndsWith(".ifo", StringComparison.OrdinalIgnoreCase)
-                    || path.EndsWith(".bup", StringComparison.OrdinalIgnoreCase)),
-            _ => false,
-        };
+        return OpticalDiscManifestConformance.CalculateContentHash(
+            files.Select(file => new DiscFingerprintFile(file.Path, file.File.Size)), format);
     }
 
     internal static NormalizedFile? Find(DiscFileCatalog files, string path)
-        => files.byPath.TryGetValue(path, out var file) ? file : null;
+    {
+        if (files.byPath.TryGetValue(path, out var file))
+        {
+            return file;
+        }
+
+        var matches = files.files.Where(item => item.Path.Equals(path, StringComparison.OrdinalIgnoreCase))
+            .Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
 
     internal static bool IsControlFile(string path, string directory, string extension)
         => path.StartsWith($"{directory}/", StringComparison.OrdinalIgnoreCase)

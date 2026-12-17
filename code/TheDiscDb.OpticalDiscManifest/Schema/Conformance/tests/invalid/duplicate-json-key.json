@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "schemaVersion": 1,
+  "producer": { "name": "test", "version": "1" },
+  "disc": {
+    "format": "unknown",
+    "identifiers": [{ "kind": "thediscdb-content-hash", "value": "0123456789ABCDEF0123456789ABCDEF" }]
+  }
+}

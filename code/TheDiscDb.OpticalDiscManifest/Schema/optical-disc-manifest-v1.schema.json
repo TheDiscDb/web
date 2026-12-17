@@ -27,9 +27,6 @@
     },
     "disc": {
       "$ref": "#/$defs/disc"
-    },
-    "extensions": {
-      "$ref": "#/$defs/extensions"
     }
   },
   "$defs": {
@@ -83,23 +80,35 @@
           "type": "array",
           "uniqueItems": true,
           "minItems": 1,
-          "contains": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "const": "thediscdb-content-hash"
-              }
+          "allOf": [
+            {
+              "contains": { "properties": { "kind": { "const": "thediscdb-content-hash" } } },
+              "minContains": 1,
+              "maxContains": 1
             },
-            "required": [
-              "kind"
-            ]
-          },
+            {
+              "contains": { "properties": { "kind": { "const": "matrix256" } } },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": { "properties": { "kind": { "const": "aacs-disc-id" } } },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": { "properties": { "kind": { "const": "dvd-disc-id" } } },
+              "minContains": 0,
+              "maxContains": 1
+            }
+          ],
           "items": {
             "$ref": "#/$defs/identifier"
           }
         },
         "files": {
           "type": "array",
+          "minItems": 1,
           "items": {
             "$ref": "#/$defs/file"
           }
@@ -115,9 +124,6 @@
           "items": {
             "$ref": "#/$defs/clip"
           }
-        },
-        "extensions": {
-          "$ref": "#/$defs/extensions"
         }
       }
     },
@@ -138,16 +144,33 @@
           ]
         },
         "value": {
-          "type": "string",
-          "pattern": "^[0-9A-Fa-f]{32,128}$"
+          "type": "string"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "thediscdb-content-hash" } } },
+          "then": { "properties": { "value": { "pattern": "^[0-9A-F]{32}$" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "matrix256" } } },
+          "then": { "properties": { "value": { "pattern": "^[0-9a-f]{64}$" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "aacs-disc-id" } } },
+          "then": { "properties": { "value": { "pattern": "^[0-9A-F]{40}$" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "dvd-disc-id" } } },
+          "then": { "properties": { "value": { "pattern": "^[0-9A-F]{32}$" } } }
+        }
+      ]
     },
     "path": {
       "type": "string",
       "minLength": 1,
       "maxLength": 1024,
-      "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//).+$"
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//)(?!.*/$).+$"
     },
     "file": {
       "type": "object",
@@ -163,10 +186,6 @@
         "sizeBytes": {
           "type": "integer",
           "minimum": 0
-        },
-        "modifiedAt": {
-          "type": "string",
-          "format": "date-time"
         }
       }
     },
@@ -180,6 +199,11 @@
         "source": {
           "$ref": "#/$defs/titleSource"
         },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
         "durationSeconds": {
           "type": "number",
           "minimum": 0
@@ -191,17 +215,17 @@
         "displaySize": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 50
+          "maxLength": 64
+        },
+        "chapterCount": {
+          "type": "integer",
+          "minimum": 0
         },
         "chapters": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/chapter"
           }
-        },
-        "chapterCount": {
-          "type": "integer",
-          "minimum": 0
         },
         "segments": {
           "type": "array",
@@ -217,9 +241,6 @@
         },
         "stereoscopic3D": {
           "$ref": "#/$defs/stereoscopicView"
-        },
-        "extensions": {
-          "$ref": "#/$defs/extensions"
         }
       }
     },
@@ -227,6 +248,9 @@
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
+      "dependentRequired": {
+        "part": ["path"]
+      },
       "properties": {
         "path": {
           "allOf": [
@@ -254,7 +278,7 @@
           "maximum": 99
         },
         "part": {
-          "description": "Zero-based part of a Blu-ray playlist split into separately playable parts at a non-seamless connection.",
+          "description": "Zero-based part of a Blu-ray playlist split at a non-seamless boundary. Omitted for an unsplit title.",
           "type": "integer",
           "minimum": 0
         }
@@ -289,6 +313,16 @@
           "minLength": 1,
           "maxLength": 255
         },
+        "cell": {
+          "description": "One-based DVD PGC cell number.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "dependentClip": {
+          "description": "Blu-ray MVC dependent-view clip played alongside the base clip.",
+          "type": "string",
+          "pattern": "^[0-9]{5}$"
+        },
         "startSeconds": {
           "type": "number",
           "minimum": 0
@@ -300,15 +334,6 @@
         "angle": {
           "type": "integer",
           "minimum": 1
-        },
-        "cell": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "dependentClip": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 255
         }
       }
     },
@@ -392,7 +417,7 @@
         },
         "language": {
           "type": "string",
-          "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+          "pattern": "^[a-z]{3}$"
         },
         "languageName": {
           "type": "string",
@@ -422,12 +447,8 @@
           "type": "boolean"
         },
         "sampleRate": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 50
-        },
-        "extensions": {
-          "$ref": "#/$defs/extensions"
+          "type": "integer",
+          "minimum": 1
         }
       }
     },
@@ -559,13 +580,6 @@
           }
         }
       }
-    },
-    "extensions": {
-      "type": "object",
-      "propertyNames": {
-        "pattern": "^[a-z0-9]+(?:\\.[a-z0-9-]+)+(?:/[A-Za-z0-9._~-]+)+$"
-      },
-      "additionalProperties": true
     }
   }
 }

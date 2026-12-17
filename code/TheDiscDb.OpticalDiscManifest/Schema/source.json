@@ -1,0 +1,6 @@
+{
+  "repository": "TheDiscDb/optical-disc-manifest",
+  "revision": "035ec7d972befcc566a3d98cb293edd8f4142be9",
+  "schemaPath": "schemas/v1/optical-disc-manifest.schema.json",
+  "sha256": "5885dd5d59f254b9c8294a1f2d8f4e863fbf85024059fc58749827583aa4c12d"
+}

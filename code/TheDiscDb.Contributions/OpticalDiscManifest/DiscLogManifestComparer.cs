@@ -28,7 +28,8 @@ public static partial class DiscLogManifestComparer
         OpticalDiscManifestDocument manifest,
         DiscInfo manifestDiscInfo,
         string? expectedContentHash = null,
-        IReadOnlyList<UsefulContentReference>? usefulReferences = null)
+        IReadOnlyList<UsefulContentReference>? usefulReferences = null,
+        IReadOnlyList<OpticalDiscScanDiagnostic>? scanDiagnostics = null)
     {
         ArgumentNullException.ThrowIfNull(logDiscInfo);
         ArgumentNullException.ThrowIfNull(logText);
@@ -49,6 +50,10 @@ public static partial class DiscLogManifestComparer
                 MinimumLength = minimumLength
             };
             ReadScanDiagnostics(manifest, differences);
+            if (scanDiagnostics is not null)
+            {
+                differences.ScanDiagnostics = scanDiagnostics.ToList();
+            }
             CheckArtifactConsistency(logDiscInfo, manifest, differences);
 
             if (!string.IsNullOrEmpty(normalizedExpectedHash)
