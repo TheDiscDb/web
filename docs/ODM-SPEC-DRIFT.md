@@ -66,7 +66,8 @@ Public filesystem scans fail on incomplete inventories before format detection,
 preserving the underlying access/I/O error rather than reporting "no disc".
 
 The public scanner is `tools/tools/OdmScanner`; `OdmScanner.Dev` is the separate
-research harness. The old web CLI project now supplies the filesystem adapter,
-not another downloadable executable. Release scripts and six-platform package
-checks live in the tools repository. Stable spec/scanner publication remains
+research harness. Their shared filesystem adapter is the `TheDiscDb.DiscScan`
+library in tools; the old web CLI project has been removed. The browser uses the
+shared ODM generator directly, not this adapter. Release scripts and six-platform
+package checks live in the tools repository. Stable spec/scanner publication remains
 gated on platform evidence and explicit approval.

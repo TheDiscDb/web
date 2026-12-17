@@ -157,9 +157,9 @@ phases so that MakeMKV logs can eventually be retired.
 - **Publishing.** Approved contributions write `discNN.txt` and, when present, `discNN.odm.json`.
   The importer, the data-repo CI and the tools ignore `*.odm.json` when enumerating `disc*.json`.
 - **CLI.** `OdmScanner` in TheDiscDb/tools produces the same manifest from a
-  local disc on Windows, macOS and Linux. The old web CLI project is now a shared
-  filesystem-adapter library, not a second public executable. Packaging/publication
-  mechanisms do not prove a public release has been published. The optional
+  local disc on Windows, macOS and Linux. Its shared filesystem-adapter library,
+  `TheDiscDb.DiscScan`, also lives in tools; the old web CLI project is removed.
+  Packaging/publication mechanisms do not prove a public release has been published. The optional
   post-log CLI upload is gated by `ShowScanFileUpload`.
 
 ## Remaining rollout and publication work
