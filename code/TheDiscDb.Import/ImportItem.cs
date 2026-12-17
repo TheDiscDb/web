@@ -30,16 +30,14 @@ public class ImportItem
             return this.ImdbTitle?.Image;
         }
 
-        if (Type == ImportItemType.Movie)
+        string? posterPath = Type switch
         {
-            return "https://image.tmdb.org/t/p/w500" + this.Movie?.PosterPath;
-        }
-        else if (Type == ImportItemType.Series)
-        {
-            return "https://image.tmdb.org/t/p/w500" + this.Series?.PosterPath;
-        }
+            ImportItemType.Movie => this.Movie?.PosterPath,
+            ImportItemType.Series => this.Series?.PosterPath,
+            _ => null
+        };
 
-        return null;
+        return string.IsNullOrWhiteSpace(posterPath) ? null : "https://image.tmdb.org/t/p/w500" + posterPath;
     }
 
     public int TryGetYear()
