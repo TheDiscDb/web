@@ -40,8 +40,7 @@ public static class OpticalDiscManifestMapper
                 // MakeMKV records bare file names on HSH lines; the manifest stores disc-relative
                 // paths, so strip the directory back off.
                 Name = FileName(file.Path),
-                Size = file.SizeBytes,
-                CreationTime = file.ModifiedAt?.UtcDateTime ?? default
+                Size = file.SizeBytes
             });
         }
 

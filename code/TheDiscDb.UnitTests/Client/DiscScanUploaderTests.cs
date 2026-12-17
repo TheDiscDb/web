@@ -4,11 +4,36 @@ using TheDiscDb.Client.Pages.Contribute;
 using TheDiscDb.Client.Services;
 using TheDiscDb.Core.DiscHash;
 using TheDiscDb.InputModels;
+using TheDiscDb.OpticalDiscManifest.Generation;
 
 namespace TheDiscDb.UnitTests.Client;
 
 public class DiscScanUploaderTests
 {
+    [Test]
+    public async Task SaveDraftAsync_ParseErrorsCannotBecomeSuccessfulUploads()
+    {
+        var handler = new CapturingHandler();
+        var scanner = new BrowserOpticalDiscManifestScanner(new OpticalDiscManifestGenerator());
+        var uploader = new DiscScanUploader(null!, scanner, new HttpClient(handler));
+        var file = new DiscScanFile("VIDEO_TS/VIDEO_TS.IFO", "VIDEO_TS.IFO", 8, DateTime.UnixEpoch,
+            (_, _) => ValueTask.FromResult(new byte[8]));
+        var identifiers = new DiscScanResult(DiscFormatConstants.Dvd, null,
+            [new FileHashInfo { Name = "VIDEO_TS.IFO", Size = 8 }],
+            [new DiscFingerprintFile(file.Path, file.Size)], null);
+
+        var scan = await scanner.ScanAsync([file], identifierScan: identifiers);
+        await Assert.That(scan.Validation.IsValid).IsTrue();
+        await Assert.That(scan.Diagnostics.Any(item => item.Severity == "error")).IsTrue();
+
+        var (result, _) = await uploader.SaveDraftAsync(
+            [file], "https://localhost/", _ => { }, CancellationToken.None, identifiers);
+
+        await Assert.That(result.Uploaded).IsFalse();
+        await Assert.That(result.Error).Contains("invalid or incomplete");
+        await Assert.That(handler.Body).IsNull();
+    }
+
     [Test]
     public async Task SaveDraftAsync_LocalKnownDisc_DoesNotUploadBeforeLogin()
     {

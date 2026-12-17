@@ -1,67 +1,73 @@
-# Optical Disc Manifest spec drift
+# Optical Disc Manifest reconciliation
 
-This document records where TheDiscDb's producer, its bundled schema and the published
-ODM v1 specification
-([`TheDiscDb/optical-disc-manifest`](https://github.com/TheDiscDb/optical-disc-manifest),
-`schemas/v1/optical-disc-manifest.schema.json` and `specification/v1/README.md`) disagree.
+The canonical contract is maintained in
+[TheDiscDb/optical-disc-manifest](https://github.com/TheDiscDb/optical-disc-manifest).
+The implementation pin, schema digest and source path are recorded in
+`code/TheDiscDb.OpticalDiscManifest/Schema/source.json`. This document records
+the agreed reconciliation, not a second specification.
 
-## Overview
+## Resolved contract differences
 
-Compared against spec commit `a647c7e` ("Optical Disc Manifest v1 (draft)") and the
-bundled `code/TheDiscDb.OpticalDiscManifest/Schema/optical-disc-manifest-v1.schema.json`
-on 2026-12-16.
+| Area | Agreed contract |
+|---|---|
+| `stream.sampleRate` | Positive integer Hz, not a display string. |
+| `stream.language` | Lowercase three-letter code. Map DVD two-letter codes deterministically; preserve valid Blu-ray three-letter declarations. |
+| `extensions` | Not allowed at any level. Diagnostics and unsupported-parser evidence stay in generation results/developer reports. |
+| `title.source.part` | Core field: zero-based split-playlist part, requiring its original path. |
+| `segment.cell` | Core field: one-based DVD PGC cell number. |
+| `segment.dependentClip` | Core field: five-digit Blu-ray MVC dependent clip ID. |
+| `file.modifiedAt` | Removed from the contract. |
+| `title.label` | Optional descriptive label, 1-255 characters; not an identity key. |
+| `title.displaySize` | Optional, maximum 64 characters; `sizeBytes` remains authoritative. |
+| Identifier values/counts | Per-kind casing/length; exactly one content hash and at most one of each other kind. |
+| `disc.files` | May be absent if never observed; nonempty/complete when supplied. Filesystem scanners must include it. |
 
-The two schemas share the same `$id`. The bundled copy therefore presents itself as the
-published v1 schema, but [its README](../code/TheDiscDb.OpticalDiscManifest/Schema/README.md)
-calls it a pinned copy while the two have diverged. Because the bundled schema is what the
-generator tests and the upload path enforce, a manifest can pass TheDiscDb validation and
-still fail a spec-conformant validator, or the reverse.
+Both generator and upload intake use the shared validator and its embedded schema.
+Conformance also checks duplicate JSON keys, resource limits, NFC paths, duplicate
+inventory paths, chapter counts and recomputed content hash/matrix256 when files
+exist. An absent inventory means asserted identifiers, not a successful verification.
+Stream declarations retain first-observed declaration order rather than sorting PIDs.
+Title size is omitted when a required backing clip size is missing, never a partial
+total presented as complete. Blu-ray whole-file measurements are not trimmed rip sizes.
 
-## Differences
+## Checking and updating the pin
 
-"Committed data" counts `disc*.odm.json` files in the `data` repository on 2026-12-16.
+From the web checkout, with a clean committed canonical checkout:
 
-### Producer output that the spec rejects
+```powershell
+pwsh -File scripts\Sync-OdmSchema.ps1 -SpecRepository ..\optical-disc-manifest
+pwsh -File scripts\Sync-OdmSchema.ps1 -SpecRepository ..\optical-disc-manifest -Refresh
+dotnet run --project code\TheDiscDb.OpticalDiscParsers.Tests -p:NuGetAudit=false -- --progress off
+```
 
-| Field | Spec | TheDiscDb | Committed data | Resolution options |
-|---|---|---|---|---|
-| `stream.sampleRate` | Integer Hz, `minimum: 1` (e.g. `48000`) | String, 1–50 characters. The generator writes `"48 kHz"`, `"96 kHz"` or `"192 kHz"` (`ManifestStreamMapper.MapSampleRate`); the model property is `string?` | 906 of 1,155 manifests (every manifest with an audio stream) | Emit integer Hz and change the model to `int?`, then regenerate or rewrite the committed manifests. Or change the spec to a string, but integer Hz is the better machine value. |
-| `stream.language` | `^[a-z]{3}$` (ISO 639-2) | `^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$`. DVD manifests write the IFO's two-letter ISO 639-1 code as-is (`DvdManifestBuilder` via `NormalizeLanguage`) | 60 of 60 sampled DVD manifests use two-letter codes | Map DVD ISO 639-1 codes to ISO 639-2 in the DVD builder (Blu-ray already writes three letters), then tighten the pattern. |
+`-Refresh` is an explicit reviewed update. It copies the canonical schema and
+positive/negative/example fixtures and records their source revision. The check
+fails on byte differences, stale fixtures or changed provenance. CI checks the
+recorded canonical commit, never a mutable runtime download. To discover upstream
+changes, compare an updated canonical checkout without `-Refresh` first.
+The source spec commit must be available remotely before dependent CI can fetch it.
 
-### Extensions the spec does not define
+## Historical drafts and deployment
 
-The spec's objects set `additionalProperties: false`, so a spec validator rejects manifests
-that use any of these.
+Existing data remains untouched. Historical manifests can contain string sample
+rates, two-letter languages and extension evidence; they are not final-contract
+documents. Internal stored-draft reading is explicit and must never be used as an
+upload-validation fallback. New uploads require final-contract documents and
+receive an actionable rejection when obsolete draft fields/types are present.
+Data migration is a separate task, not part of schema synchronization.
 
-| Field | TheDiscDb use | Resolution options |
-|---|---|---|
-| `extensions` (root, `disc`, `title`, `stream`) and `$defs/extensions` | The generator writes scanner diagnostics under `thediscdb.optical-disc-manifest/scan-diagnostics` | Add the namespaced `extensions` object to the spec. |
-| `titleSource.part` | Zero-based part of a Blu-ray playlist split at a non-seamless connection (`BluRayTitleMapper`) | Add to the spec, or move into an extension. |
-| `segment.cell` | DVD cell number (`DvdManifestBuilder`) | Add to the spec, or move into an extension. |
-| `segment.dependentClip` | Blu-ray 3D dependent-view clip (`BluRayTitleMapper`) | Add to the spec, or move into an extension. |
-| `file.modifiedAt` | Allowed by the bundled schema, but the generator never writes it | Remove from the bundled schema, or add to the spec if it is wanted. |
+Deploy aligned producer/intake code together. An already-loaded old browser client
+may still generate an obsolete draft and must refresh/rescan after rejection.
+Diagnostics are no longer recoverable from a final ODM alone; absence of a
+diagnostic sidecar is not evidence that the scan had no warnings.
+Browser uploads and saved scan drafts reject generation errors even when the
+remaining JSON conforms; structural validity is not proof of a successful scan.
+Public filesystem scans fail on incomplete inventories before format detection,
+preserving the underlying access/I/O error rather than reporting "no disc".
 
-### Validation that the bundled schema relaxes
-
-These don't make generated manifests invalid, but the upload path accepts input the spec rejects.
-
-| Rule | Spec | Bundled schema |
-|---|---|---|
-| Identifier values | A per-kind pattern: content hash and DVD Disc ID `^[0-9A-F]{32}$`, AACS Disc ID `^[0-9A-F]{40}$`, matrix256 `^[0-9a-f]{64}$` | One pattern for every kind: `^[0-9A-Fa-f]{32,128}$` |
-| Identifier counts | Exactly one `thediscdb-content-hash`; at most one each of `matrix256`, `aacs-disc-id` and `dvd-disc-id` | At least one `thediscdb-content-hash`, with no maximums |
-| `disc.files` | `minItems: 1` when present | No minimum |
-
-### Spec fields the bundled schema lacks
-
-| Field | Spec | Effect |
-|---|---|---|
-| `title.label` | Optional menu-facing name (e.g. a BD-J title label), 1–255 characters | The upload path rejects a spec-valid manifest that includes it. |
-| `title.displaySize` | `maxLength: 64` | The bundled schema allows only 50 characters. |
-
-## Checking for drift
-
-Compare the two schema files structurally after any change to either. For example, fetch the
-published schema with
-`gh api -H "Accept: application/vnd.github.raw" repos/TheDiscDb/optical-disc-manifest/contents/schemas/v1/optical-disc-manifest.schema.json`
-and diff it against the bundled copy, key by key. Update this document when a difference is
-resolved or a new one is introduced.
+The public scanner is `tools/tools/OdmScanner`; `OdmScanner.Dev` is the separate
+research harness. Their shared filesystem adapter is the `TheDiscDb.DiscScan`
+library in tools; the old web CLI project has been removed. The browser uses the
+shared ODM generator directly, not this adapter. Release scripts and six-platform
+package checks live in the tools repository. Stable spec/scanner publication remains
+gated on platform evidence and explicit approval.

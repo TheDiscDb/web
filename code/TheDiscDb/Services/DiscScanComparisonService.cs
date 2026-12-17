@@ -88,7 +88,7 @@ public sealed class DiscScanComparisonService : IDiscScanComparisonService
             string manifestJson = Encoding.UTF8.GetString(manifestBytes);
 
             DiscInfo logDiscInfo = LogParser.Organize(LogParser.Parse(SplitLines(logText)));
-            var parsedManifest = new OpticalDiscManifestValidator().Parse(manifestJson);
+            var parsedManifest = OpticalDiscManifestValidator.ParseStoredDraft(manifestJson);
             if (!parsedManifest.IsValid)
             {
                 record = CreateErrorRecord(disc, parsedManifest.Error ?? "The manifest could not be parsed.", referenceHash, manifestHash);

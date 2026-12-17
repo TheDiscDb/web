@@ -145,22 +145,21 @@ phases so that MakeMKV logs can eventually be retired.
     mark is authored, including when all marks reference one PlayItem or when they cross
     PlayItems. The evidence-backed tolerance and the separate short-title start guard
     remain unchanged.
-  - New manifests retain ordered scanner diagnostics in the schema-supported extension
-    `thediscdb.optical-disc-manifest/scan-diagnostics`, including authored chapter marks,
-    final chapter-mark ticks, sentinel exclusions, parse failures, duplicate playlist
-    exclusions and per-stream promotion reasons. `ODM_BD_STREAM_TITLE_ATTRIBUTED` records
-    playlist-to-stream attribution separately from `ODM_BD_STREAM_TITLE_PROMOTED`, including
-    the original playlist/part, clip, duration evidence and removed chapter-mark count.
-    These describe reconciliation decisions; later duplicate exclusions may remove a candidate.
-    Older manifests remain supported.
+  - Final-contract manifests have **no extensions or diagnostics**. Browser scan
+    results retain warnings separately; developer scan/replay reports retain full
+    ordered diagnostics and unsupported-parser evidence. The explicit internal
+    stored-draft reader can recover historical extension diagnostics. New uploads
+    reject those draft manifests; regenerate rather than silently repairing them.
+    A final manifest alone cannot establish that its scan had no warnings.
 - **Admin UI retired (2026-11-19).** Following the scanner launch, the disc scan parity
   dashboard, per-disc comparison page and contribution-disc Parity column have been
   removed. Scanner uploads and stored comparison files remain unchanged.
 - **Publishing.** Approved contributions write `discNN.txt` and, when present, `discNN.odm.json`.
   The importer, the data-repo CI and the tools ignore `*.odm.json` when enumerating `disc*.json`.
-- **CLI.** `thediscdb-scan` (`code/TheDiscDb.DiscScan.Cli`) produces the same manifest from a
-  local disc on Windows, macOS and Linux. Packaging/publication mechanisms exist,
-  but they do not prove a public release has been published; see below. The optional
+- **CLI.** `OdmScanner` in TheDiscDb/tools produces the same manifest from a
+  local disc on Windows, macOS and Linux. Its shared filesystem-adapter library,
+  `TheDiscDb.DiscScan`, also lives in tools; the old web CLI project is removed.
+  Packaging/publication mechanisms do not prove a public release has been published. The optional
   post-log CLI upload is gated by `ShowScanFileUpload`.
 
 ## Remaining rollout and publication work
@@ -168,16 +167,13 @@ phases so that MakeMKV logs can eventually be retired.
 - **Collect evidence and investigate mismatches** before enabling phase 2. Record
   results for the current producer version; a graded similarity score is not a
   substitute for the exact-match gate.
-- **Publish and verify CLI packages.** As of 2026-10-29, the public GitHub release
-  lists for both `TheDiscDb/web` and `TheDiscDb/optical-disc-manifest` are empty.
-  This does not establish whether private draft releases exist.
-  [`Build-ScanCli.ps1`](../scripts/Build-ScanCli.ps1) builds all six runtimes;
-  [`Publish-ScanCli.ps1`](../scripts/Publish-ScanCli.ps1) targets
-  `TheDiscDb/optical-disc-manifest` and creates a **draft** by default (`-Publish`
-  makes it public). Smoke-test packages on their target platforms and verify
-  checksums before declaring publication complete.
-  The separate [tag-triggered workflow](../.github/workflows/publish-scan-cli.yml)
-  creates releases in **web**, not in the destination configured by the local scripts.
+- **Publish and verify CLI packages.** Build-OdmScanner.ps1 and
+  Publish-OdmScanner.ps1 now live in the tools repository's `scripts` directory.
+  They target `TheDiscDb/optical-disc-manifest`, require pinned clean sources and
+  record tools/web/spec provenance. Publication defaults to a draft. The obsolete
+  web release route is removed. Native checks on all six advertised platforms,
+  licensing review and explicit tag/publication approval remain release gates.
+  See [ODM reconciliation](ODM-SPEC-DRIFT.md).
 - **Choose when to expose CLI-file uploads.** The flag exists and is false in
   source defaults; do not assume the documented download/upload path is public
   merely because the implementation exists.
@@ -190,7 +186,7 @@ phases so that MakeMKV logs can eventually be retired.
 Already delivered: optional browser scans, stored comparison history, strict
 identify parity, graded similarity, re-comparison/admin dashboards, and manifest
 publication alongside approved contributions. The sibling tools repository also
-ships [OdmScanner](https://github.com/TheDiscDb/tools/blob/main/tools/OdmScanner/README.md) for local capture,
+provides [OdmScanner.Dev](https://github.com/TheDiscDb/tools/blob/main/tools/OdmScanner.Dev/README.md) for local capture,
 comparison, and regression replay; it is not an unimplemented scanner/replay task.
 
 ## Graded identify similarity v1

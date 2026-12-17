@@ -18,7 +18,6 @@ public sealed record OpticalDiscManifestDocument
     [JsonPropertyOrder(-70)]
     public required ManifestDisc Disc { get; init; }
 
-    public IReadOnlyDictionary<string, JsonElement>? Extensions { get; init; }
 }
 
 public sealed record ManifestProducer
@@ -78,14 +77,20 @@ public sealed record ManifestTitle
 {
     public required ManifestTitleSource Source { get; init; }
 
+    public string? Label { get; init; }
+
+    public string? DisplaySize { get; init; }
+
+    public int? ChapterCount { get; init; }
+
     public double? DurationSeconds { get; init; }
 
     /// <summary>
     /// Gets the observed size, in bytes, of the stream file(s) backing this title. For a
     /// stereoscopic 3D title this is the sum of the base-view clip and the dependent MVC
     /// clip file sizes when both are known. This is derived only from file-size metadata
-    /// (never by reading M2TS/SSIF payload bytes) and is a best-effort partial sum when
-    /// only some backing clip files are present in the file inventory.
+    /// (never by reading M2TS/SSIF payload bytes) and omitted when any backing file
+    /// is absent from the inventory.
     /// </summary>
     public long? SizeBytes { get; init; }
 
@@ -103,7 +108,8 @@ public sealed record ManifestTitle
     /// </summary>
     public ManifestStereoscopicView? Stereoscopic3D { get; init; }
 
-    public IReadOnlyDictionary<string, JsonElement>? Extensions { get; init; }
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, JsonElement>? ParserEvidence { get; init; }
 }
 
 public sealed record ManifestTitleSource
@@ -212,7 +218,7 @@ public sealed record ManifestStream
 
     public bool? IsInterlaced { get; init; }
 
-    public string? SampleRate { get; init; }
+    public int? SampleRate { get; init; }
 }
 
 public sealed record ManifestStereoscopicView
@@ -329,3 +335,7 @@ public sealed record ManifestGenerationResult
 
     public required ManifestScanMetrics Metrics { get; init; }
 }
+
+public sealed record ManifestParserEvidence(
+    ManifestTitleSource Source,
+    IReadOnlyDictionary<string, JsonElement> Evidence);

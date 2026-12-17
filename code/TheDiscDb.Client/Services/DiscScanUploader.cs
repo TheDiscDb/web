@@ -63,13 +63,14 @@ public sealed class DiscScanUploader
             await Task.Yield();
 
             ManifestGenerationResult result = await this.scanner.ScanAsync(selection.Files, onProgress, cancellationToken);
-            if (!result.Validation.IsValid)
+            if (!result.Validation.IsValid || result.Diagnostics.Any(item => item.Severity == "error"))
             {
                 // The generator validates against the same schema the upload endpoint enforces,
                 // so posting this would only fail again server-side.
                 return DiscScanUploadResult.Failure(
-                    "The scan produced a manifest that does not satisfy the disc manifest schema: "
-                    + string.Join(" ", result.Validation.Errors.Take(3)));
+                    "The scan produced invalid or incomplete disc metadata: "
+                    + string.Join(" ", result.Validation.Errors.Concat(result.Diagnostics
+                        .Where(item => item.Severity == "error").Select(item => item.Message)).Take(3)));
             }
 
             warnings = result.Diagnostics
@@ -199,11 +200,12 @@ public sealed class DiscScanUploader
             onProgress,
             cancellationToken,
             identifiers);
-        if (!manifest.Validation.IsValid)
+        if (!manifest.Validation.IsValid || manifest.Diagnostics.Any(item => item.Severity == "error"))
         {
             return (DiscScanUploadResult.Failure(
-                "The scan produced a manifest that does not satisfy the disc manifest schema: "
-                + string.Join(" ", manifest.Validation.Errors.Take(3))), null);
+                "The scan produced invalid or incomplete disc metadata: "
+                + string.Join(" ", manifest.Validation.Errors.Concat(manifest.Diagnostics
+                    .Where(item => item.Severity == "error").Select(item => item.Message)).Take(3))), null);
         }
 
         var warnings = manifest.Diagnostics

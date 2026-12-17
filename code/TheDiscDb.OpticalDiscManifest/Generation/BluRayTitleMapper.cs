@@ -47,7 +47,7 @@ internal static class BluRayTitleMapper
             Segments = playback.Segments,
             Streams = streams.Count > 0 ? streams : null,
             Stereoscopic3D = stereoscopic3D,
-            Extensions = CreateUnsupportedExtensionEvidence(playlist),
+            ParserEvidence = CreateUnsupportedExtensionEvidence(playlist),
         };
     }
 
@@ -196,9 +196,8 @@ internal static class BluRayTitleMapper
     /// counts once per segment, as MakeMKV counts it: Super 8 (4K) <c>00400.mpls</c>
     /// repeats clips through 266 segments and MakeMKV reports 4,036,239,360 bytes, the
     /// per-occurrence sum. Dependent clips count once each. Accounts for both the base
-    /// clip and the dependent clip without requiring both to be present in the file
-    /// inventory: returns a best-effort partial sum, or <see langword="null"/> when no
-    /// backing stream file is found for any referenced clip.
+    /// clip and the dependent clip. Omits the size if any backing file is missing:
+    /// a partial sum must not be presented as the title's observed size.
     /// </summary>
     private static long? ComputeTitleSizeBytes(
         IReadOnlyList<ManifestSegment> segments,
@@ -209,10 +208,8 @@ internal static class BluRayTitleMapper
         foreach (var segment in segments)
         {
             var file = DiscFileCatalog.Find(files, $"BDMV/STREAM/{segment.Clip}.m2ts");
-            if (file is not null)
-            {
-                total = (total ?? 0) + file.File.Size;
-            }
+            if (file is null) { return null; }
+            total = checked((total ?? 0) + file.File.Size);
         }
 
         var clipIds = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -235,10 +232,10 @@ internal static class BluRayTitleMapper
             var file = DiscFileCatalog.Find(files, $"BDMV/STREAM/{clipId}.m2ts");
             if (file is null)
             {
-                continue;
+                return null;
             }
 
-            total = (total ?? 0) + file.File.Size;
+            total = checked((total ?? 0) + file.File.Size);
         }
 
         return total;

@@ -32,12 +32,8 @@ public sealed class OpticalDiscManifestGeneratorTests
         Assert.DoesNotContain("\"diagnostics\"", System.Text.Encoding.UTF8.GetString(first.Json));
         Assert.NotEmpty(first.Manifest.Disc.Titles!);
         Assert.Equal(first.Json, second.Json);
-        var persistedDiagnostics = first.Manifest.Extensions![
-            "thediscdb.optical-disc-manifest/scan-diagnostics"];
-        Assert.Equal(first.Diagnostics.Count, persistedDiagnostics.GetArrayLength());
-        Assert.Contains(
-            persistedDiagnostics.EnumerateArray(),
-            item => item.GetProperty("code").GetString() == "ODM_BD_CHAPTER_FINAL_MARK");
+        Assert.DoesNotContain("\"extensions\"", System.Text.Encoding.UTF8.GetString(first.Json));
+        Assert.Contains(first.Diagnostics, item => item.Code == "ODM_BD_CHAPTER_FINAL_MARK");
         foreach (string code in new[]
         {
             "ODM_BD_PLAYLIST_AUTHORED_EVIDENCE",
@@ -45,15 +41,8 @@ public sealed class OpticalDiscManifestGeneratorTests
             "ODM_BD_PLAYLIST_PRESENTATION_TIMING",
         })
         {
-            Assert.Contains(persistedDiagnostics.EnumerateArray(),
-                item => item.GetProperty("code").GetString() == code
-                    && item.GetProperty("severity").GetString() == "info");
+            Assert.Contains(first.Diagnostics, item => item.Code == code && item.Severity == "info");
         }
-        Assert.Equal(
-            System.Text.Json.JsonSerializer.SerializeToElement(
-                first.Diagnostics.ToArray(),
-                TheDiscDb.OpticalDiscManifest.Serialization.OpticalDiscManifestJson.Options).GetRawText(),
-            persistedDiagnostics.GetRawText());
         Assert.All(
             files.Where(file => file.Path.EndsWith(".m2ts", StringComparison.OrdinalIgnoreCase)),
             file => Assert.Equal(0, file.ReadCount));
@@ -63,7 +52,7 @@ public sealed class OpticalDiscManifestGeneratorTests
     public void SchemaValidator_RejectsRemovedPropertiesAndMissingContentHash()
     {
         const string documentPrefix =
-            """{"schemaVersion":1,"producer":{"name":"test","version":"1"},"disc":{"format":"unknown","identifiers":[{"kind":"thediscdb-content-hash","value":"0123456789ABCDEF0123456789ABCDEF"}],"files":[]""";
+            """{"schemaVersion":1,"producer":{"name":"test","version":"1"},"disc":{"format":"unknown","identifiers":[{"kind":"thediscdb-content-hash","value":"0123456789ABCDEF0123456789ABCDEF"}]""";
         var validator = new TheDiscDb.OpticalDiscManifest.Validation.OpticalDiscManifestSchemaValidator();
         string[] invalidDocuments =
         [
@@ -297,6 +286,10 @@ public sealed class OpticalDiscManifestGeneratorTests
         // Title size must account for both 00300 (base) and 00301 (dependent) without
         // reading any payload bytes -- only file-size metadata.
         Assert.Equal(CombinedBytes, title.SizeBytes);
+        var incomplete = await generator.GenerateAsync(
+            CreateRequest(files.Where(file => file.Path != "BDMV/STREAM/00301.m2ts").ToArray(),
+                "aacs-disc-id", new string('F', 40)), TestContext.Current.CancellationToken);
+        Assert.All(incomplete.Manifest.Disc.Titles!, item => Assert.Null(item.SizeBytes));
 
         var clips = Assert.IsAssignableFrom<IReadOnlyList<ManifestClip>>(first.Manifest.Disc.Clips);
         Assert.Equal(2, clips.Count);
@@ -2179,7 +2172,7 @@ public sealed class OpticalDiscManifestGeneratorTests
                 && item.Path == $"BDMV/PLAYLIST/{playlistFileName}"
                 && item.Message.Contains("3.5"));
         string unsupportedExtensionEvidence =
-            title.Extensions!["thediscdb.optical-disc-manifest/unsupported-mpls-extensions"].GetRawText();
+            title.ParserEvidence!["thediscdb.optical-disc-manifest/unsupported-mpls-extensions"].GetRawText();
         Assert.Contains("\"typeIdentifier\":3", unsupportedExtensionEvidence);
         Assert.Contains("\"versionIdentifier\":5", unsupportedExtensionEvidence);
 

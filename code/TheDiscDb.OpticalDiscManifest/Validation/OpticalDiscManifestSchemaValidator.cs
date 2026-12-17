@@ -29,9 +29,35 @@ public sealed class OpticalDiscManifestSchemaValidator
 
     public ManifestValidationResult Validate(byte[] json)
     {
-        using var document = JsonDocument.Parse(json);
+        if (json.Length > OpticalDiscManifestConformance.MaxDocumentBytes)
+        {
+            return new(false, ["Manifest exceeds the 32 MiB document limit."]);
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions
+            {
+                MaxDepth = OpticalDiscManifestConformance.MaxDepth
+            });
+            return Validate(document.RootElement);
+        }
+        catch (JsonException ex)
+        {
+            return new(false, [$"Invalid manifest JSON: {ex.Message}"]);
+        }
+    }
+
+    private ManifestValidationResult Validate(JsonElement root)
+    {
+        var jsonErrors = OpticalDiscManifestConformance.CheckJson(root);
+        if (jsonErrors.Count > 0)
+        {
+            return new(false, jsonErrors);
+        }
+
         var results = schema.Evaluate(
-            document.RootElement,
+            root,
             new EvaluationOptions
             {
                 OutputFormat = OutputFormat.List,
@@ -39,7 +65,8 @@ public sealed class OpticalDiscManifestSchemaValidator
 
         if (results.IsValid)
         {
-            return new ManifestValidationResult(true, Array.Empty<string>());
+            var semanticErrors = OpticalDiscManifestConformance.CheckSemantics(root);
+            return new(semanticErrors.Count == 0, semanticErrors);
         }
 
         var errors = (results.Details ?? [])

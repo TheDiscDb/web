@@ -1,52 +1,20 @@
-using System.Reflection;
+using System.Text;
 using System.Text.Json;
-using Json.Schema;
+using TheDiscDb.OpticalDiscManifest.Validation;
 
 namespace TheDiscDb.Contributions.OpticalDiscManifest;
 
-/// <summary>
-/// The outcome of validating and deserializing an uploaded Optical Disc Manifest.
-/// </summary>
-/// <param name="Document">The parsed manifest, or <see langword="null"/> when validation failed.</param>
-/// <param name="Error">A single user-facing explanation of why the upload was rejected.</param>
 public sealed record OpticalDiscManifestParseResult(OpticalDiscManifestDocument? Document, string? Error)
 {
     public bool IsValid => Document is not null;
-
     public static OpticalDiscManifestParseResult Failure(string error) => new(null, error);
-
     public static OpticalDiscManifestParseResult Success(OpticalDiscManifestDocument document) => new(document, null);
 }
 
-/// <summary>
-/// Validates uploaded Optical Disc Manifest documents against the v1 JSON schema.
-/// </summary>
-/// <remarks>
-/// The schema is embedded in this assembly rather than read from the optical-disc-manifest
-/// repository on disk. Pinning it means the server always validates against the exact revision of
-/// the contract it was built to support, instead of whichever copy happens to be checked out
-/// alongside it. Validation runs in-process, so no external tooling is involved.
-/// </remarks>
 public sealed class OpticalDiscManifestValidator
 {
-    private const string SchemaResourceName =
-        "TheDiscDb.Contributions.OpticalDiscManifest.optical-disc-manifest.v1.schema.json";
+    private static readonly Lazy<OpticalDiscManifestSchemaValidator> Validator = new();
 
-    private const int MaxReportedErrors = 5;
-
-    private static readonly Lazy<JsonSchema> Schema = new(LoadSchema, isThreadSafe: true);
-
-    // Applicator errors are the noisy roll-ups an "anyOf"/"contains" keyword produces for every
-    // branch it tried. They bury the one error that actually explains the problem.
-    private static readonly EvaluationOptions Options = new()
-    {
-        OutputFormat = OutputFormat.List,
-        IncludeApplicatorErrors = false
-    };
-
-    /// <summary>
-    /// Validates <paramref name="json"/> against the ODM v1 schema and deserializes it on success.
-    /// </summary>
     public OpticalDiscManifestParseResult Parse(string json)
     {
         if (string.IsNullOrWhiteSpace(json))
@@ -54,110 +22,75 @@ public sealed class OpticalDiscManifestValidator
             return OpticalDiscManifestParseResult.Failure("The manifest file is empty.");
         }
 
-        JsonDocument parsed;
-        try
+        if (Encoding.UTF8.GetByteCount(json) > OpticalDiscManifestConformance.MaxDocumentBytes)
         {
-            parsed = JsonDocument.Parse(json);
-        }
-        catch (JsonException ex)
-        {
-            return OpticalDiscManifestParseResult.Failure($"The manifest is not valid JSON: {ex.Message}");
+            return OpticalDiscManifestParseResult.Failure("The manifest exceeds the 32 MiB document limit.");
         }
 
-        using (parsed)
+        var validation = Validator.Value.Validate(Encoding.UTF8.GetBytes(json));
+        if (!validation.IsValid)
         {
-            EvaluationResults results = Schema.Value.Evaluate(parsed.RootElement, Options);
-            if (!results.IsValid)
-            {
-                return OpticalDiscManifestParseResult.Failure(DescribeFailure(results));
-            }
+            return OpticalDiscManifestParseResult.Failure(
+                "The manifest is not valid JSON or does not conform to the Optical Disc Manifest v1 schema and semantic rules. "
+                + string.Join(" ", validation.Errors.Take(5))
+                + " Older draft manifests with extensions, display-string sample rates or two-letter languages must be regenerated.");
         }
 
-        OpticalDiscManifestDocument? document;
         try
         {
-            document = JsonSerializer.Deserialize<OpticalDiscManifestDocument>(
+            var document = JsonSerializer.Deserialize<OpticalDiscManifestDocument>(
                 json, OpticalDiscManifestDocument.SerializerOptions);
+            return document?.Disc is not null
+                ? OpticalDiscManifestParseResult.Success(document)
+                : OpticalDiscManifestParseResult.Failure("The manifest does not describe a disc.");
         }
         catch (JsonException ex)
         {
             return OpticalDiscManifestParseResult.Failure($"The manifest could not be read: {ex.Message}");
         }
-
-        if (document is null)
-        {
-            return OpticalDiscManifestParseResult.Failure("The manifest could not be read.");
-        }
-
-        // The schema pins schemaVersion to 1, so this only trips if the embedded schema is ever
-        // widened to cover more versions than the mapper below actually understands.
-        if (document.SchemaVersion != OpticalDiscManifestDocument.SupportedSchemaVersion)
-        {
-            return OpticalDiscManifestParseResult.Failure(
-                $"Unsupported manifest schema version {document.SchemaVersion}. " +
-                $"Only version {OpticalDiscManifestDocument.SupportedSchemaVersion} is supported.");
-        }
-
-        if (document.Disc is null)
-        {
-            return OpticalDiscManifestParseResult.Failure("The manifest does not describe a disc.");
-        }
-
-        return OpticalDiscManifestParseResult.Success(document);
     }
 
-    private static string DescribeFailure(EvaluationResults results)
+    /// <summary>
+    /// Reads historical internal artifacts without asserting final-spec conformance.
+    /// Never use this reader as a fallback for new uploads.
+    /// </summary>
+    public static OpticalDiscManifestParseResult ParseStoredDraft(string json)
     {
-        var messages = Flatten(results)
-            .Where(result => !result.IsValid && result.Errors is { Count: > 0 })
-            .SelectMany(result => result.Errors!.Values
-                .Select(message => Describe(result.InstanceLocation.ToString(), message)))
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        if (messages.Count == 0)
+        if (Encoding.UTF8.GetByteCount(json) > OpticalDiscManifestConformance.MaxDocumentBytes)
         {
-            return "The manifest does not conform to the Optical Disc Manifest v1 schema.";
+            return OpticalDiscManifestParseResult.Failure("The stored draft exceeds the 32 MiB document limit.");
         }
 
-        var reported = string.Join(" ", messages.Take(MaxReportedErrors));
-        if (messages.Count > MaxReportedErrors)
+        try
         {
-            reported += $" (and {messages.Count - MaxReportedErrors} more problems)";
-        }
-
-        return $"The manifest does not conform to the Optical Disc Manifest v1 schema. {reported}";
-    }
-
-    private static string Describe(string location, string message)
-        => string.IsNullOrEmpty(location) ? $"{message}." : $"At '{location}': {message}.";
-
-    private static IEnumerable<EvaluationResults> Flatten(EvaluationResults results)
-    {
-        yield return results;
-
-        if (results.Details is null)
-        {
-            yield break;
-        }
-
-        foreach (var child in results.Details)
-        {
-            foreach (var descendant in Flatten(child))
+            using var parsed = JsonDocument.Parse(json, new JsonDocumentOptions
             {
-                yield return descendant;
+                MaxDepth = OpticalDiscManifestConformance.MaxDepth
+            });
+            var jsonErrors = OpticalDiscManifestConformance.CheckJson(parsed.RootElement);
+            if (jsonErrors.Count > 0)
+            {
+                return OpticalDiscManifestParseResult.Failure(string.Join(" ", jsonErrors.Take(5)));
             }
+
+            var document = JsonSerializer.Deserialize<OpticalDiscManifestDocument>(
+                json, OpticalDiscManifestDocument.SerializerOptions);
+            if (document?.SchemaVersion != OpticalDiscManifestDocument.SupportedSchemaVersion || document.Disc is null)
+            {
+                return OpticalDiscManifestParseResult.Failure("The stored draft must describe a schemaVersion 1 disc.");
+            }
+
+            if (parsed.RootElement.TryGetProperty("extensions", out var extensions))
+            {
+                document.Extensions = extensions.Deserialize<Dictionary<string, JsonElement>>(
+                    OpticalDiscManifestDocument.SerializerOptions);
+            }
+
+            return OpticalDiscManifestParseResult.Success(document);
         }
-    }
-
-    private static JsonSchema LoadSchema()
-    {
-        var assembly = typeof(OpticalDiscManifestValidator).Assembly;
-        using Stream stream = assembly.GetManifestResourceStream(SchemaResourceName)
-            ?? throw new InvalidOperationException(
-                $"The embedded Optical Disc Manifest schema '{SchemaResourceName}' is missing from {assembly.GetName().Name}.");
-
-        using var reader = new StreamReader(stream);
-        return JsonSchema.FromText(reader.ReadToEnd());
+        catch (JsonException ex)
+        {
+            return OpticalDiscManifestParseResult.Failure($"The stored draft is not valid JSON: {ex.Message}");
+        }
     }
 }

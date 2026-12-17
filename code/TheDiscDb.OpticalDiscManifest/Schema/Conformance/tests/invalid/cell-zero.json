@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "producer": { "name": "test", "version": "1" },
+  "disc": {
+    "format": "dvd",
+    "identifiers": [{ "kind": "thediscdb-content-hash", "value": "0123456789ABCDEF0123456789ABCDEF" }],
+    "titles": [{ "source": { "title": 1 }, "segments": [{ "clip": "1-2", "cell": 0 }] }]
+  }
+}

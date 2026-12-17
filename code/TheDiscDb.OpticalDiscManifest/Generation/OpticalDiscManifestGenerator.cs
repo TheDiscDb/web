@@ -102,11 +102,6 @@ public sealed class OpticalDiscManifestGenerator
                 Titles = titles.Count > 0 ? titles : null,
                 Clips = clips.Count > 0 ? clips : null,
             },
-            Extensions = new Dictionary<string, JsonElement>
-            {
-                ["thediscdb.optical-disc-manifest/scan-diagnostics"] =
-                    JsonSerializer.SerializeToElement(orderedDiagnostics, OpticalDiscManifestJson.Options),
-            },
         };
 
         var json = OpticalDiscManifestJson.Serialize(manifest);

@@ -104,6 +104,42 @@ public class OpticalDiscManifestValidatorTests
 
         await Assert.That(result.IsValid).IsFalse();
     }
+
+    [Test]
+    public async Task StoredDraft_RequiresExplicitReaderAndRetainsHistoricalDiagnostics()
+    {
+        string draft = MinimalManifest.Replace("\"disc\":", """
+            "extensions": { "thediscdb": { "scanDiagnostics": [] } },
+            "disc":
+            """).Replace("\"identifiers\":", """
+            "titles": [{ "streams": [{ "type": "audio", "language": "en", "sampleRate": "48 kHz" }] }],
+            "identifiers":
+            """);
+
+        var upload = Validator.Parse(draft);
+        var stored = OpticalDiscManifestValidator.ParseStoredDraft(draft);
+
+        await Assert.That(upload.IsValid).IsFalse();
+        await Assert.That(upload.Error).Contains("regenerated");
+        await Assert.That(stored.IsValid).IsTrue();
+        await Assert.That(stored.Document!.Disc!.Titles[0].Streams[0].Language).IsEqualTo("en");
+        await Assert.That(stored.Document.Extensions!.ContainsKey("thediscdb")).IsTrue();
+    }
+
+    [Test]
+    public async Task Parse_PreservesOptionalTitleLabelAndLongDisplaySize()
+    {
+        string display = new('x', 64);
+        string json = MinimalManifest.Replace("\"identifiers\":",
+            $"\"titles\": [{{ \"source\": {{ \"title\": 1 }}, \"label\": \"Feature\", \"displaySize\": \"{display}\" }}], \"identifiers\":");
+
+        var result = Validator.Parse(json);
+
+        await Assert.That(result.IsValid).IsTrue();
+        await Assert.That(result.Document!.Disc!.Titles[0].Label).IsEqualTo("Feature");
+        await Assert.That(result.Document.Disc.Titles[0].DisplaySize).IsEqualTo(display);
+        await Assert.That(Validator.Parse(json.Replace(display, display + "x")).IsValid).IsFalse();
+    }
 }
 
 public class OpticalDiscManifestMapperTests

@@ -26,6 +26,8 @@ public sealed class OpticalDiscManifestDocument
     public OpticalDiscManifestProducer? Producer { get; set; }
     public DateTimeOffset? CapturedAt { get; set; }
     public OpticalDiscManifestDisc? Disc { get; set; }
+    // Historical diagnostics are accepted only by the explicit stored-draft reader.
+    [JsonIgnore]
     public Dictionary<string, JsonElement>? Extensions { get; set; }
 }
 
@@ -70,7 +72,6 @@ public sealed class OpticalDiscManifestFile
 {
     public string? Path { get; set; }
     public long SizeBytes { get; set; }
-    public DateTimeOffset? ModifiedAt { get; set; }
 }
 
 public sealed class OpticalDiscManifestTitle
@@ -80,6 +81,7 @@ public sealed class OpticalDiscManifestTitle
     private IList<OpticalDiscManifestSegment> segments = [];
 
     public OpticalDiscManifestTitleSource? Source { get; set; }
+    public string? Label { get; set; }
     public double? DurationSeconds { get; set; }
     public long? SizeBytes { get; set; }
     public string? DisplaySize { get; set; }

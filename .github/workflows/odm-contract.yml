@@ -1,0 +1,35 @@
+name: ODM contract
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read canonical pin
+        id: pin
+        shell: pwsh
+        run: |
+          $pin = Get-Content code/TheDiscDb.OpticalDiscManifest/Schema/source.json -Raw | ConvertFrom-Json
+          "revision=$($pin.revision)" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@v4
+        with:
+          repository: TheDiscDb/optical-disc-manifest
+          ref: ${{ steps.pin.outputs.revision }}
+          path: .odm-spec
+      - name: Check pinned schema and fixtures
+        shell: pwsh
+        run: ./scripts/Sync-OdmSchema.ps1 -SpecRepository .odm-spec
+      - name: Check canonical reference suite
+        shell: pwsh
+        run: ./.odm-spec/tests/Run-Tests.ps1
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Check generator and implementation conformance
+        run: dotnet run --project code/TheDiscDb.OpticalDiscParsers.Tests -p:NuGetAudit=false -- --no-progress
