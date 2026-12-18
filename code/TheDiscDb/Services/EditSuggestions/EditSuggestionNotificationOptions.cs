@@ -4,17 +4,15 @@ namespace TheDiscDb.Services.EditSuggestions;
 /// Controls which edit-suggestion email audiences are notified. This is separate
 /// from Mailgun configuration: even when Mailgun is fully configured, no
 /// edit-suggestion mail is sent unless the relevant audience switch below is
-/// <c>true</c>. Splitting admins from users lets us, for example, email the admin
-/// on every new suggestion while keeping users silent until we choose to enable
-/// user-facing mail. Both default to <c>false</c>, so the feature ships dormant
+/// <c>true</c>. Admin submission alerts are handled separately by TaskBuddy's
+/// pending-suggestion digest. Both default to <c>false</c>, so the feature ships dormant
 /// and every notification call site stays harmless until turned on.
 /// Bind from configuration section <c>EditSuggestions:Notifications</c>.
 /// </summary>
 public sealed class EditSuggestionNotificationOptions
 {
     /// <summary>
-    /// When <c>true</c>, send admin-facing notifications: a new suggestion was
-    /// submitted, and when a user replies on a suggestion. Routed to
+    /// When <c>true</c>, notify admins when a user replies on a suggestion. Routed to
     /// <c>Mailgun:AdminEmail</c>.
     /// </summary>
     public bool NotifyAdmins { get; set; }

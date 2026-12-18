@@ -43,39 +43,9 @@ public sealed class EditSuggestionNotificationService : IEditSuggestionNotificat
     {
         var opts = options.CurrentValue;
         var notify = notificationOptions.CurrentValue;
-        var displayName = userName ?? "A user";
         var label = DescribeSuggestion(suggestion);
 
-        // Admin notification
-        if (!notify.NotifyAdmins)
-        {
-            logger.LogDebug("Admin notifications disabled — skipping admin notification for edit suggestion {Id}", suggestion.Id);
-        }
-        else if (string.IsNullOrEmpty(opts.AdminEmail))
-        {
-            logger.LogWarning("Mailgun AdminEmail is not configured — skipping admin notification for edit suggestion {Id}", suggestion.Id);
-        }
-        else
-        {
-            var adminUrl = AdminUrl(suggestion);
-            var html = WrapInEmailLayout($"""
-                    <h2 style="color: {BrandColor}; margin-top: 0;">New Edit Suggestion</h2>
-                    <p><strong>{E(displayName)}</strong>{(string.IsNullOrEmpty(userEmail) ? "" : $" ({E(userEmail)})")} submitted an edit suggestion.</p>
-                    {SuggestionDetailsTable(suggestion)}
-                    <p><a href="{adminUrl}" style="display: inline-block; padding: 10px 20px; background-color: {BrandColor}; color: #ffffff; text-decoration: none; border-radius: 4px;">Review Suggestion</a></p>
-                """);
-
-            var message = new MailgunMessage
-            {
-                To = [opts.AdminEmail],
-                Subject = $"New Edit Suggestion: {label}",
-                Html = html,
-                Tags = ["edit-suggestion-admin-notification"]
-            };
-            EnrichMessage(message, suggestion, "edit-suggestion-submitted", replyTo: userEmail);
-            await SendAsync(message, suggestion.Id, "admin submitted notification", cancellationToken);
-        }
-
+        // Admin submission alerts are batched by TaskBuddy's review-queue digest.
         // User confirmation
         if (!notify.NotifyUsers)
         {

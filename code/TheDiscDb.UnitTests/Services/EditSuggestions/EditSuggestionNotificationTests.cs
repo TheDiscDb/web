@@ -468,7 +468,7 @@ public class EditSuggestionNotificationTests
     }
 
     [Test]
-    public async Task RealImpl_AdminsOnly_Submitted_SendsAdminNotOnlyAdmin()
+    public async Task RealImpl_AdminsOnly_Submitted_DoesNotSendImmediateAdminAlert()
     {
         var mailgun = new RecordingMailgunClient();
         var service = CreateRealService(notifyAdmins: true, notifyUsers: false, mailgun);
@@ -476,9 +476,7 @@ public class EditSuggestionNotificationTests
 
         await service.NotifySuggestionSubmittedAsync(suggestion, "user@example.com", "Test User", CT);
 
-        // Admin gets the "new suggestion" email; the user confirmation is suppressed.
-        await Assert.That(mailgun.Sent.Count).IsEqualTo(1);
-        await Assert.That(mailgun.Sent[0].To.Single()).IsEqualTo("admin@test");
+        await Assert.That(mailgun.Sent.Count).IsEqualTo(0);
     }
 
     [Test]
@@ -509,17 +507,34 @@ public class EditSuggestionNotificationTests
     }
 
     [Test]
-    public async Task RealImpl_UsersOnly_Submitted_SendsUserConfirmationOnly()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task RealImpl_UsersEnabled_Submitted_SendsUserConfirmationOnly(bool notifyAdmins)
     {
         var mailgun = new RecordingMailgunClient();
-        var service = CreateRealService(notifyAdmins: false, notifyUsers: true, mailgun);
+        var service = CreateRealService(notifyAdmins, notifyUsers: true, mailgun);
         var suggestion = new EditSuggestion { Id = 10, UserId = "user-1", TargetEntityType = "release" };
 
         await service.NotifySuggestionSubmittedAsync(suggestion, "user@example.com", "Test User", CT);
 
-        // The admin notification is suppressed; only the user confirmation goes out.
         await Assert.That(mailgun.Sent.Count).IsEqualTo(1);
         await Assert.That(mailgun.Sent[0].To.Single()).IsEqualTo("user@example.com");
+    }
+
+    [Test]
+    public async Task RealImpl_UsersEnabled_ResolutionAndAdminMessageStillSendToUser()
+    {
+        var mailgun = new RecordingMailgunClient();
+        var service = CreateRealService(notifyAdmins: true, notifyUsers: true, mailgun);
+        var suggestion = new EditSuggestion { Id = 11, UserId = "user-1", Status = EditSuggestionStatus.Approved };
+
+        await service.NotifySuggestionResolvedAsync(suggestion, "user@example.com", CT);
+        await service.NotifyMessageFromAdminAsync(suggestion, "Thanks", "user@example.com", CT);
+
+        await Assert.That(mailgun.Sent.Count).IsEqualTo(2);
+        await Assert.That(mailgun.Sent.All(message => message.To.SequenceEqual(["user@example.com"]))).IsTrue();
+        await Assert.That(mailgun.Sent[0].Tags.Contains("edit-suggestion-resolved")).IsTrue();
+        await Assert.That(mailgun.Sent[1].Tags.Contains("edit-suggestion-message-user-notification")).IsTrue();
     }
 
     // ---- Null impl -------------------------------------------------------

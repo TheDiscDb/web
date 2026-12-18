@@ -13,8 +13,8 @@ using TheDiscDb.Web.Data;
 public interface IEditSuggestionNotificationService
 {
     /// <summary>
-    /// A user submitted a new suggestion: notify admins that there is something
-    /// to review and send the suggester a confirmation.
+    /// A user submitted a new suggestion: send the suggester a confirmation.
+    /// Admin submission alerts are batched separately by TaskBuddy.
     /// </summary>
     Task NotifySuggestionSubmittedAsync(
         EditSuggestion suggestion,

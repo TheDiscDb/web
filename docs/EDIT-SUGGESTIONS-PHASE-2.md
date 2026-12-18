@@ -60,8 +60,15 @@ below reflects it.
   (`EditSuggestionHistoryService`), and **email notifications**
   (`EditSuggestionNotificationService`, gated by
   `EditSuggestions:Notifications:NotifyAdmins` / `NotifyUsers`). Checked-in
-  defaults enable admin mail and disable user mail; production overrides are not
-  established by this source review.
+  defaults enable admin user-message alerts and disable user mail. New-submission
+  admin alerts are instead batched by the sibling tools repository's TaskBuddy
+  `EditSuggestionDigest` task: it emails all reviewable suggestions only when a
+  previously unemailed item is present, and skips empty/no-change runs. Clean
+  auto-approved disc-ID backfills are excluded. Configure TaskBuddy's own Mailgun
+  settings and durable local state before deploying the web notification change;
+  TaskBuddy must stay running for submission alerts. See `tools\README.md` in the
+  sibling tools repository for configuration and rollout details. Production
+  overrides are not established by this source review.
 - **DB → data-repo sync hooks** (`EditSuggestionSyncService`) — approvals apply to
   the DB and flag `SyncedToFilesAt = null`; `GetUnsyncedChangesAsync` /
   `MarkSyncedAsync` let the external ContributionBuddy tool PR the changes into the
@@ -195,7 +202,8 @@ or placeholder schema from this older backlog.
 Email notifications are wired with separate audience gates (`NotifyAdmins` and
 `NotifyUsers` under `EditSuggestions:Notifications`), with one summary email per
 suggestion at final resolution. User mail is disabled in checked-in defaults;
-admin mail is enabled. Users still need category/master opt-out and a real
+admin user-message mail is enabled. Admin submission digests are controlled
+separately by TaskBuddy, not these website audience gates. Users still need category/master opt-out and a real
 one-click unsubscribe endpoint.
 
 **Owner/design:** [User Preferences](FEATURE-USER-PREFERENCES.md) specifies one

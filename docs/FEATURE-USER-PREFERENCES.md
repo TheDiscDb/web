@@ -49,7 +49,10 @@ preferences store.
   `EditSuggestions:Notifications`). Both option properties default to `false`,
   but checked-in `appsettings.json` explicitly enables `NotifyAdmins` and leaves
   `NotifyUsers` false; development disables both. These are source defaults, not a
-  verification of production settings. There is still no per-user gate.
+  verification of production settings. Admin submission alerts now come from
+  TaskBuddy's hourly pending-suggestion digest in the sibling tools repository;
+  `NotifyAdmins` still controls immediate incoming user-message alerts.
+  There is still no per-user gate.
 
 Both are Mailgun-backed (`MailgunClient` / `MailgunMessage`), render branded HTML from markdown,
 and are best-effort (failures are logged and swallowed).
