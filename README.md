@@ -220,8 +220,14 @@ The 15-minute caches stay separate by host. Cache misses are serialized within
 each application instance and rechecked before rebuilding, so concurrent index,
 category, or groups requests do not launch duplicate database scans. Failed or
 cancelled builds are not cached; cancelling a waiting request does not cancel
-the active request's build. XML responses avoid the additional full-document
-byte-array and memory-stream copies.
+the active request's build. Index, category, and groups XML is written directly
+to the response with an asynchronous XML writer, flushing the opening and
+completed documents. Category and groups sitemaps also flush every 128 entries;
+the small sitemap index does not need batch flushing. Group sitemaps cache URL nodes
+rather than serialized XML. No full-document XML string or byte array is built.
+Request cancellation stops serialization; slow clients apply backpressure at
+each flush. A cold cache still requires URL generation to finish before XML
+streaming begins; this is not database-to-client streaming.
 
 ---
 
