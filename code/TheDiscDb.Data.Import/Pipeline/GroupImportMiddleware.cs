@@ -714,27 +714,32 @@ namespace TheDiscDb.Data.Import.Pipeline
 
             if (!string.IsNullOrEmpty(imdbId))
             {
-                group = await this.GetDbContext().Groups.FirstOrDefaultAsync(g => g.ImdbId == imdbId, cancellationToken);
-
-                if (group == null)
-                {
-                    // Check for collisions based on name
-                    group = await this.GetDbContext().Groups.FirstOrDefaultAsync(g => g.Name == name, cancellationToken);
-
-                    if (group != null)
-                    {
-                        // There is a name collision
-                        throw new NameCollisionException(name, imdbId, group);
-                    }
-                }
+                group = this.GetDbContext().Groups.Local.FirstOrDefault(g => g.ImdbId == imdbId)
+                    ?? groupCache.Values.FirstOrDefault(g => g.ImdbId == imdbId)
+                    ?? await this.GetDbContext().Groups.FirstOrDefaultAsync(g => g.ImdbId == imdbId, cancellationToken);
             }
-            else
+
+            if (group == null)
             {
-                group = await this.GetDbContext().Groups.FirstOrDefaultAsync(g => g.Name == name, cancellationToken);
+                // Slug is the unique database key; display names can differ in punctuation.
+                // Include pending groups because queries do not return unsaved entities.
+                string slug = name.Slugify();
+                group = this.GetDbContext().Groups.Local.FirstOrDefault(g => g.Slug == slug)
+                    ?? groupCache.Values.FirstOrDefault(g => g.Slug == slug)
+                    ?? await this.GetDbContext().Groups.FirstOrDefaultAsync(g => g.Slug == slug, cancellationToken)
+                    ?? this.GetDbContext().Groups.Local.FirstOrDefault(g => g.Name == name)
+                    ?? groupCache.Values.FirstOrDefault(g => g.Name == name)
+                    ?? await this.GetDbContext().Groups.FirstOrDefaultAsync(g => g.Name == name, cancellationToken);
+
+                if (group != null && !string.IsNullOrEmpty(imdbId))
+                {
+                    throw new NameCollisionException(name, imdbId, group);
+                }
             }
 
             if (group != null)
             {
+                group = ResolveTracked(group);
                 groupCache.TryAdd(cacheKey, group);
             }
 
@@ -756,15 +761,10 @@ namespace TheDiscDb.Data.Import.Pipeline
                 return ResolveTracked(cachedGroup);
             }
 
-            MediaItemGroup? result = null;
-            if (string.IsNullOrEmpty(group.ImdbId))
-            {
-                result = await this.GetDbContext().MediaItemGroup.FirstOrDefaultAsync(g => g.Role == roleName && g.Group != null && g.Group.Name == group.Name && g.MediaItemId == mediaItemId, cancellationToken);
-            }
-            else
-            {
-                result = await this.GetDbContext().MediaItemGroup.FirstOrDefaultAsync(g => g.Role == roleName && g.Group != null && g.Group.ImdbId == group.ImdbId && g.MediaItemId == mediaItemId, cancellationToken);
-            }
+            MediaItemGroup? result = this.GetDbContext().MediaItemGroup.Local.FirstOrDefault(g =>
+                g.Role == roleName && g.MediaItemId == mediaItemId && g.Group?.Slug == group.Slug)
+                ?? await this.GetDbContext().MediaItemGroup.FirstOrDefaultAsync(g =>
+                    g.Role == roleName && g.Group != null && g.Group.Slug == group.Slug && g.MediaItemId == mediaItemId, cancellationToken);
 
             if (result != null)
             {
