@@ -65,6 +65,10 @@ independently.
   of one release.
 - **Interactive identification gate**: `IdentifyDiscItems.razor` disables **Done Identifying**
   when `identifiedTitles.Count == 0` — so a disc can't currently be finished with no items.
+- **Submission checklist**: every disc must have at least one identified item. Release and
+  boxset reviews show the failing disc names and recheck saved items on submission.
+  Copied discs are checked against the identified items on their published source disc;
+  uploaded logs or manifests alone do not satisfy this check.
 - **Engram** (`/api/engram`): an API ingestion path (submit disc by content hash, upload scan
   logs, upload images) with **no interactive identification** — every Engram disc lands with logs
   and **zero identified items** by construction.

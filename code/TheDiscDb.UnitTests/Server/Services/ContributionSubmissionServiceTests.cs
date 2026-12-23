@@ -81,6 +81,65 @@ public class ContributionSubmissionServiceTests
         await Assert.That((await fresh.UserContributions.SingleAsync()).Status).IsEqualTo(UserContributionStatus.Pending);
     }
 
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task SubmitAsync_RequiresPersistedItemsOnDisc(bool hasItems)
+    {
+        var factory = new Factory();
+        await using var database = factory.CreateDbContext();
+        var contribution = new UserContribution { UserId = "owner" };
+        var disc = new UserContributionDisc { Name = "Feature", ManifestUploaded = true };
+        if (hasItems)
+            disc.Items.Add(new UserContributionDiscItem { Name = "Movie" });
+        contribution.Discs.Add(disc);
+        database.UserContributions.Add(contribution);
+        await database.SaveChangesAsync();
+        var notifications = new Notifications();
+        var service = CreateService(factory, database, notifications, new DiscHasItemsValidation(factory));
+
+        var result = await service.SubmitAsync(contribution.Id, "owner", CancellationToken.None);
+
+        await Assert.That(result.Succeeded).IsEqualTo(hasItems);
+        await Assert.That(notifications.Created).IsEqualTo(hasItems ? 1 : 0);
+        await using var fresh = factory.CreateDbContext();
+        await Assert.That((await fresh.UserContributions.SingleAsync()).Status)
+            .IsEqualTo(hasItems ? UserContributionStatus.ReadyForReview : UserContributionStatus.Pending);
+        if (!hasItems)
+            await Assert.That(result.Errors.Single()).Contains("Feature");
+    }
+
+    [Test]
+    public async Task SubmitAsync_ItemsRemovedAfterReview_BlocksSubmission()
+    {
+        var factory = new Factory();
+        await using var database = factory.CreateDbContext();
+        var contribution = new UserContribution
+        {
+            UserId = "owner",
+            Discs = [new UserContributionDisc
+            {
+                Name = "Feature",
+                Items = [new UserContributionDiscItem { Name = "Movie" }]
+            }]
+        };
+        database.UserContributions.Add(contribution);
+        await database.SaveChangesAsync();
+        var validator = new DiscHasItemsValidation(factory);
+        await Assert.That((await validator.Validate(contribution, CancellationToken.None)).IsSuccess).IsTrue();
+        await using (var other = factory.CreateDbContext())
+        {
+            other.UserContributionDiscItems.RemoveRange(other.UserContributionDiscItems);
+            await other.SaveChangesAsync();
+        }
+
+        var result = await CreateService(factory, database, new Notifications(), validator)
+            .SubmitAsync(contribution.Id, "owner", CancellationToken.None);
+
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert.That(result.Errors.Single()).Contains("Feature");
+    }
+
     private static ContributionSubmissionService CreateService(Factory factory, SqlServerDataContext database,
         Notifications notifications, params IContributionValidation[] validators)
         => new(factory, validators, new ContributionHistoryService(database), notifications,

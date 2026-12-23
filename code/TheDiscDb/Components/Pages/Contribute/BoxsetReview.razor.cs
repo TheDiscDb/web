@@ -116,6 +116,12 @@ public partial class BoxsetReview : ComponentBase
                 return;
             }
 
+            foreach (var validator in Validators)
+            {
+                Results[validator.DisplayName] = await validator.Validate(boxset, CancellationToken.None);
+            }
+            if (!PassedValidation) return;
+
             boxset.Status = UserContributionStatus.ReadyForReview;
 
             // Auto-set all member discs' parent contributions' release slugs to match boxset slug
