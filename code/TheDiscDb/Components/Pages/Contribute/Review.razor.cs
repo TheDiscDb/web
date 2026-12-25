@@ -31,16 +31,7 @@ public partial class Review : ComponentBase, IAsyncDisposable
     private IdEncoder IdEncoder { get; set; } = null!;
 
     [Inject]
-    private IContributionHistoryService HistoryService { get; set; } = null!;
-
-    [Inject]
-    private IContributionNotificationService NotificationService { get; set; } = null!;
-
-    [Inject]
     private UserManager<TheDiscDbUser> UserManager { get; set; } = null!;
-
-    [Inject]
-    private ILogger<Review> Logger { get; set; } = null!;
 
     [CascadingParameter]
     private Task<AuthenticationState> Authentication { get; set; } = null!;
@@ -51,8 +42,9 @@ public partial class Review : ComponentBase, IAsyncDisposable
     private readonly CancellationTokenSource cts = new();
     private CancellationToken ComponentCt => this.cts.Token;
 
+    private bool HasPartialDiscs => Contribution?.Discs.Any(d => d.IsPartial) == true;
     private bool PassedValidation => this.Results.Values.All(r => r.IsSuccess);
-    private bool IsSubmitForReviewButtonDisabled => !PassedValidation;
+    private bool IsSubmitForReviewButtonDisabled => isSubmitting || !PassedValidation;
     private string? submissionError;
     [Inject] private ContributionSubmissionService Submission { get; set; } = default!;
     private bool isSubmitting;

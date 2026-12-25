@@ -60,16 +60,27 @@ else
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>
-                    <strong>@change.Type</strong>
+                    <strong>@PartialPresentation.ChangeLabel(change.Type)</strong>
                     <span class="badge @GetChangeStatusBadge(change.Status) ms-2">@change.Status</span>
                 </span>
             </div>
             <div class="card-body">
-                <TheDiscDb.Client.Controls.JsonDiff
-                    OriginalJson="@change.OriginalSnapshotJson"
-                    ProposedJson="@change.ProposedJson"
-                    PreserveOnEmptyKeys="@(change.Type == TheDiscDb.Data.Changes.DiscFields.DiscFieldsUpdate.Key ? DiscAddOnlyFields : null)"
-                    ExcludeKeys="@IdentityFields" />
+                @if (change.Type == TheDiscDb.Data.Changes.Partial.DiscPartialUpdate.Key)
+                {
+                    <p class="alert alert-warning">This partial status change affects every release sharing this disc's identification, including boxsets.</p>
+                }
+                @if (PartialPresentation.IsPartialChange(change.Type))
+                {
+                    <PartialChangeSummary Change="@change" />
+                }
+                else
+                {
+                    <TheDiscDb.Client.Controls.JsonDiff
+                        OriginalJson="@change.OriginalSnapshotJson"
+                        ProposedJson="@change.ProposedJson"
+                        PreserveOnEmptyKeys="@(change.Type == TheDiscDb.Data.Changes.DiscFields.DiscFieldsUpdate.Key ? DiscAddOnlyFields : null)"
+                        ExcludeKeys="@IdentityFields" />
+                }
 
                 @if (!string.IsNullOrEmpty(change.AdminNote))
                 {

@@ -14,19 +14,28 @@
 
 <div class="contribute-layout identify-title-page">
     <section class="contribute-hero compact">
-        <h1>Identify Disc Items</h1>
-        <p>Identify the items on this disc by providing titles and other information.</p>
-        <p>You can edit the title by clicking on the title link. Once you have identified all items, click the "Done Identifying" button.</p>
+        @if (readOnlyDisc != null)
+        {
+            <h1>Shared disc identification</h1>
+            <p>Use the edit icon beside a title to suggest changes to its identification. Changes are reviewed and apply to every release using this disc.</p>
+        }
+        else
+        {
+            <h1>Identify Disc Items</h1>
+            <p>Identify the items on this disc by providing titles and other information.</p>
+            <p>Click a title to edit it. When you are finished, click "Done Identifying".</p>
+        }
     </section>
 
     @if (readOnlyDisc != null && readOnlyItem != null && readOnlyRelease != null)
     {
         <div class="alert alert-info">
-            This disc was copied from an existing database disc. The details below will be updated from the source disc when you finish the contribution.
+            <p>This contribution reuses an existing database disc, so its identification cannot be edited directly in this draft. Use the edit links below to suggest changes to the shared disc.</p>
+            <p>The latest shared identification will be used when you finish the contribution.</p>
         </div>
 
         <section class="info-card mb-3">
-            <h2>Existing disc view</h2>
+            <h2>Published disc</h2>
             <dl class="row mb-0">
                 <dt class="col-sm-3">Media item</dt>
                 <dd class="col-sm-9">@readOnlyItem.Title (@readOnlyItem.Year)</dd>
@@ -55,16 +64,19 @@
                 <QuickGrid Items="readOnlyTitles" Class="striped-grid">
                     <PropertyColumn Property="@(t => t.Index)" Title="#" />
                     <PropertyColumn Property="@(t => t.SourceFile)" Title="Source File" />
-                    <PropertyColumn Property="@(t => t.Description)" Title="Description" />
+                    <TemplateColumn Title="Description">
+                        @context.Description
+                        @if (GetReadOnlyTitleEditUrl(context) is { } editUrl)
+                        {
+                            <a class="icon-btn" href="@editUrl" title="Suggest edits to this title"><i class="e-icons e-edit"></i></a>
+                        }
+                    </TemplateColumn>
                     <PropertyColumn Property="@(t => t.ItemType)" Title="Type" />
                     <PropertyColumn Property="@(t => t.Season)" Title="Season" />
                     <PropertyColumn Property="@(t => t.Episode)" Title="Episode" />
                     <PropertyColumn Property="@(t => t.SegmentMap)" Title="Segment Map" />
                     <PropertyColumn Property="@(t => t.Duration)" Title="Duration" />
                     <PropertyColumn Property="@(t => t.DisplaySize)" Title="Size" />
-                    <TemplateColumn Title="Filename">
-                        @GetReadOnlyFileName(context)
-                    </TemplateColumn>
                 </QuickGrid>
             }
             else
@@ -74,6 +86,10 @@
         </section>
 
         <div class="cta-row split">
+            @if (ReadOnlyDiscUrl is { } publishedUrl)
+            {
+                <a class="e-btn e-outline" href="@publishedUrl">View published disc</a>
+            }
             <a class="e-btn e-primary" href="/contribution/@ContributionId">Back to contribution</a>
         </div>
     }
@@ -118,6 +134,16 @@
                 </div>
             </div>
         </div>
+
+        @if (disc != null && string.IsNullOrEmpty(disc.ExistingDiscPath))
+        {
+            <ContributionIncompleteEditor @key="disc.EncodedId"
+                                  ContributionId="@(ContributionId!)" DiscId="@(DiscId!)"
+                                  IsPartial="disc.IsPartial" Reason="@disc.PartialReason"
+                                  Note="@disc.PartialNote"
+                                  Disabled="callInProgress" MarkedIncompleteChanged="OnMarkedIncompleteChanged"
+                                  BusyChanged="OnIncompleteStatusBusyChanged" />
+        }
 
         <QuickGrid @key="this.quickGridVersion" Items="filteredTitles" Class="striped-grid">
             <PropertyColumn Property="@(t => t.ChapterCount)" Sortable="true">

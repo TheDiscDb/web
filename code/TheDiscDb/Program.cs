@@ -361,6 +361,8 @@ else
 
 builder.Services.Configure<SearchOptions>(builder.Configuration.GetSection("Search"));
 builder.Services.AddSingleton<CacheHelper>();
+builder.Services.AddSingleton<TheDiscDb.Services.EditSuggestions.IEditSuggestionCacheInvalidator>(
+    services => services.GetRequiredService<CacheHelper>());
 builder.Services.AddSingleton<SitemapGenerator>();
 
 builder.Services.AddFileSystemAccessService();
@@ -398,6 +400,7 @@ builder.Services.AddSingleton<IContributionValidation, UniqueReleaseSlugValidati
 builder.Services.AddSingleton<TheDiscDb.Services.Contributions.ExistingReleaseContributionService>();
 builder.Services.AddScoped<TheDiscDb.Services.ContributionSubmissionService>();
 builder.Services.AddSingleton<IContributionValidation, ExistingReleaseContributionValidation>();
+builder.Services.AddSingleton<IContributionValidation, PartialContributionValidation>();
 builder.Services.AddSingleton<IContributionValidation, UniqueDiscSlugValidation>();
 builder.Services.AddSingleton<IContributionValidation, ReleaseHasDiscsValidation>();
 builder.Services.AddSingleton<IContributionValidation, ReleaseImageValidation>();

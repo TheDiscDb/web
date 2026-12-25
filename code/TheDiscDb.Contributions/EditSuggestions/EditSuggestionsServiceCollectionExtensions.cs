@@ -7,6 +7,7 @@ using TheDiscDb.Data.Changes.DiscFields;
 using TheDiscDb.Data.Changes.DiscItemFields;
 using TheDiscDb.Data.Changes.ReleaseFields;
 using TheDiscDb.Data.Changes.Track;
+using TheDiscDb.Data.Changes.Partial;
 
 /// <summary>
 /// DI registration for the edit-suggestions / review-queue feature. Wires up the
@@ -18,6 +19,10 @@ public static class EditSuggestionsServiceCollectionExtensions
     public static IServiceCollection AddEditSuggestions(this IServiceCollection services)
     {
         services.AddSingleton<IChangeFactory, ChangeFactory>();
+        services.AddSingleton<IChangeBuilder>(new ChangeBuilder<ReleasePartialUpdateDetails>(
+            ReleasePartialUpdate.Key, (d, opts) => new ReleasePartialUpdate(d, opts)));
+        services.AddSingleton<IChangeBuilder>(new ChangeBuilder<DiscPartialUpdateDetails>(
+            DiscPartialUpdate.Key, (d, opts) => new DiscPartialUpdate(d, opts)));
 
         // Registered change types. Add a line per new IChange implementation.
         services.AddSingleton<IChangeBuilder>(new ChangeBuilder<ReleaseFieldsDetails>(

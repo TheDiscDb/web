@@ -25,6 +25,7 @@ public class ReleaseItemHandler : ItemHandler<Release>
     public override async void TryUpdate(Release fromDatabase, Release newValue)
     {
         fromDatabase.DateAdded = newValue.DateAdded;
+        fromDatabase.Partial = newValue.Partial;
         fromDatabase.ReleaseDate = newValue.ReleaseDate;
         fromDatabase.Title = newValue.Title;
         fromDatabase.Locale = newValue.Locale;

@@ -96,13 +96,21 @@ else
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>
-                    <strong>@change.Type</strong>
+                    <strong>@PartialPresentation.ChangeLabel(change.Type)</strong>
                     <span class="badge @GetChangeStatusBadge(change.Status) ms-2">@change.Status</span>
                 </span>
                 <span class="text-muted">Change #@change.Id</span>
             </div>
             <div class="card-body">
-                @if (!string.IsNullOrEmpty(change.OriginalSnapshotJson) || !string.IsNullOrEmpty(change.ProposedJson))
+                @if (change.Type == TheDiscDb.Data.Changes.Partial.DiscPartialUpdate.Key)
+                {
+                    <p class="alert alert-warning">This partial status change affects every release sharing this disc's identification, including boxsets. Removing partial status requires explicit approval; identifying titles does not remove it automatically.</p>
+                }
+                @if (PartialPresentation.IsPartialChange(change.Type))
+                {
+                    <PartialChangeSummary Change="@change" />
+                }
+                else if (!string.IsNullOrEmpty(change.OriginalSnapshotJson) || !string.IsNullOrEmpty(change.ProposedJson))
                 {
                     <TheDiscDb.Client.Controls.JsonDiff
                         OriginalJson="@change.OriginalSnapshotJson"

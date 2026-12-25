@@ -62,12 +62,12 @@ public partial class MissingDiscReview : AuthenticatedComponentBase
             if (current.Status.IsEditableByOwner())
             {
                 if (string.IsNullOrWhiteSpace(disc.Name) || string.IsNullOrWhiteSpace(disc.Slug) ||
-                    (string.IsNullOrEmpty(disc.ExistingDiscPath) && !disc.ManifestUploaded))
+                    (string.IsNullOrEmpty(disc.ExistingDiscPath) && !disc.ManifestUploaded && !disc.LogsUploaded))
                 {
                     Navigation.NavigateTo(DetailsUrl, replace: true);
                     return;
                 }
-                if (string.IsNullOrEmpty(disc.ExistingDiscPath) && disc.Items.Count == 0)
+                if (string.IsNullOrEmpty(disc.ExistingDiscPath) && disc.Items.Count == 0 && !disc.IsPartial)
                 {
                     Navigation.NavigateTo(IdentifyUrl, replace: true);
                     return;

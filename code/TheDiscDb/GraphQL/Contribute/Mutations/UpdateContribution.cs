@@ -19,6 +19,7 @@ public partial class ContributionMutations
     [Error(typeof(AuthenticationException))]
     [Error(typeof(InvalidIdException))]
     [Error(typeof(InvalidOwnershipException))]
+    [Error(typeof(InvalidOperationException))]
     [Error(typeof(InvalidContributionStatusException))]
     [Authorize]
     public async Task<UserContribution> UpdateContribution(

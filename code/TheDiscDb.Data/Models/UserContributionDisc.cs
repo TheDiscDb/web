@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 using HotChocolate;
+using TheDiscDb.InputModels;
 
 public class UserContributionDisc : IHasId
 {
@@ -16,6 +17,14 @@ public class UserContributionDisc : IHasId
     [JsonIgnore]
     public UserContribution UserContribution { get; set; } = default!;
     public string ContentHash { get; set; } = string.Empty;
+    public TheDiscDb.InputModels.PartialStateAction PartialAction { get; set; }
+    public string? PartialReason { get; set; }
+    public string? PartialNote { get; set; }
+    public bool IsPartial
+    {
+        get => PartialAction == PartialStateAction.Set;
+        set => PartialAction = value ? PartialStateAction.Set : PartialStateAction.Keep;
+    }
     public string? GlobalDiscId { get; set; }
     [HotChocolate.GraphQLIgnore]
     public string? Fingerprint { get; set; }
@@ -30,6 +39,22 @@ public class UserContributionDisc : IHasId
     public string? ExistingDiscPath { get; set; } = default!;
 
     public ICollection<UserContributionDiscItem> Items { get; set; } = new HashSet<UserContributionDiscItem>();
+
+    [GraphQLIgnore]
+    public void UpdatePartialState(PartialStateAction action, string? reason, string? note)
+    {
+        var marker = PartialDeclarations.DiscDraft(action, reason, note);
+        PartialAction = action;
+        if (marker != null)
+        {
+            PartialReason = marker.Reason.ToString();
+            PartialNote = marker.Note;
+        }
+    }
+
+    [GraphQLIgnore]
+    public DiscPartialDeclaration? GetPartialDeclaration() => PartialDeclarations.DiscDraft(PartialAction,
+        IsPartial ? PartialReason : null, IsPartial ? PartialNote : null);
 
     public static string GenerateDiscPath(string mediaType, string externalId, string releaseSlug, string discSlug) => $"{mediaType}/{externalId}/{releaseSlug}/{discSlug}";
     public static (string MediaType, string ExternalId, string ReleaseSlug, string DiscSlug) ParseDiscPath(string discPath)

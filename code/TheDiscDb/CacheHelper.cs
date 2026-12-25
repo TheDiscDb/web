@@ -5,8 +5,9 @@ using TheDiscDb.Web.Data;
 
 namespace TheDiscDb;
 
-public class CacheHelper : IDisposable
+public class CacheHelper : IDisposable, TheDiscDb.Services.EditSuggestions.IEditSuggestionCacheInvalidator
 {
+    public void ClearDetails() => this.detailCache.Clear();
     private const long DefaultDetailCacheSizeLimit = 128L * 1024 * 1024;
     private const int EstimatedEntityOverhead = 256;
     private const int GraphOverheadMultiplier = 2;

@@ -14,8 +14,11 @@ else
 
     @if (Type is "movie" or "series")
     {
-        <TheDiscDb.Client.Pages.Contribute.MissingDiscStart MediaType="@Type" Slug="@Slug" ReleaseSlug="@ReleaseSlug"
-            @rendermode="new InteractiveWebAssemblyRenderMode(prerender: false)" />
+        <section id="add-missing-disc" aria-label="Add a missing disc">
+            <TheDiscDb.Client.Pages.Contribute.MissingDiscStart MediaType="@Type" Slug="@Slug" ReleaseSlug="@ReleaseSlug"
+                @rendermode="new InteractiveWebAssemblyRenderMode(prerender: false)" />
+        </section>
+        <PartialDeclarationForm Type="@Type" Slug="@Slug" ReleaseSlug="@ReleaseSlug" />
     }
 
     <ReleaseEditForm Type="@Type" Slug="@Slug" ReleaseSlug="@ReleaseSlug" />

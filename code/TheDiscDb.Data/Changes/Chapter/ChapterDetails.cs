@@ -13,9 +13,8 @@ namespace TheDiscDb.Data.Changes.Chapter;
 /// only stable identifier inside their parent reference.
 /// Index is identity, not editable. Only <see cref="Title"/> (chapter title
 /// text) is mutable here.
-/// Parent disc is identified by <see cref="DiscSlug"/>; slug-less discs are
-/// not addressable through this change type by design (any disc the user can
-/// reach via the public site has a slug because slugs back its URL).
+/// Parent disc is identified by <see cref="DiscSlug"/>, or its decimal index
+/// when the published release disc has no slug.
 /// </remarks>
 public sealed record ChapterDetails(
     string? MediaItemSlug,

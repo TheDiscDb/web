@@ -46,7 +46,7 @@ public sealed class DiscItemFieldsUpdate : ChangeBase<DiscItemFieldsDetails>
         }
 
         var (title, disc) = resolved;
-        return SnapshotFrom(title, this.Proposed.MediaItemSlug, this.Proposed.BoxsetSlug, this.Proposed.ReleaseSlug, disc.Slug!);
+        return SnapshotFrom(title, this.Proposed.MediaItemSlug, this.Proposed.BoxsetSlug, this.Proposed.ReleaseSlug, this.Proposed.DiscSlug);
     }
 
     protected override async Task ApplyCoreAsync(
@@ -220,7 +220,10 @@ public sealed class DiscItemFieldsUpdate : ChangeBase<DiscItemFieldsDetails>
             return null;
         }
 
-        var disc = release.Discs.FirstOrDefault(d => d.Slug == details.DiscSlug);
+        var indexKey = int.TryParse(details.DiscSlug, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var discIndex);
+        var disc = release.Discs.FirstOrDefault(d => d.Slug == details.DiscSlug) ??
+            release.Discs.FirstOrDefault(d => indexKey && string.IsNullOrEmpty(d.Slug) && d.Index == discIndex);
         if (disc is null)
         {
             return null;

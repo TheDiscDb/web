@@ -26,12 +26,19 @@ public partial class ContributionDiscs : CancellableComponentBase
 
     private List<IContributionDiscs_MyContributions_Nodes_Discs>? discList;
 
-    public bool IsCompleteButtonDisabled => discList == null || discList.Count == 0;
+    public bool IsCompleteButtonDisabled => releaseIncompleteBusy || discList == null || discList.Count == 0;
 
     private bool IsEditable => Contribution?.Status is
         UserContributionStatus.Pending or
         UserContributionStatus.ChangesRequested or
         UserContributionStatus.Rejected;
+
+    private bool CanEditReleaseIncomplete => IsEditable && Contribution is
+        { IsExistingRelease: false, Boxset: null } &&
+        (string.Equals(Contribution.MediaType, "movie", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(Contribution.MediaType, "series", StringComparison.OrdinalIgnoreCase));
+    private bool releaseIncompleteBusy;
+    private void OnReleaseIncompleteBusyChanged(bool value) => releaseIncompleteBusy = value;
 
     private bool isSaving;
     private bool showDeleteDiscDialog;
@@ -91,7 +98,10 @@ public partial class ContributionDiscs : CancellableComponentBase
     }
 
     private void NavigateToReview()
-        => NavigationManager.NavigateTo($"/contribution/{ContributionId}/review");
+    {
+        if (releaseIncompleteBusy) return;
+        NavigationManager.NavigateTo($"/contribution/{ContributionId}/review");
+    }
 
     private void OnDragStart(IContributionDiscs_MyContributions_Nodes_Discs disc)
     {

@@ -8,6 +8,10 @@ query ContributionDiscs($contribtionId: EncodedIdFilter) {
     nodes {
       encodedId
       isExistingRelease
+      partialAction
+      isPartial
+      partialReason
+      partialNote
       year
       releaseTitle
       releaseSlug
@@ -30,6 +34,8 @@ query ContributionDiscs($contribtionId: EncodedIdFilter) {
       }
       discs {
         encodedId
+        partialAction
+        isPartial
         index
         name
         existingDiscPath

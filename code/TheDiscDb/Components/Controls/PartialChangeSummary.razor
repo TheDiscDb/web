@@ -1,0 +1,35 @@
+@if (error != null)
+{
+    <p class="alert alert-danger" role="alert">@error</p>
+}
+else if (current != null && proposed != null)
+{
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th scope="col">Field</th>
+                    <th scope="col">Current</th>
+                    <th scope="col">Proposed</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <th scope="row">Partial status</th>
+                    <td>@current.Status</td>
+                    <td>@proposed.Status</td>
+                </tr>
+                <tr>
+                    <th scope="row">Reason</th>
+                    <td>@current.Reason</td>
+                    <td>@proposed.Reason</td>
+                </tr>
+                <tr>
+                    <th scope="row">Note</th>
+                    <td class="partial-change-note">@current.Note</td>
+                    <td class="partial-change-note">@proposed.Note</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+}

@@ -43,6 +43,7 @@ public class EditSuggestionChange : IHasId
     /// sync tool. Null means the DB has been updated but the files have not.
     /// </summary>
     public DateTimeOffset? SyncedToFilesAt { get; set; }
+    public string? FileSyncPullRequestUrl { get; set; }
 
     public string? ConflictReason { get; set; }
 

@@ -15,6 +15,12 @@ namespace TheDiscDb.InputModels
 
     public class Disc : IDisc
     {
+        private DiscPartialDeclaration? partial;
+        [System.Text.Json.Serialization.JsonPropertyName("partial")]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public DiscPartialDeclaration? Partial { get => partial; set => partial = PartialDeclarations.Normalize(value); }
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool IsPartial => Partial != null;
         [System.Text.Json.Serialization.JsonIgnore]
         public int Id { get; set; }
         [NotMapped]

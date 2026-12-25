@@ -1,0 +1,31 @@
+<section class="card mb-3">
+    <div class="card-body d-flex align-items-start gap-3">
+        @if (!string.IsNullOrEmpty(CoverUrl))
+        {
+            <div class="partial-cover">
+                <TheDiscDb.Client.Controls.MediaImage Url="@CoverUrl" Width="120" Height="180"
+                    Title="@($"{Release.FullTitle} front cover")" CssClass="img-fluid rounded" />
+            </div>
+        }
+        <div class="partial-details">
+            <h2 class="h4"><a href="@ReleaseUrl">@ParentName — @Release.FullTitle</a></h2>
+            @if (ShowMissingDiscs)
+            {
+                <PartialStatus ReleasePartial="@Release.Partial" />
+                @if (PartialPresentation.MissingDiscUrl(MediaType, ParentSlug, Release.Slug) is { } missingUrl)
+                {
+                    <p><a href="@missingUrl" class="btn btn-outline-primary">Add a missing disc</a></p>
+                }
+            }
+            @foreach (var disc in Release.Discs.Where(MatchesDisc).OrderBy(d => d.Index))
+            {
+                var discUrl = DiscUrl(disc);
+                <div @key="disc" class="mb-3">
+                    <h3 class="h5"><a href="@discUrl">@disc.GetFullName()</a></h3>
+                    <PartialStatus DiscPartial="@disc.Disc?.Partial" NeedsIdentification="@PartialPresentation.NeedsIdentification(disc.Disc)" />
+                    <a href="@(discUrl + "?showAllTitles=true#disc-items")" class="btn btn-outline-primary">Identify titles</a>
+                </div>
+            }
+        </div>
+    </div>
+</section>

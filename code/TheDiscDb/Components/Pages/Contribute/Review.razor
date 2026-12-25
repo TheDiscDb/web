@@ -6,13 +6,27 @@
 {
     <TheDiscDb.Client.Controls.Breadcrumb PrimaryText="Review" Items="[GetRootContributionLink(), GetContributionLink(this.Contribution)]" />
 
-    <div class="contribute-layout contribution-review-page">
-        <div class="page-header">
+    <div class="contribute-layout contribution-review-page gap-3">
+        <div class="page-header mb-0">
             <h1>Review Your Contribution</h1>
             <div class="page-header__sub">Thank you for your contribution — now for some final checks.</div>
         </div>
 
         <TheDiscDb.Components.Controls.ExistingReleaseContributionSummary Contribution="Contribution" />
+        @if (HasPartialDiscs || Contribution.PartialAction != TheDiscDb.InputModels.PartialStateAction.Keep)
+        {
+            <div class="d-flex flex-column align-items-start gap-1">
+                <PartialDraftSummary Action="@Contribution.PartialAction" Reason="@Contribution.PartialReason" Note="@Contribution.PartialNote" />
+                @if (HasPartialDiscs)
+                {
+                    <span class="badge text-bg-warning">This contribution contains partial discs</span>
+                }
+                @if (HasPartialDiscs || Contribution.IsPartial)
+                {
+                    <a href="/contribution/@ContributionId/partial">Review missing discs and partial identification</a>
+                }
+            </div>
+        }
         @if (submissionError != null)
         {
             <div class="alert alert-danger" role="alert">@submissionError</div>

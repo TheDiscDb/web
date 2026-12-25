@@ -175,9 +175,12 @@ movie-specific.
 
 ### 6. Partial releases (incomplete multi-disc sets)
 
-> **Status: Pending; owned by [Partial Contributions](FEATURE-PARTIAL-CONTRIBUTIONS.md).**
-> No published partial/help-wanted markers or hub exist. Intake placeholders are
-> staging-only and do not implement this feature.
+> **Status: Implementation in progress; owned by [Partial Contributions](FEATURE-PARTIAL-CONTRIBUTIONS.md).**
+> Approved declaration contracts now have published-site badges, reviewed
+> declare/update/clear forms, and the `/partials` hub in the working tree.
+> Canonical-disc declarations are shared across releases, including boxsets;
+> zero identified items is a separate derived signal. Deployment and integrated
+> publication/completion validation are not implied. Intake placeholders remain staging-only.
 
 Let a release represent the case where the database has **only some** of the
 discs from a known multi-disc set (e.g., a 4-disc boxset where we've documented
@@ -190,8 +193,9 @@ structured missing-disc slots, and add missing discs through an owned contributi
 targeting the existing release.
 
 Declaration/persistence, detail-page badges, the browseable hub, resolution, and
-marker clearing are tracked there. Do not separately implement an expected-count
-or placeholder schema from this older backlog.
+explicit reviewed marker clearing are tracked there. Adding a disc or identifying
+a title never implicitly clears a declaration. Do not separately implement an
+expected-count or placeholder schema from this older backlog.
 
 ### 7. Per-user notification preferences
 

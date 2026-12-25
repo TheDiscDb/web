@@ -60,6 +60,7 @@ namespace TheDiscDb.Data.Import.Pipeline
             // materialized for the next item (e.g. a shared MediaItemGroup throws an
             // identity conflict during DetectChanges).
             this.GetDbContext().ChangeTracker.Clear();
+            await PendingPartialChanges.ReconcileAsync(this.GetDbContext(), item, cancellationToken);
 
             if (item.ExistingReleaseAddition != null)
             {
@@ -204,7 +205,7 @@ namespace TheDiscDb.Data.Import.Pipeline
                 await using var transaction = database.Database.IsRelational()
                     ? await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
                     : null;
-                if (await database.EditSuggestionChanges.AnyAsync(change => change.AppliedAt != null && change.SyncedToFilesAt == null, cancellationToken))
+                if (await PendingEditPublication.BlocksExistingReleaseAsync(database, addition.ParentSlug, addition.ReleaseSlug, cancellationToken))
                 {
                     throw new InvalidOperationException("Sync approved edits to files before importing missing discs.");
                 }
@@ -430,7 +431,7 @@ namespace TheDiscDb.Data.Import.Pipeline
 
                 inputDisc.Format = normalizedFormat;
                 inputDisc.ContentHash = normalizedContentHash;
-                var key = $"{normalizedFormat}|{normalizedContentHash}";
+                var key = CanonicalDiscIdentity.Key(normalizedFormat, normalizedContentHash)!;
 
                 if (canonicalByHashAndFormat.TryGetValue(key, out var canonicalFromBatch))
                 {
@@ -442,8 +443,7 @@ namespace TheDiscDb.Data.Import.Pipeline
                     !ReferenceEquals(d, inputDisc) &&
                     !string.IsNullOrWhiteSpace(d.Format) &&
                     !string.IsNullOrWhiteSpace(d.ContentHash) &&
-                    string.Equals(d.Format, normalizedFormat, StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(d.ContentHash, normalizedContentHash, StringComparison.OrdinalIgnoreCase));
+                    CanonicalDiscIdentity.Matches(d.Format, d.ContentHash, normalizedFormat, normalizedContentHash));
 
                 if (canonicalFromLocal != null)
                 {
@@ -453,6 +453,8 @@ namespace TheDiscDb.Data.Import.Pipeline
                     continue;
                 }
 
+                var formatKey = normalizedFormat.ToUpperInvariant();
+                var hashKey = normalizedContentHash.ToUpperInvariant();
                 var canonicalFromDb = await this.GetDbContext().Discs
                     .Include(d => d.Titles)
                     .ThenInclude(t => t.Item)
@@ -462,8 +464,8 @@ namespace TheDiscDb.Data.Import.Pipeline
                     .Where(
                         d => d.Format != null &&
                              d.ContentHash != null &&
-                             d.ContentHash == normalizedContentHash &&
-                             d.Format == normalizedFormat)
+                             d.ContentHash.Trim().ToUpper() == hashKey &&
+                             d.Format.Trim().ToUpper() == formatKey)
                     .FirstOrDefaultAsync(cancellationToken);
 
                 if (canonicalFromDb != null)

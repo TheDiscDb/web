@@ -1,0 +1,36 @@
+@using TheDiscDb.InputModels
+
+@if (ReleasePartial != null || DiscPartial != null || NeedsIdentification)
+{
+    <aside class="partial-status" aria-label="Contribution needed">
+        @if (ReleasePartial != null)
+        {
+            <span class="badge text-bg-warning">Missing discs</span>
+            @if (ReleasePartial.Reason != ReleasePartialReason.Other)
+            {
+                <p>@PartialPresentation.Reason(ReleasePartial.Reason)</p>
+            }
+            @if (!string.IsNullOrEmpty(ReleasePartial.Note))
+            {
+                <p class="public-note">@ReleasePartial.Note</p>
+            }
+        }
+        @if (DiscPartial != null)
+        {
+            <span class="badge text-bg-warning">Partial identification</span>
+            @if (DiscPartial.Reason != DiscPartialReason.Other)
+            {
+                <p>@PartialPresentation.Reason(DiscPartial.Reason)</p>
+            }
+            @if (!string.IsNullOrEmpty(DiscPartial.Note))
+            {
+                <p class="public-note">@DiscPartial.Note</p>
+            }
+        }
+        @if (NeedsIdentification)
+        {
+            <span class="badge text-bg-warning">Zero identified items</span>
+            <p>No published titles have been identified. A disc can need identification even if no contributor has marked it as partial.</p>
+        }
+    </aside>
+}

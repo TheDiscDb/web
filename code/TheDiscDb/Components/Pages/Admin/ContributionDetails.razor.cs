@@ -44,6 +44,9 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
     [Inject]
     private ExistingReleaseContributionService ExistingReleaseService { get; set; } = null!;
 
+    [Inject]
+    private NavigationManager Navigation { get; set; } = null!;
+
     [Parameter]
     public string? ContributionId { get; set; }
 

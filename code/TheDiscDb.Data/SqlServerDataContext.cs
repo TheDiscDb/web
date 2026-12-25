@@ -150,6 +150,15 @@ public class SqlServerDataContext : DbContext
         mediaItem.HasMany(x => x.MediaItemGroups).WithOne(x => x.MediaItem);
 
         var release = modelBuilder.Entity<Release>();
+        release.OwnsOne(x => x.Partial, marker =>
+        {
+            // JSON names belong to the file contract, not this table-split value.
+            marker.OwnedEntityType.RemoveAnnotation("Relational:JsonPropertyName");
+            marker.Property(x => x.Reason).HasConversion<string>().HasColumnName("PartialReason").HasMaxLength(64).IsRequired();
+            marker.Property(x => x.Note).HasColumnName("PartialNote").HasMaxLength(1000);
+        });
+        release.ToTable("Releases", table => table.HasCheckConstraint("CK_Releases_Partial",
+            "([PartialReason] IS NULL AND [PartialNote] IS NULL) OR ([PartialReason] IS NOT NULL AND [PartialReason] IN ('OnlyOwnThisFormat','MissingDisc','DiscDamagedOrUnreadable','Other'))"));
         release.HasMany(x => x.Discs).WithOne(x => x.Release);
         release.HasMany(x => x.ReleaseGroups).WithOne(x => x.Release);
         release.HasMany(x => x.Contributors)
@@ -167,6 +176,14 @@ public class SqlServerDataContext : DbContext
             .IsUnique();
 
         var disc = modelBuilder.Entity<Disc>();
+        disc.OwnsOne(x => x.Partial, marker =>
+        {
+            marker.OwnedEntityType.RemoveAnnotation("Relational:JsonPropertyName");
+            marker.Property(x => x.Reason).HasConversion<string>().HasColumnName("PartialReason").HasMaxLength(64).IsRequired();
+            marker.Property(x => x.Note).HasColumnName("PartialNote").HasMaxLength(1000);
+        });
+        disc.ToTable("Discs", table => table.HasCheckConstraint("CK_Discs_Partial",
+            "([PartialReason] IS NULL AND [PartialNote] IS NULL) OR ([PartialReason] IS NOT NULL AND [PartialReason] IN ('OnlyIdentifyingMainFeature','ExtrasOutOfScope','LogsOnlyForOthersToComplete','Other'))"));
         disc.HasMany(x => x.Titles).WithOne(x => x.Disc);
         disc.HasMany(x => x.ReleaseDiscs).WithOne(x => x.Disc);
         disc.HasIndex(x => new { x.Format, x.ContentHash }).IsUnique();
@@ -259,6 +276,12 @@ public class SqlServerDataContext : DbContext
         groups.HasIndex(x => x.Slug).IsUnique();
 
         var userContribution = modelBuilder.Entity<UserContribution>();
+        userContribution.Property(x => x.PartialAction).HasConversion<string>().HasMaxLength(16).HasDefaultValue(PartialStateAction.Keep);
+        userContribution.Property(x => x.PartialReason).HasMaxLength(64);
+        userContribution.Property(x => x.PartialNote).HasMaxLength(1000);
+        userContribution.ToTable("UserContributions", table => table.HasCheckConstraint("CK_UserContributions_Partial",
+            "([IsPartial] = 0 AND [PartialAction] = 'Keep') OR " +
+            "([IsPartial] = 1 AND [PartialAction] = 'Set' AND [PartialReason] IS NOT NULL AND [PartialReason] IN ('OnlyOwnThisFormat','MissingDisc','DiscDamagedOrUnreadable','Other'))"));
         userContribution.HasKey(x => x.Id);
         userContribution.HasOne(x => x.Target)
             .WithOne()
@@ -288,6 +311,12 @@ public class SqlServerDataContext : DbContext
         userContribution.HasIndex(x => x.BoxsetId);
 
         var userDiscContribution = modelBuilder.Entity<UserContributionDisc>();
+        userDiscContribution.Property(x => x.PartialAction).HasConversion<string>().HasMaxLength(16).HasDefaultValue(PartialStateAction.Keep);
+        userDiscContribution.Property(x => x.PartialReason).HasMaxLength(64);
+        userDiscContribution.Property(x => x.PartialNote).HasMaxLength(1000);
+        userDiscContribution.ToTable("UserContributionDiscs", table => table.HasCheckConstraint("CK_UserContributionDiscs_Partial",
+            "([IsPartial] = 0 AND [PartialAction] = 'Keep') OR " +
+            "([IsPartial] = 1 AND [PartialAction] = 'Set' AND [PartialReason] IS NOT NULL AND [PartialReason] IN ('OnlyIdentifyingMainFeature','ExtrasOutOfScope','LogsOnlyForOthersToComplete','Other'))"));
         userDiscContribution.HasKey(x => x.Id);
         userDiscContribution.Property(x => x.Fingerprint).HasMaxLength(64);
         userDiscContribution.Property(x => x.ManifestUserAgent).HasMaxLength(1000);
@@ -436,6 +465,7 @@ public class SqlServerDataContext : DbContext
         suggestion.HasIndex(x => new { x.TargetEntityType, x.TargetEntityKey });
 
         var change = modelBuilder.Entity<EditSuggestionChange>();
+        change.Property(x => x.FileSyncPullRequestUrl).HasMaxLength(2048);
         change.HasKey(x => x.Id);
         change.Property(x => x.Type).IsRequired().HasMaxLength(80);
         change.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);

@@ -1,6 +1,7 @@
 ﻿@inherits CancellableComponentBase
 @page "/contribution/{contributionId}"
 @using Syncfusion.Blazor.Popups
+@using TheDiscDb.Client.Contributions
 @rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
 
 @if (Contribution is not null)
@@ -89,6 +90,16 @@
                 </a>
             </div>
 
+            @if (CanEditReleaseIncomplete)
+            {
+                <ContributionIncompleteEditor @key="Contribution.EncodedId"
+                                              ContributionId="@(ContributionId!)" IsPartial="Contribution.IsPartial"
+                                              Reason="@Contribution.PartialReason"
+                                              Note="@Contribution.PartialNote"
+                                              Disabled="@(isSaving || isDeletingDisc || showDeleteDiscDialog)"
+                                              BusyChanged="OnReleaseIncompleteBusyChanged" />
+            }
+
             @if (discList is { Count: > 0 })
             {
                 <table class="striped-grid contribute-grid disc-reorder-table">
@@ -96,7 +107,7 @@
                         <tr>
                             <th>Name</th>
                             <th>Format</th>
-                            <th>Logs</th>
+                            <th>Partial</th>
                             <th></th>
                             @if (IsEditable)
                             {
@@ -120,19 +131,14 @@
                                     <div class="disc-name">
                                         <a href="@GetDiscTargetUrl(disc)" title="Open Disc">@disc.Name</a>
                                     </div>
-                                </td>
-                                <td>@disc.Format</td>
-                                <td>
                                     @if (!string.IsNullOrEmpty(disc.ExistingDiscPath))
                                     {
                                         <span class="badge bg-light text-dark">Copied from matching disc</span>
                                         <div class="text-muted small">@GetCopiedFromSummary(disc)</div>
                                     }
-                                    else
-                                    {
-                                        <span>@(disc.LogsUploaded ? "Uploaded" : "Pending")</span>
-                                    }
                                 </td>
+                                <td>@disc.Format</td>
+                                <td>@(disc.IsPartial ? "Yes" : "No")</td>
                                 <td>
                                     <a href="@($"/contribution/{ContributionId}/disc/{disc.EncodedId}/edit?returnUrl=/contribution/{ContributionId}")" class="icon-btn" title="Edit disc details"><i class="e-icons e-edit"></i></a>
                                     <a class="icon-btn ms-1" href="@GetNamingHelperUrl(disc)" target="_blank" rel="noopener noreferrer" title="Open naming helper"><i class="e-icons e-rename"></i></a>

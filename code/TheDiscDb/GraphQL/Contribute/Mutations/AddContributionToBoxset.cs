@@ -14,6 +14,7 @@ public partial class ContributionMutations
     [Error(typeof(ContributionAlreadyInBoxsetException))]
     [Error(typeof(InvalidIdException))]
     [Error(typeof(InvalidOwnershipException))]
+    [Error(typeof(InvalidOperationException))]
     [Error(typeof(InvalidBoxsetStatusException))]
     [Error(typeof(MismatchedReleaseSlugException))]
     [Authorize]

@@ -1,23 +1,23 @@
-.scanning-announcement {
+.partial-announcement {
     display: flex;
     align-items: flex-start;
     gap: 1rem;
 }
 
-.scanning-announcement h2 {
+.partial-announcement h2 {
     margin: 0 0 .5rem;
     font-size: 1.15rem;
 }
 
-.scanning-announcement p {
+.partial-announcement p {
     margin: 0;
 }
 
-.scanning-announcement p + p {
+.partial-announcement p + p {
     margin-top: .5rem;
 }
 
-.scanning-announcement-badge {
+.partial-announcement-badge {
     flex-shrink: 0;
     padding: .2rem .55rem;
     border-radius: 4px;

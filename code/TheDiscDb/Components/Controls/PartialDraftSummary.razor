@@ -1,0 +1,31 @@
+@using TheDiscDb.InputModels
+
+@if (Action == PartialStateAction.Set)
+{
+    <div class="my-2">
+        @if (!DetailsOnly)
+        {
+            <p class="mb-1">
+                @if (ShowLabel)
+                {
+                    <strong>@(IsDisc ? "Partial identification" : "Missing discs"):</strong>
+                }
+                <span class="badge text-bg-warning">@(IsDisc ? "Proposed partial identification" : "Proposed missing discs")</span>
+            </p>
+        }
+        @if (Reason != nameof(DiscPartialReason.Other))
+        {
+            <p class="mb-1">@ReasonDescription</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(Note))
+        {
+            <p class="public-note mb-1">
+                @if (!DetailsOnly)
+                {
+                    <strong>Public note: </strong>
+                }
+                @Note
+            </p>
+        }
+    </div>
+}

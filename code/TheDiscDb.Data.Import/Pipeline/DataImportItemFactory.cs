@@ -442,6 +442,7 @@ public class DataImportItemFactory
     private void Map(Release release, ReleaseFile releaseFile)
     {
         release.Slug = releaseFile.Slug;
+        release.Partial = releaseFile.Partial;
         release.Isbn = releaseFile.Isbn;
         release.Locale = releaseFile.Locale;
         release.Upc = releaseFile.Upc;

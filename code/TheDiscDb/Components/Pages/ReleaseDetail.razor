@@ -41,6 +41,11 @@ else
                         </a>
                     </div>
                     <div>Released @string.Format("{0:d}", @Release?.ReleaseDate)</div>
+                    <PartialStatus ReleasePartial="@Release?.Partial" />
+                    @if (Release?.Partial != null && PartialPresentation.MissingDiscUrl(Type, Slug, ReleaseSlug) is { } missingDiscUrl)
+                    {
+                        <p><a href="@missingDiscUrl" class="btn btn-outline-primary">Add a missing disc</a></p>
+                    }
                     @if (!string.IsNullOrEmpty(Release?.Upc))
                     {
                         <div class="upc-line">
@@ -65,7 +70,7 @@ else
                             @foreach (var disc in Release.Discs.OrderBy(d => d.Index))
                             {
                                 var features = NavigationExtensions.GetDiscFeatures(disc).ToList();
-                                <li class="disc-list-item">
+                                <li @key="disc" class="disc-list-item">
                                     <a class="disc-list-header" href="@disc.DiscDetailUrl(this.Release, this.Item)">
                                         <span class="disc-list-name">
                                             <svg class="disc-list-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -73,6 +78,14 @@ else
                                                 <circle cx="12" cy="12" r="3" />
                                             </svg>
                                             <span>@disc.FullDiscName()</span>
+                                            @if (disc.Disc?.Partial != null)
+                                            {
+                                                <span class="badge text-bg-warning flex-shrink-0" title="Partial disc">Partial</span>
+                                            }
+                                            else if (PartialPresentation.NeedsIdentification(disc.Disc))
+                                            {
+                                                <span class="badge text-bg-warning flex-shrink-0">Zero identified items</span>
+                                            }
                                         </span>
                                         @if (features.Count > 0)
                                         {

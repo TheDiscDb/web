@@ -1,0 +1,6 @@
+.partial-draft-fields {
+    display: grid;
+    gap: .75rem;
+    max-width: 40rem;
+    margin-bottom: 1rem;
+}

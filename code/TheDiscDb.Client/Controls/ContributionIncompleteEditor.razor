@@ -1,0 +1,64 @@
+<section class="contribution-incomplete-editor">
+    <div class="incomplete-toggle">
+        <label>
+            <input type="checkbox" @bind:get="@(markedIncomplete || dialogVisible)" @bind:set="CheckboxChangedAsync"
+                   disabled="@(Disabled || saving || dialogVisible)" />
+            @Label
+        </label>
+        <HelpPopover AccessibleLabel="@($"About marking this {TargetName} as partial")">
+            @HelpText
+        </HelpPopover>
+        @if (markedIncomplete)
+        {
+            <button type="button" class="icon-btn" title="Edit partial reason"
+                    disabled="@(Disabled || saving || dialogVisible)" @onclick="EditClickedAsync">
+                <i class="e-icons e-edit"></i>
+            </button>
+        }
+        @if (saving)
+        {
+            <span>Saving...</span>
+        }
+    </div>
+    @if (dialogVisible)
+    {
+        <SfDialog Target="body" Width="480px" Visible="true" VisibleChanged="DialogVisibilityChangedAsync"
+                  IsModal="true" ShowCloseIcon="@(!saving)" CloseOnEscape="@(!saving)" Header="@Label">
+            <ChildContent>
+                <div class="incomplete-fields">
+                    <label>
+                        Reason
+                        <select class="form-select" @bind="reason" disabled="@(Disabled || saving)">
+                            <option value="">Choose a reason</option>
+                            @foreach (var choice in IsDisc ? TheDiscDb.InputModels.PartialReasonChoices.Disc : TheDiscDb.InputModels.PartialReasonChoices.Release)
+                            {
+                                <option @key="choice.Key" value="@choice.Key">@choice.Value</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Note
+                        <textarea class="form-control" maxlength="1000" required @bind="note" disabled="@(Disabled || saving)"></textarea>
+                    </label>
+                </div>
+                <p class="form-text mt-2">@TheDiscDb.InputModels.PartialReasonChoices.NoteInstructions</p>
+                @if (error != null)
+                {
+                    <p class="text-danger mt-2" role="alert">@error</p>
+                }
+                <div class="e-footer-content">
+                    <div class="button-container">
+                        <button type="button" class="e-btn e-normal" disabled="@saving" @onclick="CancelClickedAsync">Cancel</button>
+                        <button type="button" class="e-btn e-normal e-primary" disabled="@(Disabled || saving)" @onclick="ConfirmClickedAsync">
+                            @(saving ? "Saving..." : "OK")
+                        </button>
+                    </div>
+                </div>
+            </ChildContent>
+        </SfDialog>
+    }
+    @if (error != null && !dialogVisible)
+    {
+        <p class="text-danger mt-2" role="alert">@error</p>
+    }
+</section>

@@ -244,12 +244,26 @@ public class TrackNamingPageTests
         });
     }
 
-    private sealed class TestHtmlRenderer(IServiceProvider services, ILoggerFactory loggerFactory)
+    internal sealed class TestHtmlRenderer(IServiceProvider services, ILoggerFactory loggerFactory)
         : StaticHtmlRenderer(services, loggerFactory)
     {
         protected override IComponent ResolveComponentForRenderMode(
             Type componentType, int? parentComponentId, IComponentActivator componentActivator, IComponentRenderMode renderMode)
             => componentActivator.CreateInstance(componentType);
+    }
+
+    internal sealed class CapturingComponentActivator : IComponentActivator
+    {
+        private readonly Dictionary<Type, IComponent> components = [];
+
+        public IComponent CreateInstance(Type componentType)
+        {
+            var component = (IComponent)Activator.CreateInstance(componentType)!;
+            components[componentType] = component;
+            return component;
+        }
+
+        public T Get<T>() where T : IComponent => (T)components[typeof(T)];
     }
 
     private sealed class TestNavigationManager : NavigationManager

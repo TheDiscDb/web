@@ -69,14 +69,20 @@ else
     </details>
 
     <div class="d-flex align-items-center gap-2 mb-2">
-        <SfSwitch TChecked="bool" ValueChange="e => AllTitlesChanged(e)" />
+        <SfSwitch TChecked="bool" Checked="@showAllTitles" ValueChange="e => AllTitlesChanged(e)" />
         <label>Show all titles</label>
     </div>
 
     <div class="table-responsive">
     <QuickGrid Items="FilteredTitles">
         <TemplateColumn Title="Source File" Sortable="true" SortBy="SortSourceFile">
-            <a href="@TitleDetailUrl(context)">@context.SourceFile</a>
+            <span class="d-inline-flex align-items-center gap-2 text-nowrap">
+                <a href="@TitleDetailUrl(context)">@context.SourceFile</a>
+                @if (!context.HasItem && !string.IsNullOrEmpty(context.SourceFile))
+                {
+                    <a href="@(TitleDetailUrl(context) + "/edit")" class="icon-btn" title="Suggest edits to this title"><i class="e-icons e-edit"></i></a>
+                }
+            </span>
         </TemplateColumn>
         <TemplateColumn Title="Description" Sortable="true" SortBy="SortDescription">
             <div class="cell-with-copy">

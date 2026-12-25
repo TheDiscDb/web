@@ -79,6 +79,11 @@
             </h2>
             <h3>@disc.Name</h3>
             <p>@disc.Format | @contents.Count identified @(contents.Count == 1 ? "title" : "titles")</p>
+            <PartialDraftSummary IsDisc="true" Action="@disc.PartialAction" Reason="@disc.PartialReason" Note="@disc.PartialNote" />
+            @if (contribution.Status.IsEditableByOwner() && string.IsNullOrEmpty(disc.ExistingDiscPath))
+            {
+                <a href="/contribution/@ContributionId/partial">Review partial status</a>
+            }
             <p>Will be added as the last disc. Existing discs and release details will not be changed.</p>
             @if (!string.IsNullOrEmpty(disc.ExistingDiscPath))
             {
