@@ -1,0 +1,26 @@
+@using TheDiscDb.InputModels
+
+<div class="partial-draft-fields">
+    <label>
+        Partial Contribution
+        <input type="checkbox" @bind="Input.IsPartial" /> <span>Mark as partial</span>
+    </label>
+    @if (Input.IsPartial)
+    {
+        <label>
+            Reason
+            <select class="form-select" @bind="Input.Reason">
+                <option value="">Choose a reason</option>
+                @foreach (var reason in Reasons)
+                {
+                    <option value="@reason.Key">@reason.Value</option>
+                }
+            </select>
+        </label>
+        <label>
+            Note
+            <textarea class="form-control" maxlength="1000" required @bind="Input.Note"></textarea>
+        </label>
+        <p class="form-text mt-2">@PartialReasonChoices.NoteInstructions</p>
+    }
+</div>

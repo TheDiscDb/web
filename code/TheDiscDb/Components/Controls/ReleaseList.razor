@@ -13,7 +13,13 @@
                         </a>
                         <div class="release-title">
                             <div class="release-title-header">
-                                <a href="@release?.ReleaseDetailUrl(Item)">@release?.Title</a>
+                                <a href="@release?.ReleaseDetailUrl(Item)">
+                                    @release?.Title
+                                    @if (release?.Partial != null)
+                                    {
+                                        <span class="badge text-bg-warning ms-1" title="Partial release">Partial</span>
+                                    }
+                                </a>
                                 <div class="affiliate-buttons">
                                     <AmazonAssociatesButton Asin="@release?.Asin" />
                                     <GruvBuyButton MediaItemSlug="@this.ParentMediaItemSlug" BoxsetSlug="@this.ParentBoxsetSlug" ReleaseSlug="@release?.Slug" />
@@ -33,6 +39,10 @@
                                                         <circle cx="12" cy="12" r="3" />
                                                     </svg>
                                                     <span>@disc.GetFullName()</span>
+                                                    @if (disc.Disc?.Partial != null)
+                                                    {
+                                                        <span class="badge text-bg-warning flex-shrink-0" title="Partial disc">Partial</span>
+                                                    }
                                                 </span>
                                                 @if (features.Count > 0)
                                                 {

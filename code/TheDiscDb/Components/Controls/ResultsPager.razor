@@ -1,0 +1,57 @@
+<nav aria-label="Results pages" class="d-flex flex-wrap align-items-center gap-3">
+    <span>Page @CurrentPage of @TotalPages</span>
+    @if (TotalPages > 1)
+    {
+        <ul class="pagination mb-0 flex-wrap">
+            <li class="page-item @(CurrentPage == 1 ? "disabled" : null)">
+                @if (CurrentPage > 1)
+                {
+                    <a class="page-link" href="@PageUrl(CurrentPage - 1)" rel="prev">Previous</a>
+                }
+                else
+                {
+                    <span class="page-link">Previous</span>
+                }
+            </li>
+            @if (FirstVisiblePage > 1)
+            {
+                <li class="page-item"><a class="page-link" href="@PageUrl(1)">1</a></li>
+                @if (FirstVisiblePage > 2)
+                {
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                }
+            }
+            @for (var page = FirstVisiblePage; page <= LastVisiblePage; page++)
+            {
+                <li @key="page" class="page-item @(page == CurrentPage ? "active" : null)">
+                    @if (page == CurrentPage)
+                    {
+                        <span class="page-link" aria-current="page">@(page)</span>
+                    }
+                    else
+                    {
+                        <a class="page-link" href="@PageUrl(page)">@(page)</a>
+                    }
+                </li>
+            }
+            @if (LastVisiblePage < TotalPages)
+            {
+                @if (LastVisiblePage < TotalPages - 1)
+                {
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                }
+                <li class="page-item"><a class="page-link" href="@PageUrl(TotalPages)">@TotalPages</a></li>
+            }
+            <li class="page-item @(CurrentPage == TotalPages ? "disabled" : null)">
+                @if (CurrentPage < TotalPages)
+                {
+                    <a class="page-link" href="@PageUrl(CurrentPage + 1)" rel="next">Next</a>
+                }
+                else
+                {
+                    <span class="page-link">Next</span>
+                }
+            </li>
+        </ul>
+    }
+</nav>

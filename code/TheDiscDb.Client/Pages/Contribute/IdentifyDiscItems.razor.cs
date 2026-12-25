@@ -40,14 +40,18 @@ public partial class IdentifyDiscItems : CancellableComponentBase
     private IGetDiscDetailByContentHash_MediaItems_Nodes_Releases? readOnlyRelease = null;
     private IGetDiscDetailByContentHash_MediaItems_Nodes_Releases_Discs? readOnlyDisc = null;
     private IQueryable<IGetDiscDetailByContentHash_MediaItems_Nodes_Releases_Discs_Titles>? readOnlyTitles = null;
-    private readonly Dictionary<IGetDiscDetailByContentHash_MediaItems_Nodes_Releases_Discs_Titles, string> readOnlyFilenamesByItem = new();
     private readonly Dictionary<IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles, ItemIdentification> identifiedTitles = new Dictionary<IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles, ItemIdentification>();
 #pragma warning disable IDE0044 // Add readonly modifier
     private IGetEpisodeNames_EpisodeNames? episodeNames;
 #pragma warning restore IDE0044 // Add readonly modifier
     private IGetExternalDataForContribution_ExternalDataForContribution_ExternalMetadata? ExternalMetadata = null;
     private IGetDiscLogs_DiscLogs_DiscLogs_Contribution? contribution;
-    private bool IsDoneButtonDisabled => identifiedTitles == null || identifiedTitles.Count == 0;
+    private bool markedIncomplete;
+    private bool incompleteStatusBusy;
+    private bool IsDoneButtonDisabled => callInProgress || incompleteStatusBusy || (identifiedTitles.Count == 0 && !markedIncomplete);
+
+    private void OnMarkedIncompleteChanged(bool value) => markedIncomplete = value;
+    private void OnIncompleteStatusBusyChanged(bool value) => incompleteStatusBusy = value;
 
     // A hacky way to prevent multiple network calls at once
     private bool callInProgress = false;
@@ -108,6 +112,7 @@ public partial class IdentifyDiscItems : CancellableComponentBase
 
             this.disc = discLogs.Disc;
             this.contribution = discLogs.Contribution;
+            this.markedIncomplete = disc?.IsPartial == true;
 
             if (discLogs.Info != null)
             {
@@ -229,41 +234,40 @@ public partial class IdentifyDiscItems : CancellableComponentBase
             return false;
         }
 
-        var item = result.Data?.MediaItems?.Nodes?.FirstOrDefault();
-        if (item == null)
+        foreach (var item in result.Data?.MediaItems?.Nodes ?? [])
         {
-            return false;
-        }
-
-        var release = item.Releases?.FirstOrDefault();
-        var disc = release?.Discs?.FirstOrDefault();
-        if (release == null || disc == null)
-        {
-            return false;
-        }
-
-        this.readOnlyItem = item;
-        this.readOnlyRelease = release;
-        this.readOnlyDisc = disc;
-        this.readOnlyTitles = disc.Titles?.AsQueryable();
-
-        if (disc.Titles != null)
-        {
-            foreach (var title in disc.Titles)
+            foreach (var release in item.Releases ?? [])
             {
-                if (!string.IsNullOrEmpty(title.Filename))
+                var matchingDisc = release.Discs?.FirstOrDefault(candidate =>
+                    string.Equals(candidate.ContentHash, contentHash, StringComparison.OrdinalIgnoreCase));
+                if (matchingDisc != null)
                 {
-                    this.readOnlyFilenamesByItem[title] = title.Filename;
+                    this.readOnlyItem = item;
+                    this.readOnlyRelease = release;
+                    this.readOnlyDisc = matchingDisc;
+                    this.readOnlyTitles = matchingDisc.Titles?.AsQueryable();
+                    return true;
                 }
             }
         }
 
-        return true;
+        return false;
     }
 
-    private string GetReadOnlyFileName(IGetDiscDetailByContentHash_MediaItems_Nodes_Releases_Discs_Titles item)
+    private string? ReadOnlyDiscUrl =>
+        readOnlyItem?.Type != null && !string.IsNullOrEmpty(readOnlyItem.Slug) &&
+        !string.IsNullOrEmpty(readOnlyRelease?.Slug) && readOnlyDisc != null
+            ? $"/{readOnlyItem.Type.ToLowerInvariant()}/{readOnlyItem.Slug}/releases/{readOnlyRelease.Slug}/discs/{SlugOrIndex.Create(readOnlyDisc.Slug, readOnlyDisc.Index).UrlValue}"
+            : null;
+
+    private string? GetReadOnlyTitleEditUrl(IGetDiscDetailByContentHash_MediaItems_Nodes_Releases_Discs_Titles title)
     {
-        return this.readOnlyFilenamesByItem.TryGetValue(item, out var filename) ? filename : string.Empty;
+        if (ReadOnlyDiscUrl is not { } discUrl || string.IsNullOrEmpty(title.SourceFile))
+        {
+            return null;
+        }
+        var extension = NavigationExtensions.GetExtension(title.SourceFile);
+        return $"{discUrl}/{NavigationExtensions.GetFile(title.SourceFile)}/{(string.IsNullOrEmpty(extension) ? "-" : extension)}/edit";
     }
 
     private static void InitializeAudioTracks(IGetDiscLogs_DiscLogs_DiscLogs_Disc_Items item, ItemIdentification existingItem, IGetDiscLogs_DiscLogs_DiscLogs_Info_Titles title)
@@ -827,6 +831,10 @@ public partial class IdentifyDiscItems : CancellableComponentBase
 
     private void SubmitIdentifications(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
     {
+        if (callInProgress || incompleteStatusBusy)
+        {
+            return;
+        }
         this.NavigationManager.NavigateTo(contribution?.IsExistingRelease == true && contribution.MediaType is "movie" or "series"
             ? $"/contribution/{ContributionId}/addition"
             : $"/contribution/{ContributionId}");

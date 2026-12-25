@@ -44,6 +44,32 @@ else
         <a href="@GetDiscEditUrl()" class="icon-btn" title="Suggest edits to this disc"><i class="e-icons e-edit"></i></a>
     </div>
     <h2 class="fs-5 fs-md-2">@DiscRelease.Title</h2>
+    <PartialStatus DiscPartial="@Disc.Disc?.Partial" NeedsIdentification="@PartialPresentation.NeedsIdentification(Disc.Disc)" />
+    <section id="disc-items" aria-label="Identify individual titles">
+        @if (Disc.Disc?.Titles.Any(t => !t.HasItem && !string.IsNullOrEmpty(t.SourceFile)) == true)
+        {
+            <details open="@PartialPresentation.NeedsIdentification(Disc.Disc)">
+                <summary>Identify individual titles</summary>
+                <p>Choose an unidentified source file to suggest its title and classification. These edits are shared by all releases using this disc.</p>
+                <ul>
+                    @foreach (var title in Disc.Disc.Titles.Where(t => !t.HasItem && !string.IsNullOrEmpty(t.SourceFile)).OrderBy(t => t.Index))
+                    {
+                        <li @key="title">
+                            <a href="@(GetTitleEditUrl(title))">@title.SourceFile</a>
+                            @if (!string.IsNullOrEmpty(title.Duration))
+                            {
+                                <span> — @title.Duration</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+        else if (Disc.Disc?.Partial != null || PartialPresentation.NeedsIdentification(Disc.Disc))
+        {
+            <p>No unidentified source files are available here. Review the existing titles below, or provide scan evidence before identifying additional titles.</p>
+        }
+    </section>
 
     <TheDiscDb.Client.Pages.DiscDetail
         Type="@Type"
@@ -51,6 +77,7 @@ else
         ReleaseSlug="@ReleaseSlug"
         SlugOrIndexString="@SlugOrIndexString"
         ContentHash="@ContentHash"
+        ShowAllTitles="@ShowAllTitles"
         @rendermode="new InteractiveWebAssemblyRenderMode(prerender: false)" />
 
     @if (!string.IsNullOrEmpty(NavigationLinks.PreviousUrl) || !string.IsNullOrEmpty(NavigationLinks.NextUrl))

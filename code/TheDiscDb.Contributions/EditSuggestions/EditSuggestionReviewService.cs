@@ -1,6 +1,7 @@
 namespace TheDiscDb.Services.EditSuggestions;
 
 using System;
+using System.Data;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -9,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using TheDiscDb.Data.Changes;
 using TheDiscDb.Data.Changes.DiscFields;
+using TheDiscDb.Data.Changes.Partial;
 using TheDiscDb.InputModels;
 using TheDiscDb.Web.Data;
 
@@ -17,71 +19,18 @@ public sealed class EditSuggestionReviewService(
     IChangeFactory changeFactory,
     IEditSuggestionHistoryService historyService,
     IEditSuggestionNotificationService? notifications = null,
-    IEditSuggestionRecipientResolver? recipients = null) : IEditSuggestionReviewService
+    IEditSuggestionRecipientResolver? recipients = null,
+    IEditSuggestionCacheInvalidator? cacheInvalidator = null) : IEditSuggestionReviewService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public async Task<EditSuggestionChange?> ApproveChangeAsync(
+    public Task<EditSuggestionChange?> ApproveChangeAsync(
         int suggestionId,
         int changeId,
         string adminUserId,
         string? adminNote,
         CancellationToken cancellationToken)
-    {
-        var loaded = await LoadChangeAsync(suggestionId, changeId, cancellationToken);
-        if (loaded is null)
-        {
-            return null;
-        }
-
-        var (suggestion, change) = loaded;
-
-        if (!suggestion.Status.IsReviewable())
-        {
-            return null;
-        }
-
-        if (change.Status is not EditSuggestionChangeStatus.Pending)
-        {
-            return null;
-        }
-
-        // Materialise the IChange and validate against current DB state.
-        var changeInstance = changeFactory.Create(change.Type, change.ProposedJson);
-        var validation = await changeInstance.ValidateAsync(database, change.OriginalSnapshotJson, cancellationToken);
-
-        var oldStatus = change.Status;
-
-        if (validation.IsConflict)
-        {
-            change.Status = EditSuggestionChangeStatus.Conflicted;
-            change.ConflictReason = validation.ConflictReason;
-            change.AdminNote = adminNote;
-            await database.SaveChangesAsync(cancellationToken);
-
-            await historyService.RecordChangeStatusChangedAsync(
-                suggestionId, changeId, adminUserId, oldStatus, change.Status, adminNote, cancellationToken);
-
-            await RefreshBundleStatusAsync(suggestion, adminUserId, cancellationToken);
-            return change;
-        }
-
-        // Apply the mutation (does NOT call SaveChangesAsync itself).
-        var applyContext = new ChangeApplyContext(adminUserId, suggestionId, changeId, change.OriginalSnapshotJson);
-        await changeInstance.ApplyAsync(database, applyContext, cancellationToken);
-
-        change.Status = EditSuggestionChangeStatus.Applied;
-        change.AppliedAt = DateTimeOffset.UtcNow;
-        change.AppliedByUserId = adminUserId;
-        change.AdminNote = adminNote;
-        await database.SaveChangesAsync(cancellationToken);
-
-        await historyService.RecordChangeStatusChangedAsync(
-            suggestionId, changeId, adminUserId, oldStatus, change.Status, adminNote, cancellationToken);
-
-        await RefreshBundleStatusAsync(suggestion, adminUserId, cancellationToken);
-        return change;
-    }
+        => ReviewChangeAsync(suggestionId, changeId, adminUserId, adminNote, resolveConflict: false, cancellationToken);
 
     public async Task<EditSuggestionChange?> RejectChangeAsync(
         int suggestionId,
@@ -225,79 +174,68 @@ public sealed class EditSuggestionReviewService(
             .FirstOrDefaultAsync(s => s.Id == suggestionId, cancellationToken);
     }
 
-    public async Task<EditSuggestionChange?> ResolveConflictAsync(
+    public Task<EditSuggestionChange?> ResolveConflictAsync(
         int suggestionId,
         int changeId,
         string adminUserId,
         string resolution,
         CancellationToken cancellationToken)
+        => ReviewChangeAsync(suggestionId, changeId, adminUserId, $"Conflict resolved: {resolution}",
+            resolveConflict: true, cancellationToken);
+
+    private async Task<EditSuggestionChange?> ReviewChangeAsync(
+        int suggestionId, int changeId, string adminUserId, string? adminNote, bool resolveConflict, CancellationToken cancellationToken)
     {
-        var loaded = await LoadChangeAsync(suggestionId, changeId, cancellationToken);
-        if (loaded is null)
+        bool partial = await database.EditSuggestionChanges.AsNoTracking().AnyAsync(change =>
+            change.SuggestionId == suggestionId && change.Id == changeId &&
+            (change.Type == ReleasePartialUpdate.Key || change.Type == DiscPartialUpdate.Key), cancellationToken);
+        var decision = await database.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
-            return null;
-        }
+            // Partial transitions and their Applied status must commit against the same
+            // baseline, including when another reviewer already loaded that baseline.
+            if (partial) database.ChangeTracker.Clear();
+            await using var transaction = partial && database.Database.IsRelational()
+                ? await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken) : null;
+            var loaded = await LoadChangeAsync(suggestionId, changeId, cancellationToken);
+            if (loaded == null || !loaded.Suggestion.Status.IsReviewable() ||
+                loaded.Change.Status != (resolveConflict ? EditSuggestionChangeStatus.Conflicted : EditSuggestionChangeStatus.Pending))
+                return (ReviewDecision?)null;
 
-        var (suggestion, change) = loaded;
+            var (suggestion, change) = loaded;
+            var oldStatus = change.Status;
+            var instance = changeFactory.Create(change.Type, change.ProposedJson);
+            var snapshot = resolveConflict
+                ? await instance.GetCurrentSnapshotJsonAsync(database, cancellationToken)
+                : change.OriginalSnapshotJson;
+            var validation = await instance.ValidateAsync(database, snapshot, cancellationToken);
+            change.AdminNote = adminNote;
+            if (validation.IsConflict)
+            {
+                change.Status = EditSuggestionChangeStatus.Conflicted;
+                change.ConflictReason = validation.ConflictReason;
+            }
+            else
+            {
+                await instance.ApplyAsync(database, new ChangeApplyContext(adminUserId, suggestionId, changeId, snapshot), cancellationToken);
+                if (resolveConflict) change.OriginalSnapshotJson = snapshot;
+                change.Status = EditSuggestionChangeStatus.Applied;
+                change.ConflictReason = null;
+                change.AppliedAt = DateTimeOffset.UtcNow;
+                change.AppliedByUserId = adminUserId;
+            }
 
-        if (!suggestion.Status.IsReviewable())
-        {
-            return null;
-        }
-
-        if (change.Status is not EditSuggestionChangeStatus.Conflicted)
-        {
-            return null;
-        }
-
-        // Reset to Pending and re-attempt approval with the current DB as the new baseline.
-        // The admin has acknowledged the drift by providing a resolution note.
-        change.Status = EditSuggestionChangeStatus.Pending;
-        change.ConflictReason = null;
-        change.AdminNote = $"Conflict resolved: {resolution}";
-
-        // Take a fresh snapshot of the current DB state to use as the new "original".
-        // This ensures drift detection passes (current == snapshot we just took) and
-        // ApplyCoreAsync gets the correct baseline for delta computation.
-        var changeInstance = changeFactory.Create(change.Type, change.ProposedJson);
-        var freshSnapshotJson = await changeInstance.GetCurrentSnapshotJsonAsync(database, cancellationToken);
-
-        if (freshSnapshotJson is null)
-        {
-            // Target entity no longer exists — still conflicted.
-            change.Status = EditSuggestionChangeStatus.Conflicted;
-            change.ConflictReason = "Target entity no longer exists in the database.";
             await database.SaveChangesAsync(cancellationToken);
-            return change;
-        }
-
-        var validation = await changeInstance.ValidateAsync(database, freshSnapshotJson, cancellationToken);
-
-        if (validation.IsConflict)
+            if (transaction != null) await transaction.CommitAsync(cancellationToken);
+            return new ReviewDecision(loaded, oldStatus, !resolveConflict || !validation.IsConflict);
+        });
+        if (decision == null) return null;
+        if (decision.RecordHistory)
         {
-            // Still can't resolve (unexpected — snapshot is fresh).
-            change.Status = EditSuggestionChangeStatus.Conflicted;
-            change.ConflictReason = validation.ConflictReason;
-            await database.SaveChangesAsync(cancellationToken);
-            return change;
+            await historyService.RecordChangeStatusChangedAsync(suggestionId, changeId, adminUserId,
+                decision.PreviousStatus, decision.Loaded.Change.Status, adminNote, cancellationToken);
+            await RefreshBundleStatusAsync(decision.Loaded.Suggestion, adminUserId, cancellationToken);
         }
-
-        // Apply with the fresh snapshot as the baseline.
-        var applyContext = new ChangeApplyContext(adminUserId, suggestionId, changeId, freshSnapshotJson);
-        await changeInstance.ApplyAsync(database, applyContext, cancellationToken);
-
-        change.Status = EditSuggestionChangeStatus.Applied;
-        change.AppliedAt = DateTimeOffset.UtcNow;
-        change.AppliedByUserId = adminUserId;
-        await database.SaveChangesAsync(cancellationToken);
-
-        await historyService.RecordChangeStatusChangedAsync(
-            suggestionId, changeId, adminUserId,
-            EditSuggestionChangeStatus.Conflicted, EditSuggestionChangeStatus.Applied,
-            change.AdminNote, cancellationToken);
-
-        await RefreshBundleStatusAsync(suggestion, adminUserId, cancellationToken);
-        return change;
+        return decision.Loaded.Change;
     }
 
     public async Task<DiscIdConflictContext?> GetDiscIdConflictContextAsync(
@@ -655,6 +593,8 @@ public sealed class EditSuggestionReviewService(
         bool notifyResolution = true)
     {
         var changes = suggestion.Changes;
+        if (changes.Any(change => change.Status == EditSuggestionChangeStatus.Applied))
+            cacheInvalidator?.ClearDetails();
         var oldStatus = suggestion.Status;
 
         EditSuggestionStatus newStatus;
@@ -716,5 +656,6 @@ public sealed class EditSuggestionReviewService(
         int ChangeId,
         string? OriginalSnapshotJson) : IChangeApplyContext;
 
+    private sealed record ReviewDecision(LoadedChange Loaded, EditSuggestionChangeStatus PreviousStatus, bool RecordHistory);
     private sealed record LoadedChange(EditSuggestion Suggestion, EditSuggestionChange Change);
 }

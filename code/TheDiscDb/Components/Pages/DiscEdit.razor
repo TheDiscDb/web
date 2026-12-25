@@ -42,9 +42,9 @@ else
                     <div class="col-md-3">
                         <label class="form-label">Format</label>
                         <select class="form-select" @bind="editFormat">
-                            <option value="@DiscFormatConstants.Uhd">@DiscFormatConstants.FourK</option>
-                            <option value="@DiscFormatConstants.BluRay">@DiscFormatConstants.BluRay</option>
-                            <option value="@DiscFormatConstants.Dvd">@DiscFormatConstants.Dvd</option>
+                            <option value="@FormatOptionValue(DiscFormatConstants.Uhd)">@DiscFormatConstants.FourK</option>
+                            <option value="@FormatOptionValue(DiscFormatConstants.BluRay)">@DiscFormatConstants.BluRay</option>
+                            <option value="@FormatOptionValue(DiscFormatConstants.Dvd)">@DiscFormatConstants.Dvd</option>
                         </select>
                     </div>
                     <div class="col-md-3">
@@ -78,6 +78,7 @@ else
                         </div>
                     </div>
                 }
+                <PartialDeclarationForm Type="@Type" Slug="@Slug" ReleaseSlug="@Release?.Slug" DiscSlugOrIndex="@SlugOrIndex" />
             </div>
 
             <div class="d-flex gap-2">

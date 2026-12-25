@@ -1,4 +1,5 @@
 ﻿@page "/admin/contribution/{contributionId}/discs/{discId}"
+@using TheDiscDb.Components.Pages.Contribute
 
 @rendermode InteractiveServer
 
@@ -21,6 +22,10 @@
         <EditForm Model="@Disc" OnValidSubmit="HandleValidSubmit">
             <DataAnnotationsValidator />
             <ValidationSummary />
+            @if (saveError != null)
+            {
+                <p class="alert alert-danger" role="alert">@saveError</p>
+            }
 
             <div class="mb-3">
                 <label>Disc Format</label>
@@ -37,6 +42,17 @@
                 <InputText class="form-control" @bind-Value="Disc.Slug" />
                 <ValidationMessage For="@(() => Disc.Slug)" />
             </div>
+
+            @if (string.IsNullOrEmpty(Disc.ExistingDiscPath))
+            {
+                <div class="mb-3">
+                    <PartialDraftFields Input="partialInput" IsDisc="true" />
+                </div>
+            }
+            else
+            {
+                <p>This disc reuses shared identification. Change its partial status through the published disc's Suggest Edits page.</p>
+            }
 
             <button type="submit" class="btn btn-primary">Save</button>
         </EditForm>

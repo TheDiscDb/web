@@ -1,0 +1,114 @@
+@rendermode InteractiveServer
+@inherits TheDiscDb.Components.AuthenticatedComponentBase
+@using Microsoft.AspNetCore.Components.Authorization
+@using TheDiscDb.InputModels
+
+@if (isLoading)
+{
+    <p role="status">Loading partial status...</p>
+}
+else if (!isLoaded)
+{
+    <p role="alert">The partial status could not be loaded. Reload the page to try again.</p>
+}
+else
+{
+    <h2 class="h5 mt-3">Partial status</h2>
+    <PartialStatus ReleasePartial="@releasePartial" DiscPartial="@discPartial" />
+    <p class="form-text">
+        Partial status is submitted separately. Other edits on this page are not included and will remain here for you to review.
+        @if (hasOriginal)
+        {
+            <span>Use the edit button to change the reason or note. Only administrators can remove published partial status.</span>
+        }
+    </p>
+    <div class="d-flex align-items-center gap-2 my-3">
+        <label class="d-flex align-items-center gap-2 mb-0">
+            <input type="checkbox" @bind:get="@(hasOriginal || dialogVisible)" @bind:set="MarkedChanged"
+                   disabled="@(isSubmitting || dialogVisible || hasOriginal)" />
+            Mark this @TargetName as partial
+        </label>
+        <HelpPopover AccessibleLabel="@($"About marking this {TargetName} as partial")">
+            @if (IsDisc)
+            {
+                <span>Use this when some titles still need identification. This status is shared by every release using this disc.</span>
+            }
+            else
+            {
+                <span>Use this when physical discs are missing from the release.</span>
+            }
+            Suggestions are reviewed before publication.
+            Removing published partial status is admin-only.
+        </HelpPopover>
+        @if (hasOriginal)
+        {
+            <button type="button" class="icon-btn" title="Suggest a change to the partial reason"
+                    disabled="@(isSubmitting || dialogVisible)" @onclick="OpenPartialDialog">
+                <i class="e-icons e-edit"></i>
+            </button>
+        }
+    </div>
+    <EditSubmittedBanner ChangeSquid="@submittedSuggestionSquid" />
+    <PartialSuggestionDialog Visible="@dialogVisible" IsDisc="@IsDisc" ReleasePartial="@releasePartial" DiscPartial="@discPartial"
+                             Saving="@isSubmitting" Error="@dialogMessage" ReleaseSaveRequested="SuggestReleasePartialAsync"
+                             DiscSaveRequested="SuggestDiscPartialAsync" CancelRequested="CancelPartialDialog" />
+    <AuthorizeView Policy="Admin" Context="adminContext">
+        <details class="my-3">
+            <summary>Manage partial status</summary>
+            <EditForm class="mt-2" Model="@request" OnSubmit="Submit" FormName="@formId">
+                <div class="mb-3">
+                    <label for="@(formId + "-action")" class="form-label">Partial status</label>
+                    <InputSelect id="@(formId + "-action")" class="form-select" @bind-Value="request.Action">
+                        <option value="@PartialStateAction.Keep">Keep current status</option>
+                        <option value="@PartialStateAction.Set">@(IsDisc ? "Mark disc as partial or update reason" : "Mark release as partial or update reason")</option>
+                        @if (hasOriginal)
+                        {
+                            <option value="@PartialStateAction.Clear">Request removal of partial status</option>
+                        }
+                    </InputSelect>
+                </div>
+                @if (request.Action == PartialStateAction.Set)
+                {
+                    <div class="mb-3">
+                        <label for="@(formId + "-reason")" class="form-label">Reason</label>
+                        @if (IsDisc)
+                        {
+                            <InputSelect id="@(formId + "-reason")" class="form-select" @bind-Value="request.DiscReason">
+                                <option value="">Choose a reason</option>
+                                @foreach (var reason in PartialPresentation.DiscReasonChoices)
+                                {
+                                    <option @key="reason" value="@reason">@PartialPresentation.Reason(reason)</option>
+                                }
+                            </InputSelect>
+                        }
+                        else
+                        {
+                            <InputSelect id="@(formId + "-reason")" class="form-select" @bind-Value="request.ReleaseReason">
+                                @foreach (var reason in Enum.GetValues<ReleasePartialReason>())
+                                {
+                                    <option @key="reason" value="@reason">@PartialPresentation.Reason(reason)</option>
+                                }
+                            </InputSelect>
+                        }
+                    </div>
+                    <div class="mb-3">
+                        <label for="@(formId + "-note")" class="form-label">Note</label>
+                        <InputTextArea id="@(formId + "-note")" class="form-control" @bind-Value="request.Note" maxlength="1000" rows="3" required />
+                        <div class="form-text">@PartialReasonChoices.NoteInstructions Plain text, up to 1,000 characters. Do not include private information.</div>
+                    </div>
+                }
+                @if (request.Action == PartialStateAction.Clear)
+                {
+                    <p class="alert alert-warning">You are requesting removal of partial status@(IsDisc ? " for every release sharing this disc" : ""). Only request this when the remaining work is complete.</p>
+                }
+                @if (!string.IsNullOrEmpty(message))
+                {
+                    <p role="alert" class="text-danger">@message</p>
+                }
+                <button class="btn btn-outline-primary" type="submit" disabled="@(isSubmitting || request.Action == PartialStateAction.Keep)">
+                    @(isSubmitting ? "Submitting…" : "Submit for review")
+                </button>
+            </EditForm>
+        </details>
+    </AuthorizeView>
+}

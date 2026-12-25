@@ -1,4 +1,4 @@
-﻿namespace TheDiscDb.ImportModels
+namespace TheDiscDb.ImportModels
 {
     using System;
 
@@ -7,6 +7,14 @@
         public const string Filename = "release.json";
 
         public string? Slug { get; set; }
+        private TheDiscDb.InputModels.ReleasePartialDeclaration? partial;
+        [System.Text.Json.Serialization.JsonPropertyName("partial")]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public TheDiscDb.InputModels.ReleasePartialDeclaration? Partial
+        {
+            get => partial;
+            set => partial = TheDiscDb.InputModels.PartialDeclarations.Normalize(value);
+        }
         public string? Asin { get; set; }
         public string? Upc { get; set; }
         public int Year { get; set; }
@@ -22,6 +30,4 @@
         public ICollection<Contributor> Contributors { get; set; } = new HashSet<Contributor>();
         public ICollection<string> Groups { get; set; } = new List<string>();
     }
-
-    public record Contributor(string Name, string Source);
 }

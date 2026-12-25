@@ -1,213 +1,322 @@
-# Feature Spec: Partial Contributions
+# Partial Contributions
 
-## 1. Summary
+## Status
 
-Let users contribute **part** of a release/disc and mark what's still missing, so other
-contributors can find and complete it. A "partial" designation must **persist in the `/data`
-repo** (beyond the transient contribution stage), surface on **release and disc detail pages**,
-and feed a **partial-data hub** listing everything that could use contribution to become complete.
+**Implementation in progress, 2026-12-23.** The data-contract changes are approved.
+This document describes the implementation contract and published-site UI in the
+working tree, not a production deployment or verification of file PR merges.
 
-Partial state is primarily a **contributor declaration** (the system usually can't infer it),
-captured with a **canned reason + optional free-text note**. One case is auto-detected as a
-backstop: discs that arrive with **zero identified items** (notably every **Engram**/API
-submission) are auto-flagged as "needs identification."
+The published-site slice includes release/disc detail displays, reviewed
+declare/update/clear forms, and the public `/partials` hub. Contribution drafts,
+logs-only submission, saved-completion compatibility, migrations, import protection, and
+file-publication tracking must be validated together before rollout.
 
-Marker changes follow the existing edit-suggestion **sync pattern**: the database is updated
-immediately for live display, and an *applied-but-unsynced* change is filed for the batch
-file-sync tool (ContributionBuddy) to write back into `/data` via a PR.
+The standalone **Add Missing Disc** contribution flow already exists for movie/TV
+release edit pages. Reuse it rather than implementing a whole-disc edit suggestion.
+Boxset missing-disc contributions remain deferred.
 
-## 2. Status
+## Three independent kinds of work
 
-🔵 **Proposed** — no implementation started.
+User-facing copy uses **partial status**, **Mark as partial**, **Missing discs**,
+**Partial identification**, and **Reason**, not "declaration" or "declare".
+Internal type names and existing URL/filter values remain unchanged.
 
-The standalone **Add Missing Disc** contribution flow is implemented independently:
-movie/TV release edit pages open the folder picker directly, check for duplicates,
-and create a resumable draft in the background. Each contribution adds one disc at
-the end, using the standard disc-details and identification steps followed by a
-compact review. **Submit for review** submits the contribution and opens a confirmation page.
-Known discs reuse existing identification; discs already in the target release
-do not create a contribution. Boxset missing-disc additions are deferred to future
-work. The flow preserves current disc identities and
-does not create partial markers, badges, a hub, or marker-clearing behavior. The
-remaining partial-state feature described below is still proposed.
+| Work needed | Source | Display |
+|---|---|---|
+| Missing discs | Explicit release declaration | **Missing discs** |
+| Partial identification | Explicit canonical-disc declaration | **Partial identification** |
+| No published identified items | Derived from `Title.HasItem` / `Title.Item` | **Zero identified items** |
 
-Movie/TV entry points are on the release edit page. Boxsets are not supported by this flow.
+Scan-title count is not identified-item count. A disc with many scanned titles but
+no published `Item` still has zero identified items. Conversely, one identified
+title removes that derived signal without proving complete identification.
+Do not assume every Engram submission is empty; inspect published identification.
+Private intake placeholders and unreviewed contributions never enter the hub.
 
-Existing-release destinations live in the optional `UserContributionTargets` table,
-keyed by contribution ID and identified by media type, media slug, and release slug.
-There are no foreign keys to rebuildable media tables and no draft-time disc snapshot.
-Submission validates against the current release; publication assigns the next available
-disc index. Changes to other discs during drafting do not invalidate the contribution.
-The publisher still journals the original and final disc lists at publication time to
-protect file writes, database import, and interrupted-publication retries.
+Absence of a declaration means **undeclared**, not verified complete.
+A release declaration says discs are missing from the release; it says nothing
+about the completeness of identification on discs already present.
 
-Source reviewed 2026-10-29: the domain/import models do not implement the proposed
-partial reason/note markers, published badges, resolution lifecycle, or partial-data
-hub. [`IntakeReleaseDisc.IsPlaceholder`](../code/TheDiscDb.Data/Models/IntakeReleaseDisc.cs)
-and `FailureReason` already support **staging-only** placeholders; they do not
-implement this feature. [Rapid Intake](FEATURE-RAPID-DISC-INTAKE.md) is shipped
-independently.
+## Approved public contract
 
-| Phase | Scope |
-|-------|-------|
-| **Phase 1** | Declaration + persistence: `partial { reason, note }` on `disc*.json` and `release.json`/`boxset.json`; DB columns; import reads them; contributor declaration UI (incl. the "I don't intend to identify this disc" escape hatch); auto-flag zero-item discs; **badges on release + disc detail pages**; the DB-immediate / applied-but-unsynced **sync rail**. |
-| **Phase 2** | **Partial-data hub** (browse all partial releases/discs, filterable by type/reason) + **resolution flows**: add-missing-disc (retargeted disc-contribution) and marker **clearing** (auto-clear on resolution + manual clear). |
-| **Phase 3** | Analytics & notifications (e.g. notify the original contributor when a disc they left partial is completed; hub prioritization/insights). |
+Optional `partial` objects live in movie/TV `release.json` and canonical
+`disc*.json`. No expected disc counts, placeholder disc slots, `.ref` changes, or
+`boxset.json` marker contract are introduced.
 
-## 3. Background: how the data & pipeline work today
+```json
+{
+  "partial": {
+    "reason": "MissingDisc",
+    "note": "The UHD disc is still missing; the Blu-ray is documented."
+  }
+}
+```
 
-- **`/data` layout** (per release folder): `metadata.json` (movie/series), `release.json`
-  (release), `boxset.json` (boxset + `BoxSetDisc` list), `disc*.json` (a disc's identified items,
-  bucketed into `MainMovies`/`Episodes`/`Extras`/…), `disc*.txt` (MakeMKV log),
-  `disc*-summary.txt`, and `disc*.ref` (dedup pointer to a canonical disc in another release).
-- **Canonical discs**: identical disc content is stored once and shared via `disc*.ref` /
-  `ReleaseDisc`. A disc's *identification state* is therefore a property of the shared disc, not
-  of one release.
-- **Interactive identification gate**: `IdentifyDiscItems.razor` disables **Done Identifying**
-  when `identifiedTitles.Count == 0` — so a disc can't currently be finished with no items.
-- **Submission checklist**: every disc must have at least one identified item. Release and
-  boxset reviews show the failing disc names and recheck saved items on submission.
-  Copied discs are checked against the identified items on their published source disc;
-  uploaded logs or manifests alone do not satisfy this check.
-- **Engram** (`/api/engram`): an API ingestion path (submit disc by content hash, upload scan
-  logs, upload images) with **no interactive identification** — every Engram disc lands with logs
-  and **zero identified items** by construction.
-- **Edit-suggestion sync rail** (`IEditSuggestionSyncService`): approved changes are applied to
-  the DB (`Status = Applied`, `SyncedToFilesAt == null`); the batch tool reads unsynced changes,
-  opens a `/data` PR, then calls `MarkSyncedAsync`. Edit suggestions already handle editing disc
-  items. This feature owns **adding a missing disc to an existing release**;
-  arbitrary whole-disc removal remains an edit-suggestion backlog item.
+```json
+{
+  "partial": {
+    "reason": "OnlyIdentifyingMainFeature",
+    "note": "The interviews still need identification."
+  }
+}
+```
 
-## 4. Taxonomy of partial data
+Release reasons:
 
-| Level | Type | How it's set | Resolved by |
-|-------|------|--------------|-------------|
-| Release / boxset | **Missing disc(s)** — combo missing a format, boxset missing discs, series missing discs | **Declared** (can't infer a disc that never arrived) | Add-missing-disc flow (§5.5) |
-| Disc | **Partially identified** — main feature done, extras/episodes still pending | **Declared** by the contributor (the count of items that *should* be identified isn't inferable — a disc may have many titles where only the main feature ever should be identified) | Existing suggested-edit flow |
-| Disc | **Empty / unidentified** — logs only, zero items | **Declared intent** ("I don't intend to identify this disc," with reason) **or** **auto/pending** (Engram/API/import discs auto-flagged "needs identification") | Existing suggested-edit flow |
+- `OnlyOwnThisFormat`
+- `MissingDisc`
+- `DiscDamagedOrUnreadable`
+- `Other`
 
-Out of scope for this feature (noted only): missing release **metadata/assets** (cover image,
-UPC/ASIN, etc.) — a gap, but not a disc gap.
+Canonical-disc reasons:
 
-## 5. Design
+- `OnlyIdentifyingMainFeature`
+- `ExtrasOutOfScope`
+- `LogsOnlyForOthersToComplete` (legacy compatibility only; not offered in reason choices)
+- `Other`
 
-### 5.1 Reason designation
-Every declared partial carries a **context-specific canned reason code** plus an **optional
-free-text note**, with an **"Other"** code (free-text expected). Canned codes drive hub filtering
-and pick the right resolution flow; free-text captures specifics. Starter lists (finalize during
-build):
+Reasons are strict string enums. Public notes are plain text, trimmed, and limited
+to 1,000 characters. Every partial declaration requires a nonblank note for every
+reason, for both releases and discs. Saving drafts, submitting suggestions, and
+reading or writing partial declarations all enforce this requirement.
+The forms instruct contributors to provide as much detail as possible about what
+is missing. The serialized declaration requires both `reason` and `note`.
+Malformed declarations fail validation rather than silently
+disappearing. Existing files without `partial`, or with `partial: null`, remain
+readable. Writers omit absent declarations; an approved clear removes the whole
+`partial` property.
 
-- **Missing disc**: `OnlyOwnThisFormat`, `MissingDisc`, `DiscDamagedOrUnreadable`, `Other`.
-- **Partial / empty disc**: `OnlyIdentifyingMainFeature`, `ExtrasOutOfScope`,
-  `LogsOnlyForOthersToComplete`, `Other`.
+The domain exposes `Release.Partial` and `Disc.Partial` as typed nullable records.
+EF maps reason/note onto the owning release/canonical disc; computed `IsPartial`
+is not persisted or exported. There are no marker columns on `ReleaseDisc` and no
+persisted zero-identification flag.
 
-### 5.2 Persistence in `/data`
-- **Disc-level** — add an optional object to `disc*.json`:
-  ```json
-  "partial": { "reason": "OnlyIdentifyingMainFeature", "note": "12 extras still need doing" }
-  ```
-  Because discs dedup via `disc*.ref`, a disc-level marker is naturally shared by every release
-  referencing that canonical disc — consistent with the canonical model.
-- **Release / boxset-level (missing discs)** — add a **release-level marker** to
-  `release.json` (and `boxset.json`): a single `partial { reason, note }` where `note` is
-  free-text describing what's missing. **No structured per-disc "slots."**
+Canonical identification is shared through disc references, including boxsets.
+Declaring, updating, or clearing it affects **every release using that disc**.
+The public detail pages, declaration form, and user/admin suggestion review pages
+explain this scope.
 
-### 5.3 Database & import
-- Import reads the `partial` objects and materializes queryable state so the hub and badges can
-  filter without reparsing files:
-  - Disc-level partial → on the **canonical `Disc`** (shared identification state).
-  - Release-level partial → on **`Release`** (and boxset as applicable).
-- **Open question**: whether the disc-level marker attaches to `Disc` vs `ReleaseDisc` given
-  canonical sharing — confirm at implementation (§8).
+## Declaration and clearing workflow
 
-### 5.4 Declaration UX
-- **Identification page**: add an **"I don't intend to identify this disc"** action that bypasses
-  the `identifiedTitles.Count == 0` **Done-Identifying** gate and records a reason. Also allow a
-  contributor who identified *some* items to mark the disc **partially identified** (reason +
-  note) on completion.
-- **Release**: allow declaring the release **missing disc(s)** (reason + free-text note).
-- **Auto-flag**: any disc that lands with **zero identified items** through a non-interactive path
-  (Engram, other API/import) is auto-flagged **empty/pending — needs identification** (distinct
-  from a deliberate "don't intend to identify" declaration).
+Signed-in users use the release edit page for missing-disc declarations and the
+disc edit page for identification declarations. Each form supports:
 
-### 5.5 Resolution flows
-- **Missing disc → retargeted disc-contribution**: reuse the normal disc-contribution pipeline
-  (submit disc logs/images → identify), but **attach to the existing release** instead of creating
-  a new one; it flows through the normal contribution **review/import**. (Owns the
-  missing-disc addition part of the edit-suggestion backlog, not arbitrary disc removal.)
-  This retargeting is now available independently through **Add Missing Disc** on movie/TV
-  release edit pages. Existing discs are read-only; additions use the next release-local
-  index without renumbering existing discs or changing their filenames, URLs, and shared references. Standard
-  contribution review and trusted-contributor rules apply.
-- **Partial / empty disc → existing suggested-edit flow**: contributors already can add/edit disc
-  items via edit suggestions; approving those fills in the identification.
+- **Keep**: leave the current declaration untouched; no submission.
+- **Set**: declare a gap or change its reason/public note.
+- **Clear**: explicitly request removal of an existing declaration.
 
-### 5.6 Lifecycle & sync
-- **Auto-clear where possible + manual clear otherwise**: adding the missing disc clears the
-  release marker; identifying the outstanding items (via an approved edit / retargeted
-  contribution) clears the disc marker; admins/contributors can also **clear manually**.
-- **Sync pattern** (mirror `IEditSuggestionSyncService`): setting or clearing a marker updates the
-  **DB immediately** (live site reflection) and files an **applied-but-unsynced** change; the
-  batch tool (ContributionBuddy) writes the `partial` object into `/data` via a PR and marks it
-  synced on merge.
+These are normal reviewed edit suggestions:
 
-### 5.7 Surfacing
-- **Release detail** and **disc detail** pages show a **partial badge** with the reason (and note
-  on hover/expand), plus a call-to-action linking to the appropriate resolution flow.
-- **Partial-data hub** (Phase 2): a browse page listing all partial releases and discs, filterable
-  by **type** (missing disc / partial disc / empty disc) and **reason**, so contributors can pick
-  work to complete.
+- `release.partial.update`
+- `disc.partial.update`
 
-## 6. Behavior & rules
+On published edit pages, partial status is submitted separately from metadata.
+A successful submission shows an inline confirmation and a link to the suggestion,
+without navigating away or discarding unsaved metadata. Existing partial status
+uses the site's framed edit button to change its reason or note; removing published
+partial status remains administrator-only.
 
-- Partial is **declared** except the zero-item **auto-flag** backstop.
-- Auto/pending (Engram) empty discs are visually distinct from deliberate "don't intend to
-  identify" discs.
-- Disc-level markers are **shared** across releases that reference the same canonical disc.
-- Markers persist until **resolved** (auto-clear) or **manually cleared** — declared partials
-  never self-clear on their own.
-- All marker writes go **DB-first**, then batch-synced to `/data`; the `/data` repo remains the
-  source of truth.
+Contributor and administrator suggestion review pages show a readable
+current/proposed table for partial status, reason, and note instead of the raw
+JSON diff. Keep retains the captured status; Clear displays an unmarked proposed
+status. Notes remain escaped plain text with preserved line breaks.
 
-## 7. Risks / considerations
+The original declaration is captured **when the form loads**, not at submission
+or approval. Proposed details carry the explicit action because null in ordinary
+scalar suggestions means “no change,” not “clear.” The original snapshot uses
+`Keep` plus the original declaration; a clear proposal carries no declaration.
 
-- **Canonical-disc propagation**: a disc-level marker shows on *every* release sharing that disc.
-  This is correct (same content, same identification state) but must be understood by reviewers.
-- **Staleness**: declared markers rely on clearing; auto-clear-on-resolution plus manual clear
-  mitigate, but a partial that's completed via an unexpected path could linger — provide an easy
-  manual clear.
-- **Engram inflow volume**: auto-flagging every empty Engram disc could flood the hub — the Phase 2
-  hub needs filtering/prioritization (and possibly a separate "unidentified" bucket).
-- **Reason-list drift**: `Other` free-text will accumulate; periodically review and promote common
-  reasons into canned codes.
-- **Auditing** (per project preference to consider auditing on state-changing features): partial
-  declarations and clears are state changes worth auditing — see §10.
+Targets use media/boxset slug, release slug, and disc slug/index, with available
+format/content hash guards. Never persist rebuildable integer entity IDs in
+suggestions. Existing trusted-user, review, conflict, history, and notification
+rules remain applicable.
 
-## 8. Open questions
+**Neither adding a disc nor identifying a title automatically clears a
+declaration.** Clearing requires an explicit reviewed decision against the
+captured snapshot. A stale clear must not erase a newer reason or note.
 
-- DB placement of the disc-level marker: `Disc` (canonical, shared) vs `ReleaseDisc` (per-release).
-  Canonical sharing argues for `Disc`; confirm at implementation.
-- Boxset missing-disc: store on `boxset.json` vs on the member release's `release.json`.
-- Final reason-code taxonomy per context (starter lists in §5.1).
-- Badge treatment distinguishing auto/pending empty discs from deliberate "don't intend to
-  identify" discs.
-- Should completing a partial disc **notify** the original contributor? (Phase 3.)
+Partial review reloads tracked state and commits baseline validation, application,
+and Applied status in one serializable transaction inside EF's execution strategy.
+Conflict resolution can refresh the status baseline, never the proposed canonical
+format/content-hash identity: replacing a canonical disc still blocks application.
 
-## 9. Rollout / phases
+On the disc identification page, an inline **Mark this disc as partial**
+checkbox sits below the filters. The release contribution summary has the same
+**Mark this release as partial** control below the Add Disc row and above the disc list, with
+missing-disc reasons rather than identification reasons. It is available for
+editable, standalone movie/TV release drafts, not existing-release additions,
+disc-completion requests, or boxsets. The release edit page no longer links to the
+separate declaration page.
 
-- **Phase 1** — Data model (`partial { reason, note }` in `disc*.json` + `release.json`/
-  `boxset.json`), DB columns + import read, contributor declaration UX (incl. the
-  don't-intend-to-identify escape hatch), zero-item auto-flag, release/disc detail-page badges,
-  and the DB-immediate / applied-but-unsynced sync rail.
-- **Phase 2** — Partial-data hub (filterable) + resolution flows: retargeted add-missing-disc
-  contribution and marker clearing (auto + manual).
-- **Phase 3** — Analytics and notifications (notify on completion, hub prioritization/insights).
+The release's disc list shows a **Partial** column instead of log-upload status:
+**Yes** when the disc has an active draft partial declaration, otherwise **No**.
+Retained reasons on unmarked drafts do not count as active declarations. Copied-disc provenance
+remains below the disc name.
 
-## 10. Future enhancements
+Both controls reuse the site's `HelpPopover` question-mark component for matching
+hover, keyboard focus, click-to-pin, and dismissal behavior.
+Checking it opens a dialog for the reason and required public note, with guidance
+to explain what is missing in as much detail as possible. **OK** saves immediately
+and closes the dialog on success; **Cancel**,
+Escape, or closing the dialog leaves the saved status unchanged. An edit icon
+reopens the dialog for an already-partial disc. **Done Identifying** is disabled
+while the dialog is open or a status save is running, and permits continuing with
+no identified titles only after the partial status has been saved.
+While a contribution remains editable, unchecking either control immediately removes the draft's
+proposed declaration without review. Failed saves leave the saved checkbox state
+unchanged and show an error for retry. Release and disc drafts expose a persisted
+`IsPartial` boolean. Unchecking sets it to false and retains the existing
+`PartialReason` and `PartialNote`, so rechecking prefills the dialog even after a
+refresh or returning later. There are no separate remembered-value fields.
+Retained details on an unmarked draft never produce a public `partial` export
+or bypass submission validation. Draft `PartialAction` values are Keep/Set;
+database constraints keep the boolean and action consistent. Removing a
+published partial status uses a reviewed suggested edit, not a contribution draft.
+The declaration editor also offers **Not marked partial**
+for pending release/disc flags. Neither action clears an existing published declaration.
+Both save paths run their entire serializable transaction inside the configured
+EF execution strategy and reload tracked state before each retry.
 
-- **Auditing** of partial declarations/clears (who, which entity, reason, old→new, source).
-- **Notifications**: alert the original contributor (and watchers) when a partial they left gets
-  completed — ties into the Badges & Achievements and User Preferences features.
-- **Hub prioritization/insights**: most-wanted formats, oldest unfinished discs, "quick wins."
-- **Metadata/asset gaps** (cover art, UPC/ASIN) as a sibling partial type.
-- Promote frequently-used `Other` free-text reasons into first-class canned codes.
+The submission checklist rechecks saved items for every disc and names failing
+discs on release and boxset reviews. A new standalone release disc marked partial
+may have no identified titles when scan/log evidence is present. Unmarked discs
+and boxset members must have at least one identified item. Copied discs are checked
+against the identified items on their published source disc; a draft partial flag
+or uploaded logs/manifests cannot bypass that source check.
+
+The bulk partial-status page saves only changed release/disc inputs, checks those
+inputs against their loaded baselines, and rejects stale edits to the same status.
+Independent changes from another editor are preserved; structural disc changes
+require reloading. Legacy logs-only reasons remain readable, but editing one
+requires choosing a supported replacement. Contributor dialogs do not overwrite
+unsaved administrator inputs or share their validation errors.
+The migration preserves active status and copies any previously remembered
+reason/note into the existing draft fields before dropping the remembered columns.
+
+Admin contribution release and disc edit forms also offer partial status, reason,
+and public note fields, saved through their existing Save buttons. They use the
+same validation and retained draft reasons. Missing-disc additions,
+completion requests, and boxsets do not gain release declarations; copied discs
+remain read-only for partial status. Explicit disc clearing is available only for
+completion requests. Review summaries omit unchanged declarations instead of
+displaying a "Keep the current declaration" message.
+
+## Published-site discovery and completion
+
+The contribution identification page keeps reused discs read-only within a release
+draft and provides per-title edit links to the shared published disc instead. It
+does not show draft-editing instructions or generated filenames for that view.
+Completion drafts without retained scan/log evidence show an upload action rather
+than describing the disc as a copied release disc.
+
+`/partials` is a public server-rendered, paginated hub linked from `/contribute`
+and disc search results, not the shared site layout or gap displays. GET filters offer All
+(the default) and distinguish:
+
+1. Missing discs.
+2. Declared partial identification.
+3. Zero identified items.
+
+Media-type and reason filters narrow results independently. All combines matching
+release and disc work without duplicating releases. A reason in All matches only
+the corresponding explicit partial statuses, not unrelated zero-identified discs.
+The hub
+queries only published releases/canonical discs, loads canonical titles with their
+identified items, and shows 25 releases per page with numbered navigation and a
+page count. Paging preserves filters and clamps out-of-range requests to the last
+page. Cards show the release front cover and only links to the existing release,
+matching discs, and their relevant Add Disc or Identify titles actions.
+Identify titles includes `showAllTitles=true` so the disc's title table initially
+shows unidentified source files as well as identified items. Each unidentified
+source file has an icon-only edit link to the existing title suggested-edit form.
+The Show all titles switch remains user-toggleable; ordinary disc links retain
+the identified-only default.
+
+Published release and disc edit pages show a compact read-only partial-status
+summary to contributors. Release and disc edit pages also offer a **Mark this
+release/disc as partial** checkbox and a reason/note dialog that submits a reviewed
+suggested edit. An already-partial item has a checked checkbox and an edit icon for
+suggesting a new reason; cancelling the dialog changes nothing. Disc suggestions
+use identification reasons and target the canonical disc shared by its releases,
+without changing release partial status. Removing published partial status
+remains admin-only. These admin actions remain inside the collapsed **Manage partial
+status** control using the Admin policy, with administrator checks in the submit
+handler. Contributors can still mark their
+own editable contribution drafts as partial. Adding a disc or identifying a
+title does not automatically clear published partial status.
+
+Release and disc pages use yellow text-labelled badges. Reasons and escaped public
+notes are visible without hover on their detail pages. Release tiles and disc
+lists show only small Partial badges, independently for the release and canonical
+disc, without reasons or notes. Disc lists retain a compact zero-identified-items
+indicator when no explicit disc partial status exists. When the reason is Other, the status summary
+shows the public note without the redundant Other label. Boxset detail/disc pages display their shared
+canonical-disc state without advertising unsupported missing-disc additions.
+
+### Missing discs
+
+**Add a missing disc** links to the existing movie/TV release edit page's
+`#add-missing-disc` flow. It creates an owned, resumable contribution, checks
+duplicates, and appends one disc using the next available index. It does not
+renumber existing discs or rewrite their slugs, references, or URLs.
+
+### Identification
+
+The disc page links individual unidentified published source files directly into
+the existing `DiscItemEdit` snapshot-diff workflow. Incremental edits preserve
+existing identification. When no unidentified source files are available, the UI
+explains that existing identification can be reviewed or more scan evidence is
+needed.
+
+Identification uses the existing suggested-edit forms, not a separate contribution
+creation workflow. The unshipped completion-start and completion-review routes,
+services, and completion-only database model have been removed. The cleanup
+migration removes experimental completion drafts and their contribution history;
+regular contributions and existing suggested edits are preserved.
+Partial status changes still use reviewed suggestions; identifying a title or
+adding a disc never automatically clears the status.
+
+## Publication and rollout requirements
+
+Approved marker changes apply to the database through the existing change
+framework and require affected public caches to be invalidated. Their natural-key
+payloads enter the existing applied-but-unsynced file-publication rail.
+
+Outstanding partial transitions protect only related Add Disc targets (the same
+release or a shared canonical disc); other unsynced edit types retain the global
+publication guard. Canonical matching and pending-transition replay consistently
+trim and ignore case in format/hash values. Non-dry-run LocalPath sync runs from
+a fresh temporary clone of default, preserving operator edits while observing
+merged transitions. Dry-run retains its configured-workspace behavior.
+
+**Opening a data-repo PR is not durable incorporation into the data repo.**
+Track publication correlation and actual merge/application state. Failed, open, or
+closed-without-merge PRs must remain recoverable, and reimport/rebuild must not
+silently overwrite outstanding approved decisions. Canonical disc changes write
+the canonical JSON, not each referencing `.ref`.
+
+Deploy compatible readers, migrations, validation, and change handlers before
+enabling writers. Do not backfill declarations from historical origin or scan
+counts. Do not rewrite all older files merely to insert null markers. Removing
+UI/writers must not delete existing public declarations.
+
+Focused UI coverage checks derived identification, category/reason filtering,
+SQL translation, canonical boxset visibility, supported CTA targets, natural
+disc slug/index routing, and safe public-note rendering. End-to-end rollout also
+requires declaration/file round trips, approval/stale-clear checks, reimport and
+PR lifecycle recovery, logs-only validation, and seeded-completion preservation.
+No live-production mutation is needed for these checks.
+
+## Deferred work
+
+- Revisit contribution editability across release and disc pages, especially
+  `ReadyForReview` contributions. The release partial checkbox is hidden after
+  submission, but the disc page and other editing controls are inconsistent.
+  Audit partial-status changes, adding/editing/deleting/reordering discs,
+  identification, uploads, and submission actions; consistently disable or hide
+  unavailable actions and enforce the same restrictions in server save paths.
+  This is a follow-up, not a behavior change in the current implementation.
+- Boxset missing-disc contributions.
+- Completion notifications, analytics, and hub prioritization.
+- Separate metadata/asset completeness categories.
+- Additional reason codes justified by actual usage.

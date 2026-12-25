@@ -1,38 +1,19 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TheDiscDb.Client;
+using TheDiscDb.Components.Pages.Contribute;
 using TheDiscDb.Data.Import;
+using TheDiscDb.InputModels;
 using TheDiscDb.Services;
 using TheDiscDb.Services.Server;
 using TheDiscDb.Validation;
 using TheDiscDb.Web.Data;
 
 namespace TheDiscDb.Components.Pages.Admin;
-
-public class EditContributionRequest
-{
-    [Required]
-    public DateTimeOffset ReleaseDate { get; set; }
-    [RequiredUnless(nameof(AsinNotAvailable), ErrorMessage = "ASIN is required")]
-    [Asin]
-    public string Asin { get; set; } = string.Empty;
-    public bool AsinNotAvailable { get; set; }
-    [Required]
-    [Upc]
-    public string Upc { get; set; } = string.Empty;
-    public string ReleaseTitle { get; set; } = string.Empty;
-    [Required]
-    public string ReleaseSlug { get; set; } = string.Empty;
-    [Required]
-    public string RegionCode { get; set; } = string.Empty;
-    [Required]
-    public string Locale { get; set; } = string.Empty;
-    public UserContributionStatus Status { get; set; } = UserContributionStatus.Pending;
-}
 
 [Authorize(Roles = DefaultRoles.Administrator)]
 public partial class ContributionEdit : ComponentBase, IAsyncDisposable
@@ -68,6 +49,12 @@ public partial class ContributionEdit : ComponentBase, IAsyncDisposable
     private string? imageMessage;
     private bool imageMessageIsError;
     private long imageVersion;
+    private string? saveError;
+    private PartialDraftInput partialInput = new();
+    private bool CanEditReleasePartial => Contribution is
+        { IsExistingRelease: false, BoxsetId: null } &&
+        (string.Equals(Contribution.MediaType, "movie", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(Contribution.MediaType, "series", StringComparison.OrdinalIgnoreCase));
 
     private IStaticAssetStore ImageStore => ServiceProvider.GetRequiredKeyedService<IStaticAssetStore>(KeyedServiceNames.ImagesAssetStore);
     private IStaticAssetStore AssetStore => ServiceProvider.GetRequiredService<IStaticAssetStore>();
@@ -94,6 +81,7 @@ public partial class ContributionEdit : ComponentBase, IAsyncDisposable
                 request.ReleaseTitle = this.Contribution.ReleaseTitle ?? string.Empty;
                 request.Upc = this.Contribution.Upc ?? string.Empty;
                 request.Status = this.Contribution.Status;
+                partialInput = PartialDraftInput.From(this.Contribution);
 
                 this.IdEncoder.EncodeInPlace(this.Contribution);
 
@@ -109,8 +97,25 @@ public partial class ContributionEdit : ComponentBase, IAsyncDisposable
 
     private async Task HandleValidSubmit(Microsoft.AspNetCore.Components.Forms.EditContext args)
     {
+        saveError = null;
         if (this.Contribution != null)
         {
+            if (CanEditReleasePartial)
+            {
+                try
+                {
+                    if (partialInput.Action == PartialStateAction.Clear)
+                        throw new ArgumentException("A new release has no published partial status to remove.");
+                    this.Contribution.UpdatePartialState(partialInput.Action,
+                        partialInput.Action == PartialStateAction.Set ? partialInput.Reason : null,
+                        partialInput.Action == PartialStateAction.Set ? partialInput.Note : null);
+                }
+                catch (ArgumentException exception)
+                {
+                    saveError = exception.Message;
+                    return;
+                }
+            }
             var oldStatus = this.Contribution.Status;
 
             this.Contribution.Asin = request.AsinNotAvailable ? string.Empty : request.Asin;

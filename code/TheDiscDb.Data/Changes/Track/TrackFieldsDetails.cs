@@ -9,8 +9,8 @@ namespace TheDiscDb.Data.Changes.Track;
 /// <remarks>
 /// Identity composite: release-parent + disc-slug + title-index + track-index.
 /// Track has no slug — Index within its parent Title is the stable identifier.
-/// Parent disc is identified by <see cref="DiscSlug"/>; slug-less discs are
-/// not addressable through this change type by design.
+/// Parent disc is identified by <see cref="DiscSlug"/>, or its decimal index
+/// when the published release disc has no slug.
 /// <see cref="Type"/> (Video/Audio/Subtitle) is editable: users may correct a
 /// misclassified track. Video-only and audio-only fields are all carried so a
 /// single change type can handle re-typing.

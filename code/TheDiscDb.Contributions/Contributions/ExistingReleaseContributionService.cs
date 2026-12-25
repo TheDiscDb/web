@@ -202,8 +202,10 @@ public sealed class ExistingReleaseContributionService(IDbContextFactory<SqlServ
                 if (!disc.LogsUploaded && !disc.ManifestUploaded)
                     throw new InvalidOperationException($"Upload a scan or log for {disc.Name}.");
                 await using var database = await contextFactory.CreateDbContextAsync(cancellationToken);
-                if (!await database.UserContributionDiscItems.AnyAsync(item => item.Disc.Id == disc.Id, cancellationToken))
+                if (!await database.UserContributionDiscItems.AnyAsync(item => item.Disc.Id == disc.Id, cancellationToken)
+                    && disc.PartialAction != PartialStateAction.Set)
                     throw new InvalidOperationException($"Identify at least one title on {disc.Name} before submitting.");
+                disc.GetPartialDeclaration();
             }
             else if (requireComplete && contribution.IsSingleDiscAddition)
             {

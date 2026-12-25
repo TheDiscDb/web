@@ -2,12 +2,104 @@ namespace TheDiscDb.UnitTests.Services.DataImport;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json;
+using TheDiscDb.Data.Changes.Partial;
 using TheDiscDb.Data.Import.Pipeline;
 using TheDiscDb.InputModels;
 using TheDiscDb.Web.Data;
 
 public class DatabaseImportMiddlewareTests
 {
+    [Test]
+    public async Task Process_PartialDeclarationsRoundTripAndClearWithoutDeletingSharedDisc()
+    {
+        var factory = new InMemoryContextFactory();
+        await using var middleware = CreateMiddleware(factory);
+        var original = CreateItem("first-movie", "disc-id", "hash");
+        original.MediaItem.Releases.Single().Partial = new(ReleasePartialReason.MissingDisc, "Bonus disc missing");
+        original.MediaItem.Releases.Single().Discs.Single().Disc!.Partial = new(DiscPartialReason.ExtrasOutOfScope, "Extras remain unidentified");
+        await middleware.Process(original, default);
+        var other = CreateItem("second-movie", "disc-id", "hash");
+        other.MediaItem.Releases.Single().Discs.Single().Disc!.Partial = new(DiscPartialReason.ExtrasOutOfScope, "Extras remain unidentified");
+        await middleware.Process(other, default);
+        await middleware.Process(CreateItem("first-movie", "disc-id", "hash"), default);
+
+        await using var database = factory.CreateDbContext();
+        await Assert.That(await database.Discs.CountAsync()).IsEqualTo(1);
+        await Assert.That((await database.Discs.SingleAsync()).Partial).IsNull();
+        await Assert.That((await database.Releases.SingleAsync(release => release.MediaItem!.Slug == "first-movie")).Partial).IsNull();
+        await Assert.That(await database.ReleaseDiscs.CountAsync()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Process_OldFilePreservesApprovedUnpublishedCanonicalDeclaration()
+    {
+        var factory = new InMemoryContextFactory();
+        await using var middleware = CreateMiddleware(factory);
+        await middleware.Process(CreateItem("first-movie", "disc-id", "hash"), default);
+        var marker = new DiscPartialDeclaration(DiscPartialReason.LogsOnlyForOthersToComplete, "The uploaded logs still need identification.");
+        await using (var database = factory.CreateDbContext())
+        {
+            (await database.Discs.SingleAsync()).Partial = marker;
+            var original = new DiscPartialUpdateDetails("first-movie", null, "shared-release", "disc-1", 1, PartialStateAction.Keep, null, "Blu-ray", "hash");
+            database.EditSuggestionChanges.Add(new EditSuggestionChange
+            {
+                Type = DiscPartialUpdate.Key,
+                Status = EditSuggestionChangeStatus.Applied,
+                AppliedAt = DateTimeOffset.UtcNow,
+                OriginalSnapshotJson = JsonSerializer.Serialize(original, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                ProposedJson = JsonSerializer.Serialize(original with { Action = PartialStateAction.Set, Partial = marker }, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            });
+            await database.SaveChangesAsync();
+        }
+
+        await middleware.Process(CreateItem("second-movie", "disc-id", "hash"), default);
+        await using var check = factory.CreateDbContext();
+        await Assert.That((await check.Discs.SingleAsync()).Partial).IsEqualTo(marker);
+        await Assert.That(await check.ReleaseDiscs.CountAsync()).IsEqualTo(2);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Process_NormalizedCanonicalIdentityReplaysOneOrderedChainAcrossReferences(bool samePath)
+    {
+        var factory = new InMemoryContextFactory();
+        await using var middleware = CreateMiddleware(factory);
+        await middleware.Process(CreateItem("first-movie", "disc-id", "hash"), default);
+        var first = new DiscPartialDeclaration(DiscPartialReason.ExtrasOutOfScope, "Extras remain unidentified");
+        var final = new DiscPartialDeclaration(DiscPartialReason.Other, "Identify remaining extras");
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var original = new DiscPartialUpdateDetails("first-movie", null, "shared-release", "disc-1", 1,
+            PartialStateAction.Keep, null, " BLU-RAY ", " HASH ");
+        await using (var database = factory.CreateDbContext())
+        {
+            (await database.Discs.SingleAsync()).Partial = final;
+            database.EditSuggestionChanges.AddRange(
+                new EditSuggestionChange
+                {
+                    Type = DiscPartialUpdate.Key, Status = EditSuggestionChangeStatus.Applied, AppliedAt = DateTimeOffset.UtcNow,
+                    OriginalSnapshotJson = JsonSerializer.Serialize(original, json),
+                    ProposedJson = JsonSerializer.Serialize(original with { Action = PartialStateAction.Set, Partial = first }, json)
+                },
+                new EditSuggestionChange
+                {
+                    Type = DiscPartialUpdate.Key, Status = EditSuggestionChangeStatus.Applied, AppliedAt = DateTimeOffset.UtcNow.AddSeconds(1),
+                    OriginalSnapshotJson = JsonSerializer.Serialize(original with { Partial = first, Format = "blu-ray", ContentHash = "hash" }, json),
+                    ProposedJson = JsonSerializer.Serialize(original with { Action = PartialStateAction.Set, Partial = final, Format = "blu-ray", ContentHash = "hash" }, json)
+                });
+            await database.SaveChangesAsync();
+        }
+        var incoming = CreateItem(samePath ? "first-movie" : "second-movie", "disc-id", " HaSh ");
+        incoming.MediaItem.Releases.Single().Discs.Single().Disc!.Format = " bLu-RaY ";
+
+        await middleware.Process(incoming, default);
+
+        await using var verify = factory.CreateDbContext();
+        await Assert.That((await verify.Discs.SingleAsync()).Partial).IsEqualTo(final);
+        await Assert.That(await verify.ReleaseDiscs.CountAsync()).IsEqualTo(samePath ? 1 : 2);
+    }
+
     [Test]
     [Arguments(false)]
     [Arguments(true)]

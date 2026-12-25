@@ -62,6 +62,11 @@ public partial class DiscDetail : ComponentBase
     [Parameter]
     public string? ContentHash { get; set; }
 
+    [Parameter]
+    public bool ShowAllTitles { get; set; }
+
+    private bool showAllTitles;
+
     private int Index => SlugOrIndex.Index ?? 0;
 
     private SlugOrIndex SlugOrIndex => SlugOrIndex.Create(SlugOrIndexString);
@@ -181,6 +186,7 @@ public partial class DiscDetail : ComponentBase
 
     protected override async Task OnParametersSetAsync()
     {
+        showAllTitles = ShowAllTitles;
         // Load the user's persisted overrides (if any) so the disc-detail
         // queries below send them as the templates variable. Anonymous users
         // and request failures simply send no templates and the server uses
@@ -285,7 +291,7 @@ public partial class DiscDetail : ComponentBase
         }
 
         AllTitles = disc!.Titles!;
-        FilteredTitles = AllTitles.Where(t => t.HasItem).AsQueryable();
+        UpdateFilteredTitles();
 
         foreach (var t in disc.Titles!)
         {
@@ -331,7 +337,7 @@ public partial class DiscDetail : ComponentBase
         }
 
         AllTitles = disc!.Titles!;
-        FilteredTitles = AllTitles.Where(t => t.HasItem).AsQueryable();
+        UpdateFilteredTitles();
 
         foreach (var t in disc.Titles!)
         {
@@ -377,7 +383,7 @@ public partial class DiscDetail : ComponentBase
         }
 
         AllTitles = disc!.Titles!;
-        FilteredTitles = AllTitles.Where(t => t.HasItem).AsQueryable();
+        UpdateFilteredTitles();
 
         foreach (var t in disc.Titles!)
         {
@@ -390,18 +396,15 @@ public partial class DiscDetail : ComponentBase
 
     private Task AllTitlesChanged(Syncfusion.Blazor.Buttons.ChangeEventArgs<bool> args)
     {
-        if (args.Checked)
-        {
-            FilteredTitles = AllTitles.AsQueryable();
-        }
-        else
-        {
-            FilteredTitles = AllTitles.Where(t => t.HasItem).AsQueryable();
-        }
+        showAllTitles = args.Checked;
+        UpdateFilteredTitles();
 
         this.StateHasChanged();
         return Task.CompletedTask;
     }
+
+    private void UpdateFilteredTitles() =>
+        FilteredTitles = AllTitles.Where(title => showAllTitles || title.HasItem).AsQueryable();
 
     public string TitleDetailUrl(IDiscItem title)
     {
@@ -410,7 +413,13 @@ public partial class DiscDetail : ComponentBase
             return string.Empty;
         }
 
-        return $"/{Item!.Type!.ToLower()}/{Slug}/releases/{ReleaseSlug}/discs/{SlugOrIndex.UrlValue}/{NavigationExtensions.GetFile(title.SourceFile!)}/{NavigationExtensions.GetExtension(title.SourceFile!)}";
+        var type = Item!.Type!.ToLowerInvariant();
+        var discKey = SlugOrIndex.Create(Disc!.Slug, Disc.Index).UrlValue;
+        var discUrl = type == "boxset"
+            ? $"/boxset/{Item.Slug}/discs/{discKey}"
+            : $"/{type}/{Item.Slug}/releases/{Release!.Slug}/discs/{discKey}";
+        var extension = NavigationExtensions.GetExtension(title.SourceFile!);
+        return $"{discUrl}/{NavigationExtensions.GetFile(title.SourceFile!)}/{(string.IsNullOrEmpty(extension) ? "-" : extension)}";
     }
 
     // Builds the "Help add it" link to the backfill page, carrying this disc's identity (so the
@@ -463,54 +472,5 @@ public partial class DiscDetail : ComponentBase
 
         lastSortDirection = direction;
         FilteredTitles = Helper.OrderByDynamic(FilteredTitles, column, direction).AsQueryable();
-    }
-}
-
-public class Helper
-{
-    public static IEnumerable<T> OrderByDynamic<T>(IEnumerable<T> items, string sortby, string sort_direction)
-    {
-        var property = typeof(T).GetProperty(sortby);
-
-        if (property == null)
-        {
-            throw new Exception($"A property named {sortby} not found on {typeof(T).FullName}");
-        }
-
-        var result = typeof(Helper)
-            .GetMethod("OrderByDynamic_Private", BindingFlags.NonPublic | BindingFlags.Static)!
-            .MakeGenericMethod(typeof(T), property.PropertyType)
-            .Invoke(null, new object[] { items, sortby, sort_direction });
-
-        var enumerable = result as IEnumerable<T>;
-
-        if (enumerable == null)
-        {
-            return Enumerable.Empty<T>();
-        }
-
-        return enumerable;
-    }
-
-    private static IEnumerable<T> OrderByDynamic_Private<T, TKey>(IEnumerable<T> items, string sortby, string sort_direction)
-    {
-        var parameter = Expression.Parameter(typeof(T), "x");
-
-        Expression<Func<T, TKey>> property_access_expression =
-            Expression.Lambda<Func<T, TKey>>(
-                Expression.Property(parameter, sortby),
-                parameter);
-
-        if (sort_direction == "asc")
-        {
-            return items.OrderBy(property_access_expression.Compile());
-        }
-
-        if (sort_direction == "desc")
-        {
-            return items.OrderByDescending(property_access_expression.Compile());
-        }
-
-        throw new Exception("Invalid Sort Direction");
     }
 }

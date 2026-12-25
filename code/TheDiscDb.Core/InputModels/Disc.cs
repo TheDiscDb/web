@@ -1,20 +1,18 @@
-﻿using TheDiscDb.InputModels;
+using TheDiscDb.InputModels;
 
 namespace TheDiscDb.InputModels
 {
     using System.Collections.Generic;
     using System.ComponentModel.DataAnnotations.Schema;
 
-    public interface IDisc
-    {
-        int Index { get; }
-        string? Slug { get; }
-        string? Name { get; }
-        string? Format { get; }
-    }
-
     public class Disc : IDisc
     {
+        private DiscPartialDeclaration? partial;
+        [System.Text.Json.Serialization.JsonPropertyName("partial")]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public DiscPartialDeclaration? Partial { get => partial; set => partial = PartialDeclarations.Normalize(value); }
+        [NotMapped, System.Text.Json.Serialization.JsonIgnore]
+        public bool IsPartial => Partial != null;
         [System.Text.Json.Serialization.JsonIgnore]
         public int Id { get; set; }
         [NotMapped]
@@ -50,23 +48,5 @@ namespace TheDiscDb.InputModels
         public Release? Release { get; set; }
         [System.Text.Json.Serialization.JsonIgnore]
         public ICollection<ReleaseDisc> ReleaseDiscs { get; set; } = new HashSet<ReleaseDisc>();
-    }
-}
-
-public static class DiscExtensions
-{
-    public static string SlugOrIndex(this IDisc disc)
-    {
-        return SlugOrIndex(disc.Slug, disc.Index);
-    }
-
-    public static string SlugOrIndex(string? slug, int index)
-    {
-        if (!string.IsNullOrEmpty(slug))
-        {
-            return slug;
-        }
-
-        return index.ToString();
     }
 }

@@ -13,8 +13,8 @@ namespace TheDiscDb.Data.Changes.DiscItemFields;
 /// "the disc item" can safely touch both without affecting other disc items.
 /// Identity composite: release-parent + disc-slug + <see cref="TitleIndex"/>.
 /// Title has no slug, so the index is the only stable identifier within a disc.
-/// Parent disc is identified by <see cref="DiscSlug"/>; slug-less discs are
-/// not addressable through this change type by design.
+/// Parent disc is identified by <see cref="DiscSlug"/>, or its decimal index
+/// when the published release disc has no slug.
 /// </remarks>
 public sealed record DiscItemFieldsDetails(
     string? MediaItemSlug,

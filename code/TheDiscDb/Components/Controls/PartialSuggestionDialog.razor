@@ -1,0 +1,53 @@
+@using Syncfusion.Blazor.Popups
+@using TheDiscDb.InputModels
+
+@if (Visible)
+{
+    <SfDialog Target="body" Width="480px" Visible="true" VisibleChanged="VisibilityChangedAsync"
+              IsModal="true" ShowCloseIcon="@(!Saving)" CloseOnEscape="@(!Saving)" Header="@($"Mark this {TargetName} as partial")">
+        <ChildContent>
+            <div class="d-grid gap-3">
+                <label>
+                    Reason
+                    @if (IsDisc)
+                    {
+                        <select class="form-select" @bind="discReason" disabled="@Saving">
+                            <option value="">Choose a reason</option>
+                            @foreach (var value in PartialPresentation.DiscReasonChoices)
+                            {
+                                <option @key="value" value="@value">@PartialPresentation.Reason(value)</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <select class="form-select" @bind="releaseReason" disabled="@Saving">
+                            <option value="">Choose a reason</option>
+                            @foreach (var value in Enum.GetValues<ReleasePartialReason>())
+                            {
+                                <option @key="value" value="@value">@PartialPresentation.Reason(value)</option>
+                            }
+                        </select>
+                    }
+                </label>
+                <label>
+                    Note
+                    <textarea class="form-control" maxlength="1000" required @bind="note" disabled="@Saving"></textarea>
+                </label>
+            </div>
+            <p class="form-text mt-2">@PartialReasonChoices.NoteInstructions Your suggestion will be reviewed before the published @TargetName changes.</p>
+            @if (!string.IsNullOrEmpty(validationMessage ?? Error))
+            {
+                <p class="text-danger mt-2" role="alert">@(validationMessage ?? Error)</p>
+            }
+            <div class="e-footer-content">
+                <div class="button-container">
+                    <button type="button" class="e-btn e-normal" disabled="@Saving" @onclick="CancelAsync">Cancel</button>
+                    <button type="button" class="e-btn e-normal e-primary" disabled="@Saving" @onclick="ConfirmAsync">
+                        @(Saving ? "Submitting..." : "Submit for review")
+                    </button>
+                </div>
+            </div>
+        </ChildContent>
+    </SfDialog>
+}

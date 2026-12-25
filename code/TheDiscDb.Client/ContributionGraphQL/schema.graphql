@@ -12,14 +12,19 @@ type AddAudioTrackToItemPayload {
   errors: [AddAudioTrackToItemError!]
 }
 
-type AddSubtitleTrackToItemPayload {
-  userContributionSubtitleTrack: UserContributionSubtitleTrack
-  errors: [AddSubtitleTrackToItemError!]
-}
-
 type AddChapterToItemPayload {
   userContributionChapter: UserContributionChapter
   errors: [AddChapterToItemError!]
+}
+
+type AddDiscToBoxsetPayload {
+  userContributionBoxset: UserContributionBoxset
+  errors: [AddDiscToBoxsetError!]
+}
+
+type AddExistingDiscToBoxsetPayload {
+  userContributionBoxset: UserContributionBoxset
+  errors: [AddExistingDiscToBoxsetError!]
 }
 
 type AddItemToDiscPayload {
@@ -27,9 +32,15 @@ type AddItemToDiscPayload {
   errors: [AddItemToDiscError!]
 }
 
+type AddSubtitleTrackToItemPayload {
+  userContributionSubtitleTrack: UserContributionSubtitleTrack
+  errors: [AddSubtitleTrackToItemError!]
+}
+
 type AmazonProductMetadata {
   asin: String
   title: String
+  mediaTitle: String
   upc: String
   frontImageUrl: String
   backImageUrl: String
@@ -49,20 +60,118 @@ type AmazonProductMetadata {
   studio: String
 }
 
-type AuthenticationError implements Error {
+type ApiKeyInfo {
+  name: String!
+  keyPrefix: String!
+  isActive: Boolean!
+  logUsage: Boolean!
+  roles: String
+  ownerEmail: String!
+  createdAt: DateTime!
+  expiresAt: DateTime
+  lastUsedAt: DateTime
+}
+
+type ApiKeyNotFoundError implements Error {
   message: String!
 }
 
+type ApiKeyUsageLogInfo {
+  apiKeyPrefix: String!
+  apiKeyName: String!
+  timestamp: DateTime!
+  operationName: String
+  fieldCost: Float!
+  typeCost: Float!
+  durationMs: Int!
+}
+
 "A connection to a list of items."
-type ContributionChatConnection {
+type ApiKeyUsageLogsConnection {
   "Information to aid in pagination."
   pageInfo: PageInfo!
   "A list of edges."
-  edges: [ContributionChatEdge!]
+  edges: [ApiKeyUsageLogsEdge!]
   "A flattened list of the nodes."
-  nodes: [UserMessage!]
-  "Identifies the total count of items in the connection."
-  totalCount: Int! @cost(weight: "10")
+  nodes: [ApiKeyUsageLogInfo!]
+}
+
+"An edge in a connection."
+type ApiKeyUsageLogsEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: ApiKeyUsageLogInfo!
+}
+
+"A connection to a list of items."
+type ApiKeysConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [ApiKeysEdge!]
+  "A flattened list of the nodes."
+  nodes: [ApiKeyInfo!]
+}
+
+"An edge in a connection."
+type ApiKeysEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: ApiKeyInfo!
+}
+
+type ArgumentError implements Error {
+  message: String!
+  paramName: String
+}
+
+type AttachDiscIdResult {
+  outcome: AttachDiscIdOutcome!
+  contentHash: String!
+  mediaItemSlug: String
+  boxsetSlug: String
+  mediaItemType: String
+  releaseSlug: String
+  discSlug: String
+  discIndex: Int
+  globalDiscId: String
+  existingGlobalDiscId: String
+  matchedDifferentDisc: Boolean!
+}
+
+type AttachDiscIdentifiersPayload {
+  attachDiscIdentifiersResult: AttachDiscIdentifiersResult
+  errors: [AttachDiscIdentifiersError!]
+}
+
+type AttachDiscIdentifiersResult {
+  globalDiscId: AttachDiscIdResult
+  fingerprint: AttachFingerprintResult!
+}
+
+type AttachFingerprintResult {
+  outcome: AttachDiscIdOutcome!
+  contentHash: String!
+  mediaItemSlug: String
+  boxsetSlug: String
+  mediaItemType: String
+  releaseSlug: String
+  discSlug: String
+  discIndex: Int
+  fingerprint: String!
+  existingFingerprint: String
+  matchedDifferentDisc: Boolean!
+}
+
+type AttachGlobalDiscIdPayload {
+  attachDiscIdResult: AttachDiscIdResult
+  errors: [AttachGlobalDiscIdError!]
+}
+
+type AuthenticationError implements Error {
+  message: String!
 }
 
 "A connection to a list of items."
@@ -78,15 +187,55 @@ type BoxsetChatConnection {
 }
 
 "An edge in a connection."
-type ContributionChatEdge {
+type BoxsetChatEdge {
   "A cursor for use in pagination."
   cursor: String!
   "The item at the end of the edge."
   node: UserMessage!
 }
 
+"A connection to a list of items."
+type BoxsetContributionsConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [BoxsetContributionsEdge!]
+  "A flattened list of the nodes."
+  nodes: [UserContributionBoxset!]
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
 "An edge in a connection."
-type BoxsetChatEdge {
+type BoxsetContributionsEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: UserContributionBoxset!
+}
+
+type BoxsetNotFoundError implements Error {
+  message: String!
+}
+
+type ContributionAlreadyInBoxsetError implements Error {
+  message: String!
+}
+
+"A connection to a list of items."
+type ContributionChatConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [ContributionChatEdge!]
+  "A flattened list of the nodes."
+  nodes: [UserMessage!]
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+"An edge in a connection."
+type ContributionChatEdge {
   "A cursor for use in pagination."
   cursor: String!
   "The item at the end of the edge."
@@ -124,96 +273,56 @@ type ContributionHistoryEdge {
 
 type ContributionMutations {
   addAudioTrackToItem(input: AddAudioTrackToItemInput!): AddAudioTrackToItemPayload! @authorize @cost(weight: "10")
-  addSubtitleTrackToItem(input: AddSubtitleTrackToItemInput!): AddSubtitleTrackToItemPayload! @authorize @cost(weight: "10")
   addChapterToItem(input: AddChapterToItemInput!): AddChapterToItemPayload! @authorize @cost(weight: "10")
+  addDiscToBoxset(input: AddDiscToBoxsetInput!): AddDiscToBoxsetPayload! @authorize @cost(weight: "10")
+  addExistingDiscToBoxset(input: AddExistingDiscToBoxsetInput!): AddExistingDiscToBoxsetPayload! @authorize @cost(weight: "10")
   addItemToDisc(input: AddItemToDiscInput!): AddItemToDiscPayload! @authorize @cost(weight: "10")
+  addSubtitleTrackToItem(input: AddSubtitleTrackToItemInput!): AddSubtitleTrackToItemPayload! @authorize @cost(weight: "10")
+  attachDiscIdentifiers(input: AttachDiscIdentifiersInput!): AttachDiscIdentifiersPayload! @authorize @cost(weight: "10")
+  attachGlobalDiscId(input: AttachGlobalDiscIdInput!): AttachGlobalDiscIdPayload! @authorize @cost(weight: "10")
+  createBoxset(input: CreateBoxsetInput!): CreateBoxsetPayload! @authorize @cost(weight: "10")
   createContribution(input: CreateContributionInput!): CreateContributionPayload! @authorize @cost(weight: "10")
-  createExistingReleaseContribution(input: CreateExistingReleaseContributionInput!): CreateExistingReleaseContributionPayload! @authorize @cost(weight: "10")
   createDisc(input: CreateDiscInput!): CreateDiscPayload! @authorize @cost(weight: "10")
-  promoteIntakeDisc(input: PromoteIntakeDiscInput!): PromoteIntakeDiscPayload! @authorize @cost(weight: "10")
+  createExistingReleaseContribution(input: CreateExistingReleaseContributionInput!): CreateExistingReleaseContributionPayload! @authorize @cost(weight: "10")
+  deleteBoxset(input: DeleteBoxsetInput!): DeleteBoxsetPayload! @authorize @cost(weight: "10")
   deleteContribution(input: DeleteContributionInput!): DeleteContributionPayload! @cost(weight: "10")
   deleteDiscFromContribution(input: DeleteDiscFromContributionInput!): DeleteDiscFromContributionPayload! @cost(weight: "10")
   deleteItemFromDisc(input: DeleteItemFromDiscInput!): DeleteItemFromDiscPayload! @cost(weight: "10")
   editItemOnDisc(input: EditItemOnDiscInput!): EditItemOnDiscPayload! @authorize @cost(weight: "10")
+  setFileNameTemplate(input: SetFileNameTemplateInput!): SetFileNameTemplatePayload! @authorize @cost(weight: "10")
+  deleteFileNameTemplate(input: DeleteFileNameTemplateInput!): DeleteFileNameTemplatePayload! @authorize @cost(weight: "10")
+  generateApiKey(input: GenerateApiKeyInput!): GenerateApiKeyPayload! @authorize(policy: "Admin") @cost(weight: "10")
   discLogs(input: DiscLogsInput!): DiscLogsPayload! @authorize @cost(weight: "10")
   discUploadStatus(input: DiscUploadStatusInput!): DiscUploadStatusPayload! @authorize @cost(weight: "10")
   episodeNames(input: EpisodeNamesInput!): EpisodeNamesPayload! @authorize @cost(weight: "10")
   externalData(input: ExternalDataInput!): ExternalDataPayload! @cost(weight: "10")
   externalDataForContribution(input: ExternalDataForContributionInput!): ExternalDataForContributionPayload! @authorize @cost(weight: "10")
   hashDisc(input: HashDiscInput!): HashDiscPayload! @authorize @cost(weight: "10")
-  attachGlobalDiscId(input: AttachGlobalDiscIdInput!): AttachGlobalDiscIdPayload! @authorize @cost(weight: "10")
-  attachDiscIdentifiers(input: AttachDiscIdentifiersInput!): AttachDiscIdentifiersPayload! @authorize @cost(weight: "10")
-  sendAdminMessage(input: SendAdminMessageInput!): SendAdminMessagePayload! @authorize(policy: "Admin") @cost(weight: "10")
-  sendUserMessage(input: SendUserMessageInput!): SendUserMessagePayload! @authorize @cost(weight: "10")
   markAllMessagesAsRead: MarkAllMessagesAsReadPayload! @authorize @cost(weight: "10")
   markMessagesAsRead(input: MarkMessagesAsReadInput!): MarkMessagesAsReadPayload! @authorize @cost(weight: "10")
   markBoxsetMessagesAsRead(input: MarkBoxsetMessagesAsReadInput!): MarkBoxsetMessagesAsReadPayload! @authorize @cost(weight: "10")
-  sendAdminBoxsetMessage(input: SendAdminBoxsetMessageInput!): SendAdminBoxsetMessagePayload! @authorize(policy: "Admin") @cost(weight: "10")
-  sendBoxsetUserMessage(input: SendBoxsetUserMessageInput!): SendBoxsetUserMessagePayload! @authorize @cost(weight: "10")
-  updateDisc(input: UpdateDiscInput!): UpdateDiscPayload! @authorize @cost(weight: "10")
-  reorderDiscs(input: ReorderDiscsInput!): ReorderDiscsPayload! @authorize @cost(weight: "10")
-  createBoxset(input: CreateBoxsetInput!): CreateBoxsetPayload! @authorize @cost(weight: "10")
-  updateBoxset(input: UpdateBoxsetInput!): UpdateBoxsetPayload! @authorize @cost(weight: "10")
-  deleteBoxset(input: DeleteBoxsetInput!): DeleteBoxsetPayload! @authorize @cost(weight: "10")
-  addDiscToBoxset(input: AddDiscToBoxsetInput!): AddDiscToBoxsetPayload! @authorize @cost(weight: "10")
+  promoteIntakeDisc(input: PromoteIntakeDiscInput!): PromoteIntakeDiscPayload! @authorize @cost(weight: "10")
+  removeBoxsetMember(input: RemoveBoxsetMemberInput!): RemoveBoxsetMemberPayload! @authorize @cost(weight: "10")
   removeDiscFromBoxset(input: RemoveDiscFromBoxsetInput!): RemoveDiscFromBoxsetPayload! @authorize @cost(weight: "10")
   reorderBoxsetMembers(input: ReorderBoxsetMembersInput!): ReorderBoxsetMembersPayload! @authorize @cost(weight: "10")
-  addExistingDiscToBoxset(input: AddExistingDiscToBoxsetInput!): AddExistingDiscToBoxsetPayload! @authorize @cost(weight: "10")
-  removeBoxsetMember(input: RemoveBoxsetMemberInput!): RemoveBoxsetMemberPayload! @authorize @cost(weight: "10")
-  generateApiKey(input: GenerateApiKeyInput!): GenerateApiKeyPayload! @authorize(policy: "Admin") @cost(weight: "10")
+  reorderDiscs(input: ReorderDiscsInput!): ReorderDiscsPayload! @authorize @cost(weight: "10")
   revokeApiKey(input: RevokeApiKeyInput!): RevokeApiKeyPayload! @authorize(policy: "Admin") @cost(weight: "10")
-  updateContribution(input: UpdateContributionInput!): UpdateContributionPayload! @authorize(policy: "Admin") @cost(weight: "10")
-  setFileNameTemplate(input: SetFileNameTemplateInput!): SetFileNameTemplatePayload! @authorize @cost(weight: "10")
-  deleteFileNameTemplate(input: DeleteFileNameTemplateInput!): DeleteFileNameTemplatePayload! @authorize @cost(weight: "10")
+  sendAdminMessage(input: SendAdminMessageInput!): SendAdminMessagePayload! @authorize(policy: "Admin") @cost(weight: "10")
+  sendUserMessage(input: SendUserMessageInput!): SendUserMessagePayload! @authorize @cost(weight: "10")
+  sendAdminBoxsetMessage(input: SendAdminBoxsetMessageInput!): SendAdminBoxsetMessagePayload! @authorize(policy: "Admin") @cost(weight: "10")
+  sendBoxsetUserMessage(input: SendBoxsetUserMessageInput!): SendBoxsetUserMessagePayload! @authorize @cost(weight: "10")
+  updateBoxset(input: UpdateBoxsetInput!): UpdateBoxsetPayload! @authorize @cost(weight: "10")
+  updateContribution(input: UpdateContributionInput!): UpdateContributionPayload! @authorize @cost(weight: "10")
+  updateContributionPartialState(input: UpdateContributionPartialStateInput!): UpdateContributionPartialStatePayload! @authorize @cost(weight: "10")
+  updateDisc(input: UpdateDiscInput!): UpdateDiscPayload! @authorize @cost(weight: "10")
 }
-
-type UserFileNameTemplate {
-  itemType: String!
-  template: String!
-  updatedAt: DateTime!
-}
-
-input SetFileNameTemplateInput {
-  itemType: String!
-  template: String!
-}
-
-input DeleteFileNameTemplateInput {
-  itemType: String!
-}
-
-type SetFileNameTemplatePayload {
-  userFileNameTemplate: UserFileNameTemplate
-  errors: [SetFileNameTemplateError!]
-}
-
-type DeleteFileNameTemplatePayload {
-  boolean: Boolean
-  errors: [DeleteFileNameTemplateError!]
-}
-
-union SetFileNameTemplateError = AuthenticationError
-
-union DeleteFileNameTemplateError = AuthenticationError
 
 type ContributionNotFoundError implements Error {
   message: String!
 }
 
-type MessageThread {
-  contributionId: Int!
-  encodedContributionId: String!
-  contributionTitle: String!
-  mediaTitle: String
-  lastMessagePreview: String!
-  lastMessageAt: DateTime!
-  unreadCount: Int!
-  totalCount: Int!
-  isBoxset: Boolean!
-}
-
 type ContributionQuery {
-  currentUserId: String @authorize @cost(weight: "1")
+  currentUserId: String @authorize
   contributions("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String where: UserContributionFilterInput @cost(weight: "10") order: [UserContributionSortInput!] @cost(weight: "10")): ContributionsConnection @authorize(policy: "Admin") @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
   myContributions("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String where: UserContributionFilterInput @cost(weight: "10") order: [UserContributionSortInput!] @cost(weight: "10")): MyContributionsConnection @authorize @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
   contributionHistory(contributionId: Int! "Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String order: [ContributionHistorySortInput!] @cost(weight: "10")): ContributionHistoryConnection @authorize(policy: "Admin") @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
@@ -222,13 +331,13 @@ type ContributionQuery {
   hasUnreadMessages: Boolean! @authorize @cost(weight: "10")
   myMessages("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String order: [UserMessageSortInput!] @cost(weight: "10")): MyMessagesConnection @authorize @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
   messageThreads: [MessageThread!]! @authorize @cost(weight: "10")
+  boxsetContributions("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String where: UserContributionBoxsetFilterInput @cost(weight: "10") order: [UserContributionBoxsetSortInput!] @cost(weight: "10")): BoxsetContributionsConnection @authorize(policy: "Admin") @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
+  myBoxsets("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String where: UserContributionBoxsetFilterInput @cost(weight: "10") order: [UserContributionBoxsetSortInput!] @cost(weight: "10")): MyBoxsetsConnection @authorize @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
   amazonProductMetadata(asin: String!): AmazonProductMetadata @authorize @cost(weight: "10")
   intakeReleaseMatch(externalProvider: String! externalId: String! upc: String!): IntakeReleaseMatch @authorize @cost(weight: "10")
   intakeDiscMatch(contributionId: String! contentHash: String! format: String globalDiscId: String): IntakeDiscMatch @authorize @cost(weight: "10")
-  boxsetContributions("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String where: UserContributionBoxsetFilterInput @cost(weight: "10") order: [UserContributionBoxsetSortInput!] @cost(weight: "10")): BoxsetContributionsConnection @authorize(policy: "Admin") @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
-  myBoxsets("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String where: UserContributionBoxsetFilterInput @cost(weight: "10") order: [UserContributionBoxsetSortInput!] @cost(weight: "10")): MyBoxsetsConnection @authorize @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
   apiKeys("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String where: ApiKeyInfoFilterInput @cost(weight: "10") order: [ApiKeyInfoSortInput!] @cost(weight: "10")): ApiKeysConnection @authorize(policy: "Admin") @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
-  apiKeyUsageLogs("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String where: ApiKeyUsageLogInfoFilterInput @cost(weight: "10") order: [ApiKeyUsageLogInfoSortInput!] @cost(weight: "10")): ApiKeyUsageLogsConnection @authorize(policy: "Admin") @listSize(assumedSize: 100, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
+  apiKeyUsageLogs("Returns the first _n_ elements from the list." first: Int "Returns the elements in the list that come after the specified cursor." after: String "Returns the last _n_ elements from the list." last: Int "Returns the elements in the list that come before the specified cursor." before: String where: ApiKeyUsageLogInfoFilterInput @cost(weight: "10") order: [ApiKeyUsageLogInfoSortInput!] @cost(weight: "10")): ApiKeyUsageLogsConnection @authorize(policy: "Admin") @listSize(assumedSize: 200, slicingArguments: [ "first", "last" ], slicingArgumentDefaultValue: 50, sizedFields: [ "edges", "nodes" ], requireOneSlicingArgument: false) @cost(weight: "10")
   myFileNameTemplates: [UserFileNameTemplate!]! @authorize @cost(weight: "10")
 }
 
@@ -256,53 +365,14 @@ type CouldNotParseLogsError implements Error {
   message: String!
 }
 
+type CreateBoxsetPayload {
+  userContributionBoxset: UserContributionBoxset
+  errors: [CreateBoxsetError!]
+}
+
 type CreateContributionPayload {
   userContribution: UserContribution
   errors: [CreateContributionError!]
-}
-
-type CreateExistingReleaseContributionPayload {
-  userContribution: UserContribution
-  errors: [CreateExistingReleaseContributionError!]
-}
-
-type InvalidOperationError implements Error {
-  message: String!
-}
-
-type MarkAllMessagesAsReadPayload {
-  boolean: Boolean
-  errors: [MarkAllMessagesAsReadError!]
-}
-
-type MarkMessagesAsReadPayload {
-  boolean: Boolean
-  errors: [MarkMessagesAsReadError!]
-}
-
-type MarkBoxsetMessagesAsReadPayload {
-  boolean: Boolean
-  errors: [MarkBoxsetMessagesAsReadError!]
-}
-
-"A connection to a list of items."
-type MyMessagesConnection {
-  "Information to aid in pagination."
-  pageInfo: PageInfo!
-  "A list of edges."
-  edges: [MyMessagesEdge!]
-  "A flattened list of the nodes."
-  nodes: [UserMessage!]
-  "Identifies the total count of items in the connection."
-  totalCount: Int! @cost(weight: "10")
-}
-
-"An edge in a connection."
-type MyMessagesEdge {
-  "A cursor for use in pagination."
-  cursor: String!
-  "The item at the end of the edge."
-  node: UserMessage!
 }
 
 type CreateDiscPayload {
@@ -310,40 +380,14 @@ type CreateDiscPayload {
   errors: [CreateDiscError!]
 }
 
-type PromoteIntakeDiscPayload {
-  intakeDiscPromotionResult: IntakeDiscPromotionResult
-  errors: [PromoteIntakeDiscError!]
+type CreateExistingReleaseContributionPayload {
+  userContribution: UserContribution
+  errors: [CreateExistingReleaseContributionError!]
 }
 
-type IntakeReleaseMatch {
-  asin: String
-  upc: String!
-  releaseDate: DateTime
-  releaseTitle: String
-  releaseSlug: String
-  locale: String
-  regionCode: String
-  frontImageUrl: String
-  backImageUrl: String
-}
-
-type IntakeDiscMatch {
-  contentHash: String!
-  format: String!
-  name: String
-  slug: String
-  evidenceGlobalDiscId: String
-  globalDiscIdMismatch: Boolean!
-  hasScanLog: Boolean!
-}
-
-type IntakeDiscPromotionResult {
-  disc: UserContributionDisc!
-  promoted: Boolean!
-  logsCopied: Boolean!
-  evidenceGlobalDiscId: String
-  globalDiscIdMismatch: Boolean!
-  mainDatabaseMatch: Boolean!
+type DeleteBoxsetPayload {
+  userContributionBoxset: UserContributionBoxset
+  errors: [DeleteBoxsetError!]
 }
 
 type DeleteContributionPayload {
@@ -354,6 +398,11 @@ type DeleteContributionPayload {
 type DeleteDiscFromContributionPayload {
   userContributionDisc: UserContributionDisc
   errors: [DeleteDiscFromContributionError!]
+}
+
+type DeleteFileNameTemplatePayload {
+  boolean: Boolean
+  errors: [DeleteFileNameTemplateError!]
 }
 
 type DeleteItemFromDiscPayload {
@@ -415,6 +464,10 @@ type EpisodeNamesPayload {
   errors: [EpisodeNamesError!]
 }
 
+type ExistingDiscAlreadyInBoxsetError implements Error {
+  message: String!
+}
+
 type ExternalDataForContributionPayload {
   externalMetadata: ExternalMetadata
   errors: [ExternalDataForContributionError!]
@@ -444,60 +497,16 @@ type FieldRequiredError implements Error {
   message: String!
 }
 
+type GenerateApiKeyPayload {
+  key: String!
+  keyPrefix: String!
+  name: String!
+  ownerEmail: String!
+}
+
 type HashDiscPayload {
   discHash: DiscHash
   errors: [HashDiscError!]
-}
-
-type AttachGlobalDiscIdPayload {
-  attachDiscIdResult: AttachDiscIdResult
-  errors: [AttachGlobalDiscIdError!]
-}
-
-type AttachDiscIdentifiersPayload {
-  attachDiscIdentifiersResult: AttachDiscIdentifiersResult
-  errors: [AttachDiscIdentifiersError!]
-}
-
-type AttachDiscIdentifiersResult {
-  globalDiscId: AttachDiscIdResult
-  fingerprint: AttachFingerprintResult!
-}
-
-type AttachFingerprintResult {
-  outcome: AttachDiscIdOutcome!
-  contentHash: String!
-  mediaItemSlug: String
-  boxsetSlug: String
-  mediaItemType: String
-  releaseSlug: String
-  discSlug: String
-  discIndex: Int
-  fingerprint: String!
-  existingFingerprint: String
-  matchedDifferentDisc: Boolean!
-}
-
-type AttachDiscIdResult {
-  outcome: AttachDiscIdOutcome!
-  contentHash: String!
-  mediaItemSlug: String
-  boxsetSlug: String
-  mediaItemType: String
-  releaseSlug: String
-  discSlug: String
-  discIndex: Int
-  globalDiscId: String
-  existingGlobalDiscId: String
-  matchedDifferentDisc: Boolean!
-}
-
-enum AttachDiscIdOutcome {
-  APPLIED
-  ALREADY_RECORDED
-  CONFLICT
-  NOT_FOUND
-  MISMATCH
 }
 
 type HashInfoLogLine {
@@ -510,7 +519,50 @@ type HashInfoLogLine {
   prefix: String
 }
 
+type IntakeDiscMatch {
+  contentHash: String!
+  format: String!
+  name: String
+  slug: String
+  evidenceGlobalDiscId: String
+  globalDiscIdMismatch: Boolean!
+  hasScanLog: Boolean!
+}
+
+type IntakeDiscMatchNotFoundError implements Error {
+  message: String!
+}
+
+type IntakeDiscPromotionResult {
+  disc: UserContributionDisc!
+  promoted: Boolean!
+  logsCopied: Boolean!
+  evidenceGlobalDiscId: String
+  globalDiscIdMismatch: Boolean!
+  mainDatabaseMatch: Boolean!
+}
+
+type IntakeReleaseMatch {
+  asin: String
+  upc: String!
+  releaseDate: DateTime
+  releaseTitle: String
+  releaseSlug: String
+  locale: String
+  regionCode: String
+  frontImageUrl: String
+  backImageUrl: String
+}
+
+type InvalidBoxsetStatusError implements Error {
+  message: String!
+}
+
 type InvalidContributionStatusError implements Error {
+  message: String!
+}
+
+type InvalidDiscPathError implements Error {
   message: String!
 }
 
@@ -518,16 +570,70 @@ type InvalidIdError implements Error {
   message: String!
 }
 
-type InvalidOwnershipError implements Error {
+type InvalidOperationError implements Error {
   message: String!
 }
 
-type IntakeDiscMatchNotFoundError implements Error {
+type InvalidOwnershipError implements Error {
   message: String!
 }
 
 type LogsNotFoundError implements Error {
   message: String!
+}
+
+type MarkAllMessagesAsReadPayload {
+  boolean: Boolean
+  errors: [MarkAllMessagesAsReadError!]
+}
+
+type MarkBoxsetMessagesAsReadPayload {
+  boolean: Boolean
+  errors: [MarkBoxsetMessagesAsReadError!]
+}
+
+type MarkMessagesAsReadPayload {
+  boolean: Boolean
+  errors: [MarkMessagesAsReadError!]
+}
+
+type MessageThread {
+  contributionId: Int!
+  encodedContributionId: String!
+  contributionTitle: String!
+  mediaTitle: String
+  lastMessagePreview: String!
+  lastMessageAt: DateTime!
+  unreadCount: Int!
+  totalCount: Int!
+  isBoxset: Boolean!
+}
+
+type MismatchedReleaseSlugError implements Error {
+  message: String!
+  boxsetSlug: String!
+  offendingReleaseSlug: String!
+  contributionTitle: String!
+}
+
+"A connection to a list of items."
+type MyBoxsetsConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [MyBoxsetsEdge!]
+  "A flattened list of the nodes."
+  nodes: [UserContributionBoxset!]
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+"An edge in a connection."
+type MyBoxsetsEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: UserContributionBoxset!
 }
 
 "A connection to a list of items."
@@ -550,6 +656,26 @@ type MyContributionsEdge {
   node: UserContribution!
 }
 
+"A connection to a list of items."
+type MyMessagesConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [MyMessagesEdge!]
+  "A flattened list of the nodes."
+  nodes: [UserMessage!]
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+"An edge in a connection."
+type MyMessagesEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: UserMessage!
+}
+
 "Information about pagination in a connection."
 type PageInfo {
   "Indicates whether more edges exist following the set defined by the clients arguments."
@@ -560,6 +686,36 @@ type PageInfo {
   startCursor: String
   "When paginating forwards, the cursor to continue."
   endCursor: String
+}
+
+type PromoteIntakeDiscPayload {
+  intakeDiscPromotionResult: IntakeDiscPromotionResult
+  errors: [PromoteIntakeDiscError!]
+}
+
+type RemoveBoxsetMemberPayload {
+  userContributionBoxset: UserContributionBoxset
+  errors: [RemoveBoxsetMemberError!]
+}
+
+type RemoveDiscFromBoxsetPayload {
+  userContributionBoxset: UserContributionBoxset
+  errors: [RemoveDiscFromBoxsetError!]
+}
+
+type ReorderBoxsetMembersPayload {
+  userContributionBoxset: UserContributionBoxset
+  errors: [ReorderBoxsetMembersError!]
+}
+
+type ReorderDiscsPayload {
+  userContributionDisc: [UserContributionDisc!]
+  errors: [ReorderDiscsError!]
+}
+
+type RevokeApiKeyPayload {
+  apiKeyInfo: ApiKeyInfo
+  errors: [RevokeApiKeyError!]
 }
 
 type Segment {
@@ -573,24 +729,24 @@ type Segment {
   aspectRatio: String
 }
 
-type SendAdminMessagePayload {
-  userMessage: UserMessage
-  errors: [SendAdminMessageError!]
-}
-
-type SendUserMessagePayload {
-  userMessage: UserMessage
-  errors: [SendUserMessageError!]
-}
-
 type SendAdminBoxsetMessagePayload {
   userMessage: UserMessage
   errors: [SendAdminBoxsetMessageError!]
 }
 
+type SendAdminMessagePayload {
+  userMessage: UserMessage
+  errors: [SendAdminMessageError!]
+}
+
 type SendBoxsetUserMessagePayload {
   userMessage: UserMessage
   errors: [SendBoxsetUserMessageError!]
+}
+
+type SendUserMessagePayload {
+  userMessage: UserMessage
+  errors: [SendUserMessageError!]
 }
 
 type SeriesEpisodeNameEntry {
@@ -604,6 +760,11 @@ type SeriesEpisodeNames {
   seriesTitle: String!
   seriesYear: String!
   episodes: [SeriesEpisodeNameEntry!]!
+}
+
+type SetFileNameTemplatePayload {
+  userFileNameTemplate: UserFileNameTemplate
+  errors: [SetFileNameTemplateError!]
 }
 
 type Title {
@@ -620,37 +781,44 @@ type Title {
   lengthAsTimeSpan: TimeSpan!
 }
 
+type UnsupportedExternalProviderError implements Error {
+  message: String!
+}
+
+type UpdateBoxsetPayload {
+  userContributionBoxset: UserContributionBoxset
+  errors: [UpdateBoxsetError!]
+}
+
+type UpdateContributionPartialStatePayload {
+  userContribution: UserContribution
+  errors: [UpdateContributionPartialStateError!]
+}
+
+type UpdateContributionPayload {
+  userContribution: UserContribution
+  errors: [UpdateContributionError!]
+}
+
 type UpdateDiscPayload {
   userContributionDisc: UserContributionDisc
   errors: [UpdateDiscError!]
 }
 
-type ReorderDiscsPayload {
-  userContributionDisc: [UserContributionDisc!]
-  errors: [ReorderDiscsError!]
-}
-
-type UserMessage {
-  id: Int!
-  contributionId: Int
-  boxsetId: Int
-  fromUserId: String!
-  toUserId: String!
-  message: String!
-  isRead: Boolean!
-  createdAt: DateTime!
-  type: UserMessageType!
-}
-
 type UserContribution {
-  isExistingRelease: Boolean!
   id: Int!
   userId: String!
   created: DateTime!
   status: UserContributionStatus!
+  boxsetId: Int
+  boxset: UserContributionBoxset
   discs(where: UserContributionDiscFilterInput @cost(weight: "10") order: [UserContributionDiscSortInput!] @cost(weight: "10")): [UserContributionDisc!]!
   hashItems(where: UserContributionDiscHashItemFilterInput @cost(weight: "10") order: [UserContributionDiscHashItemSortInput!] @cost(weight: "10")): [UserContributionDiscHashItem!]!
   mediaType: String!
+  partialAction: PartialStateAction!
+  partialReason: String
+  partialNote: String
+  isPartial: Boolean!
   externalId: String!
   externalProvider: String!
   releaseDate: DateTime!
@@ -665,8 +833,7 @@ type UserContribution {
   title: String
   year: String
   titleSlug: String!
-  boxsetId: Int
-  boxset: UserContributionBoxset
+  isExistingRelease: Boolean! @cost(weight: "10")
   encodedId: EncodedId! @cost(weight: "10")
 }
 
@@ -678,12 +845,33 @@ type UserContributionAudioTrack {
   encodedId: EncodedId! @cost(weight: "10")
 }
 
-type UserContributionSubtitleTrack {
+type UserContributionBoxset {
   id: Int!
-  index: Int!
+  userId: String!
+  created: DateTime!
+  status: UserContributionStatus!
   title: String!
-  item: UserContributionDiscItem!
+  sortTitle: String
+  slug: String!
+  frontImageUrl: String
+  backImageUrl: String
+  asin: String
+  upc: String
+  releaseDate: DateTime
+  locale: String
+  regionCode: String
+  members(where: UserContributionBoxsetMemberFilterInput @cost(weight: "10") order: [UserContributionBoxsetMemberSortInput!] @cost(weight: "10")): [UserContributionBoxsetMember!]!
   encodedId: EncodedId! @cost(weight: "10")
+}
+
+type UserContributionBoxsetMember {
+  id: Int!
+  boxset: UserContributionBoxset!
+  disc: UserContributionDisc
+  sortOrder: Int!
+  existingDiscPath: String
+  existingDiscName: String
+  existingDiscFormat: String
 }
 
 type UserContributionChapter {
@@ -699,6 +887,10 @@ type UserContributionDisc {
   id: Int!
   userContribution: UserContribution!
   contentHash: String!
+  partialAction: PartialStateAction!
+  partialReason: String
+  partialNote: String
+  isPartial: Boolean!
   globalDiscId: String
   format: String!
   name: String!
@@ -706,8 +898,9 @@ type UserContributionDisc {
   logsUploaded: Boolean!
   manifestUploaded: Boolean!
   manifestUserAgent: String
-  existingDiscPath: String
+  logUploadError: String
   index: Int
+  existingDiscPath: String
   items(where: UserContributionDiscItemFilterInput @cost(weight: "10") order: [UserContributionDiscItemSortInput!] @cost(weight: "10")): [UserContributionDiscItem!]!
   encodedId: EncodedId! @cost(weight: "10")
 }
@@ -735,38 +928,83 @@ type UserContributionDiscItem {
   segmentMap: String!
   type: String!
   description: String
-  filename: String!
   season: String
   episode: String
   chapters(where: UserContributionChapterFilterInput @cost(weight: "10") order: [UserContributionChapterSortInput!] @cost(weight: "10")): [UserContributionChapter!]!
   audioTracks(where: UserContributionAudioTrackFilterInput @cost(weight: "10") order: [UserContributionAudioTrackSortInput!] @cost(weight: "10")): [UserContributionAudioTrack!]!
   subtitleTracks(where: UserContributionSubtitleTrackFilterInput @cost(weight: "10") order: [UserContributionSubtitleTrackSortInput!] @cost(weight: "10")): [UserContributionSubtitleTrack!]!
   encodedId: EncodedId! @cost(weight: "10")
+  filename: String! @cost(weight: "10")
+}
+
+type UserContributionSubtitleTrack {
+  id: Int!
+  index: Int!
+  title: String!
+  item: UserContributionDiscItem!
+  encodedId: EncodedId! @cost(weight: "10")
+}
+
+type UserContributionTarget {
+  userContributionId: Int!
+  mediaType: String!
+  mediaSlug: String!
+  releaseSlug: String!
+}
+
+type UserFileNameTemplate {
+  id: Int!
+  userId: String!
+  itemType: String!
+  template: String!
+  updatedAt: DateTime!
+}
+
+type UserMessage {
+  id: Int!
+  contributionId: Int
+  boxsetId: Int
+  contribution: UserContribution
+  boxset: UserContributionBoxset
+  fromUserId: String!
+  toUserId: String!
+  message: String!
+  isRead: Boolean!
+  createdAt: DateTime!
+  type: UserMessageType!
 }
 
 union AddAudioTrackToItemError = ContributionNotFoundError | DiscNotFoundError | DiscItemNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
 
-union AddSubtitleTrackToItemError = ContributionNotFoundError | DiscNotFoundError | DiscItemNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
-
 union AddChapterToItemError = ContributionNotFoundError | DiscNotFoundError | DiscItemNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
+
+union AddDiscToBoxsetError = AuthenticationError | BoxsetNotFoundError | DiscNotFoundError | ContributionAlreadyInBoxsetError | InvalidIdError | InvalidOwnershipError | InvalidOperationError | InvalidBoxsetStatusError | MismatchedReleaseSlugError
+
+union AddExistingDiscToBoxsetError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidDiscPathError | ExistingDiscAlreadyInBoxsetError | InvalidBoxsetStatusError | MismatchedReleaseSlugError
 
 union AddItemToDiscError = ContributionNotFoundError | DiscNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
 
-union CreateContributionError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError
-
-union CreateExistingReleaseContributionError = AuthenticationError | InvalidOperationError
-
-union CreateDiscError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidDiscPathError | InvalidOperationError
-
-union PromoteIntakeDiscError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidContributionStatusError | IntakeDiscMatchNotFoundError
-
-union AttachGlobalDiscIdError = AuthenticationError
+union AddSubtitleTrackToItemError = ContributionNotFoundError | DiscNotFoundError | DiscItemNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
 
 union AttachDiscIdentifiersError = AuthenticationError
 
+union AttachGlobalDiscIdError = AuthenticationError
+
+union CreateBoxsetError = AuthenticationError
+
+union CreateContributionError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError | UnsupportedExternalProviderError
+
+union CreateDiscError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidDiscPathError | InvalidOperationError
+
+union CreateExistingReleaseContributionError = AuthenticationError | InvalidOperationError
+
+union DeleteBoxsetError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError
+
 union DeleteContributionError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidContributionStatusError
 
-union DeleteDiscFromContributionError = ContributionNotFoundError | DiscNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidContributionStatusError
+union DeleteDiscFromContributionError = ContributionNotFoundError | DiscNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidOperationError | InvalidContributionStatusError
+
+union DeleteFileNameTemplateError = AuthenticationError
 
 union DeleteItemFromDiscError = ContributionNotFoundError | DiscNotFoundError | DiscItemNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
 
@@ -778,51 +1016,49 @@ union EditItemOnDiscError = ContributionNotFoundError | DiscNotFoundError | Disc
 
 union EpisodeNamesError = ContributionNotFoundError | ExternalDataNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
 
-union ExternalDataError = ContributionNotFoundError | ExternalDataNotFoundError
+union ExternalDataError = ContributionNotFoundError | ExternalDataNotFoundError | UnsupportedExternalProviderError
 
 union ExternalDataForContributionError = ContributionNotFoundError | ExternalDataSerializationError | ExternalDataNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
 
 union HashDiscError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
 
-union SendAdminMessageError = ContributionNotFoundError | AuthenticationError
-
-union SendUserMessageError = ContributionNotFoundError | AuthenticationError | InvalidOwnershipError
-
 union MarkAllMessagesAsReadError = AuthenticationError
-
-union MarkMessagesAsReadError = AuthenticationError | ContributionNotFoundError | InvalidIdError | InvalidOwnershipError
 
 union MarkBoxsetMessagesAsReadError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError
 
-union SendAdminBoxsetMessageError = BoxsetNotFoundError | AuthenticationError | InvalidIdError
+union MarkMessagesAsReadError = AuthenticationError | ContributionNotFoundError | InvalidIdError | InvalidOwnershipError
 
-union SendBoxsetUserMessageError = BoxsetNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
+union PromoteIntakeDiscError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | IntakeDiscMatchNotFoundError | InvalidContributionStatusError
 
-union UpdateDiscError = ContributionNotFoundError | DiscNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidOperationError
-
-union ReorderDiscsError = ContributionNotFoundError | DiscNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
-
-union CreateBoxsetError = AuthenticationError
-
-union UpdateBoxsetError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError
-
-union DeleteBoxsetError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError
-
-union AddDiscToBoxsetError = AuthenticationError | BoxsetNotFoundError | DiscNotFoundError | ContributionAlreadyInBoxsetError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError | MismatchedReleaseSlugError
+union RemoveBoxsetMemberError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError
 
 union RemoveDiscFromBoxsetError = AuthenticationError | BoxsetNotFoundError | DiscNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError
 
 union ReorderBoxsetMembersError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError
 
-input AddAudioTrackToItemInput {
-  contributionId: String!
-  discId: String!
-  itemId: String!
-  trackIndex: Int!
-  trackName: String!
-}
+union ReorderDiscsError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidOperationError
 
-input AddSubtitleTrackToItemInput {
+union RevokeApiKeyError = ApiKeyNotFoundError
+
+union SendAdminBoxsetMessageError = BoxsetNotFoundError | AuthenticationError | InvalidIdError
+
+union SendAdminMessageError = ContributionNotFoundError | AuthenticationError
+
+union SendBoxsetUserMessageError = BoxsetNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError
+
+union SendUserMessageError = ContributionNotFoundError | AuthenticationError | InvalidOwnershipError
+
+union SetFileNameTemplateError = AuthenticationError
+
+union UpdateBoxsetError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError
+
+union UpdateContributionError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidOperationError | InvalidContributionStatusError
+
+union UpdateContributionPartialStateError = ArgumentError | InvalidOperationError
+
+union UpdateDiscError = ContributionNotFoundError | DiscNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidOperationError
+
+input AddAudioTrackToItemInput {
   contributionId: String!
   discId: String!
   itemId: String!
@@ -836,6 +1072,18 @@ input AddChapterToItemInput {
   itemId: String!
   chapterIndex: Int!
   chapterName: String!
+}
+
+input AddDiscToBoxsetInput {
+  boxsetId: String!
+  discId: String!
+}
+
+input AddExistingDiscToBoxsetInput {
+  boxsetId: String!
+  existingDiscPath: String!
+  discName: String!
+  discFormat: String!
 }
 
 input AddItemToDiscInput {
@@ -854,9 +1102,99 @@ input AddItemToDiscInput {
   episode: String
 }
 
+input AddSubtitleTrackToItemInput {
+  contributionId: String!
+  discId: String!
+  itemId: String!
+  trackIndex: Int!
+  trackName: String!
+}
+
+input ApiKeyInfoFilterInput {
+  and: [ApiKeyInfoFilterInput!]
+  or: [ApiKeyInfoFilterInput!]
+  name: StringOperationFilterInput
+  keyPrefix: StringOperationFilterInput
+  isActive: BooleanOperationFilterInput
+  logUsage: BooleanOperationFilterInput
+  roles: StringOperationFilterInput
+  ownerEmail: StringOperationFilterInput
+  createdAt: DateTimeOperationFilterInput
+  expiresAt: DateTimeOperationFilterInput
+  lastUsedAt: DateTimeOperationFilterInput
+}
+
+input ApiKeyInfoSortInput {
+  name: SortEnumType @cost(weight: "10")
+  keyPrefix: SortEnumType @cost(weight: "10")
+  isActive: SortEnumType @cost(weight: "10")
+  logUsage: SortEnumType @cost(weight: "10")
+  roles: SortEnumType @cost(weight: "10")
+  ownerEmail: SortEnumType @cost(weight: "10")
+  createdAt: SortEnumType @cost(weight: "10")
+  expiresAt: SortEnumType @cost(weight: "10")
+  lastUsedAt: SortEnumType @cost(weight: "10")
+}
+
+input ApiKeyUsageLogInfoFilterInput {
+  and: [ApiKeyUsageLogInfoFilterInput!]
+  or: [ApiKeyUsageLogInfoFilterInput!]
+  apiKeyPrefix: StringOperationFilterInput
+  apiKeyName: StringOperationFilterInput
+  timestamp: DateTimeOperationFilterInput
+  operationName: StringOperationFilterInput
+  fieldCost: FloatOperationFilterInput
+  typeCost: FloatOperationFilterInput
+  durationMs: IntOperationFilterInput
+}
+
+input ApiKeyUsageLogInfoSortInput {
+  apiKeyPrefix: SortEnumType @cost(weight: "10")
+  apiKeyName: SortEnumType @cost(weight: "10")
+  timestamp: SortEnumType @cost(weight: "10")
+  operationName: SortEnumType @cost(weight: "10")
+  fieldCost: SortEnumType @cost(weight: "10")
+  typeCost: SortEnumType @cost(weight: "10")
+  durationMs: SortEnumType @cost(weight: "10")
+}
+
+input AttachDiscIdentifiersInput {
+  files: [FileHashInfoInput!]!
+  fingerprintFiles: [DiscFingerprintFileInput!]!
+  globalDiscId: String
+  mediaItemSlug: String
+  boxsetSlug: String
+  releaseSlug: String
+  discSlug: String
+  discIndex: Int
+}
+
+input AttachGlobalDiscIdInput {
+  files: [FileHashInfoInput!]!
+  globalDiscId: String!
+  mediaItemSlug: String
+  boxsetSlug: String
+  releaseSlug: String
+  discSlug: String
+  discIndex: Int
+}
+
 input BooleanOperationFilterInput {
   eq: Boolean @cost(weight: "10")
   neq: Boolean @cost(weight: "10")
+}
+
+input BoxsetMutationRequestInput {
+  title: String!
+  sortTitle: String
+  slug: String!
+  frontImageUrl: String
+  backImageUrl: String
+  asin: String
+  upc: String
+  releaseDate: DateTime
+  locale: String
+  regionCode: String
 }
 
 input ContributionHistorySortInput {
@@ -888,14 +1226,12 @@ input ContributionMutationRequestInput {
   boxsetId: String
 }
 
-input CreateContributionInput {
-  input: ContributionMutationRequestInput!
+input CreateBoxsetInput {
+  input: BoxsetMutationRequestInput!
 }
 
-input CreateExistingReleaseContributionInput {
-  mediaType: String!
-  slug: String!
-  releaseSlug: String!
+input CreateContributionInput {
+  input: ContributionMutationRequestInput!
 }
 
 input CreateDiscInput {
@@ -909,13 +1245,10 @@ input CreateDiscInput {
   fingerprint: String
 }
 
-input PromoteIntakeDiscInput {
-  contributionId: String!
-  contentHash: String!
-  format: String!
-  name: String!
+input CreateExistingReleaseContributionInput {
+  mediaType: String!
   slug: String!
-  globalDiscId: String
+  releaseSlug: String!
 }
 
 input DateTimeOperationFilterInput {
@@ -933,6 +1266,10 @@ input DateTimeOperationFilterInput {
   nlte: DateTime @cost(weight: "10")
 }
 
+input DeleteBoxsetInput {
+  boxsetId: String!
+}
+
 input DeleteContributionInput {
   contributionId: String!
 }
@@ -942,10 +1279,19 @@ input DeleteDiscFromContributionInput {
   discId: String!
 }
 
+input DeleteFileNameTemplateInput {
+  itemType: String!
+}
+
 input DeleteItemFromDiscInput {
   contributionId: String!
   discId: String!
   itemId: String!
+}
+
+input DiscFingerprintFileInput {
+  path: String!
+  size: Long!
 }
 
 input DiscLogsInput {
@@ -1002,36 +1348,32 @@ input FileHashInfoInput {
   size: Long!
 }
 
+input FloatOperationFilterInput {
+  eq: Float @cost(weight: "10")
+  neq: Float @cost(weight: "10")
+  in: [Float] @cost(weight: "10")
+  nin: [Float] @cost(weight: "10")
+  gt: Float @cost(weight: "10")
+  ngt: Float @cost(weight: "10")
+  gte: Float @cost(weight: "10")
+  ngte: Float @cost(weight: "10")
+  lt: Float @cost(weight: "10")
+  nlt: Float @cost(weight: "10")
+  lte: Float @cost(weight: "10")
+  nlte: Float @cost(weight: "10")
+}
+
+input GenerateApiKeyInput {
+  name: String!
+  ownerEmail: String!
+  roles: [String!]
+  expiresAt: DateTime
+}
+
 input HashDiscInput {
   contributionId: String!
   files: [FileHashInfoInput!]!
   fingerprintFiles: [DiscFingerprintFileInput!]!
-}
-
-input DiscFingerprintFileInput {
-  path: String!
-  size: Long!
-}
-
-input AttachGlobalDiscIdInput {
-  files: [FileHashInfoInput!]!
-  globalDiscId: String!
-  mediaItemSlug: String
-  boxsetSlug: String
-  releaseSlug: String
-  discSlug: String
-  discIndex: Int
-}
-
-input AttachDiscIdentifiersInput {
-  files: [FileHashInfoInput!]!
-  fingerprintFiles: [DiscFingerprintFileInput!]!
-  globalDiscId: String
-  mediaItemSlug: String
-  boxsetSlug: String
-  releaseSlug: String
-  discSlug: String
-  discIndex: Int
 }
 
 input IntOperationFilterInput {
@@ -1053,13 +1395,6 @@ input ListEncodedIdFilterTypeOfUserContributionAudioTrackFilterInput {
   all: UserContributionAudioTrackFilterInput @cost(weight: "10")
   none: UserContributionAudioTrackFilterInput @cost(weight: "10")
   some: UserContributionAudioTrackFilterInput @cost(weight: "10")
-  any: Boolean @cost(weight: "10")
-}
-
-input ListEncodedIdFilterTypeOfUserContributionSubtitleTrackFilterInput {
-  all: UserContributionSubtitleTrackFilterInput @cost(weight: "10")
-  none: UserContributionSubtitleTrackFilterInput @cost(weight: "10")
-  some: UserContributionSubtitleTrackFilterInput @cost(weight: "10")
   any: Boolean @cost(weight: "10")
 }
 
@@ -1091,6 +1426,20 @@ input ListEncodedIdFilterTypeOfUserContributionDiscItemFilterInput {
   any: Boolean @cost(weight: "10")
 }
 
+input ListEncodedIdFilterTypeOfUserContributionSubtitleTrackFilterInput {
+  all: UserContributionSubtitleTrackFilterInput @cost(weight: "10")
+  none: UserContributionSubtitleTrackFilterInput @cost(weight: "10")
+  some: UserContributionSubtitleTrackFilterInput @cost(weight: "10")
+  any: Boolean @cost(weight: "10")
+}
+
+input ListFilterInputTypeOfUserContributionBoxsetMemberFilterInput {
+  all: UserContributionBoxsetMemberFilterInput @cost(weight: "10")
+  none: UserContributionBoxsetMemberFilterInput @cost(weight: "10")
+  some: UserContributionBoxsetMemberFilterInput @cost(weight: "10")
+  any: Boolean @cost(weight: "10")
+}
+
 input LongOperationFilterInput {
   eq: Long @cost(weight: "10")
   neq: Long @cost(weight: "10")
@@ -1106,14 +1455,9 @@ input LongOperationFilterInput {
   nlte: Long @cost(weight: "10")
 }
 
-input SendAdminMessageInput {
-  contributionId: String!
-  message: String!
-}
-
-input SendUserMessageInput {
-  contributionId: String!
-  message: String!
+input MarkBoxsetMessagesAsReadInput {
+  boxsetId: String!
+  messageIds: [Int!]
 }
 
 input MarkMessagesAsReadInput {
@@ -1121,13 +1465,53 @@ input MarkMessagesAsReadInput {
   messageIds: [Int!]
 }
 
-input MarkBoxsetMessagesAsReadInput {
+input PartialStateActionOperationFilterInput {
+  eq: PartialStateAction @cost(weight: "10")
+  neq: PartialStateAction @cost(weight: "10")
+  in: [PartialStateAction!] @cost(weight: "10")
+  nin: [PartialStateAction!] @cost(weight: "10")
+}
+
+input PromoteIntakeDiscInput {
+  contributionId: String!
+  contentHash: String!
+  format: String!
+  name: String!
+  slug: String!
+  globalDiscId: String
+}
+
+input RemoveBoxsetMemberInput {
   boxsetId: String!
-  messageIds: [Int!]
+  memberId: Int!
+}
+
+input RemoveDiscFromBoxsetInput {
+  boxsetId: String!
+  discId: String!
+}
+
+input ReorderBoxsetMembersInput {
+  boxsetId: String!
+  memberIds: [Int!]!
+}
+
+input ReorderDiscsInput {
+  contributionId: String!
+  discIds: [String!]!
+}
+
+input RevokeApiKeyInput {
+  keyPrefix: String!
 }
 
 input SendAdminBoxsetMessageInput {
   boxsetId: String!
+  message: String!
+}
+
+input SendAdminMessageInput {
+  contributionId: String!
   message: String!
 }
 
@@ -1136,16 +1520,14 @@ input SendBoxsetUserMessageInput {
   message: String!
 }
 
-input UserMessageSortInput {
-  id: SortEnumType @cost(weight: "10")
-  contributionId: SortEnumType @cost(weight: "10")
-  boxsetId: SortEnumType @cost(weight: "10")
-  fromUserId: SortEnumType @cost(weight: "10")
-  toUserId: SortEnumType @cost(weight: "10")
-  message: SortEnumType @cost(weight: "10")
-  isRead: SortEnumType @cost(weight: "10")
-  createdAt: SortEnumType @cost(weight: "10")
-  type: SortEnumType @cost(weight: "10")
+input SendUserMessageInput {
+  contributionId: String!
+  message: String!
+}
+
+input SetFileNameTemplateInput {
+  itemType: String!
+  template: String!
 }
 
 input StringOperationFilterInput {
@@ -1163,6 +1545,33 @@ input StringOperationFilterInput {
   nendsWith: String @cost(weight: "20")
 }
 
+input UpdateBoxsetInput {
+  boxsetId: String!
+  input: BoxsetMutationRequestInput!
+}
+
+input UpdateContributionInput {
+  contributionId: String!
+  asin: String!
+  upc: String!
+  releaseDate: DateTime!
+  releaseTitle: String!
+  releaseSlug: String!
+  locale: String!
+  regionCode: String!
+  frontImageUrl: String
+  backImageUrl: String
+  deleteBackImage: Boolean!
+}
+
+input UpdateContributionPartialStateInput {
+  contributionId: String!
+  action: PartialStateAction!
+  reason: String
+  note: String
+  discId: String
+}
+
 input UpdateDiscInput {
   contributionId: String!
   discId: String!
@@ -1171,23 +1580,9 @@ input UpdateDiscInput {
   slug: String!
 }
 
-input ReorderDiscsInput {
-  contributionId: String!
-  discIds: [String!]!
-}
-
 input UserContributionAudioTrackFilterInput {
   and: [UserContributionAudioTrackFilterInput!]
   or: [UserContributionAudioTrackFilterInput!]
-  encodedId: EncodedIdOperationFilterInput
-  index: IntOperationFilterInput
-  title: StringOperationFilterInput
-  item: UserContributionDiscItemFilterInput
-}
-
-input UserContributionSubtitleTrackFilterInput {
-  and: [UserContributionSubtitleTrackFilterInput!]
-  or: [UserContributionSubtitleTrackFilterInput!]
   encodedId: EncodedIdOperationFilterInput
   index: IntOperationFilterInput
   title: StringOperationFilterInput
@@ -1201,11 +1596,63 @@ input UserContributionAudioTrackSortInput {
   item: UserContributionDiscItemSortInput @cost(weight: "10")
 }
 
-input UserContributionSubtitleTrackSortInput {
+input UserContributionBoxsetFilterInput {
+  and: [UserContributionBoxsetFilterInput!]
+  or: [UserContributionBoxsetFilterInput!]
+  encodedId: EncodedIdOperationFilterInput
+  userId: StringOperationFilterInput
+  created: DateTimeOperationFilterInput
+  status: UserContributionStatusOperationFilterInput
+  title: StringOperationFilterInput
+  sortTitle: StringOperationFilterInput
+  slug: StringOperationFilterInput
+  frontImageUrl: StringOperationFilterInput
+  backImageUrl: StringOperationFilterInput
+  asin: StringOperationFilterInput
+  upc: StringOperationFilterInput
+  releaseDate: DateTimeOperationFilterInput
+  locale: StringOperationFilterInput
+  regionCode: StringOperationFilterInput
+  members: ListFilterInputTypeOfUserContributionBoxsetMemberFilterInput
+}
+
+input UserContributionBoxsetMemberFilterInput {
+  and: [UserContributionBoxsetMemberFilterInput!]
+  or: [UserContributionBoxsetMemberFilterInput!]
+  id: IntOperationFilterInput
+  boxset: UserContributionBoxsetFilterInput
+  disc: UserContributionDiscFilterInput
+  sortOrder: IntOperationFilterInput
+  existingDiscPath: StringOperationFilterInput
+  existingDiscName: StringOperationFilterInput
+  existingDiscFormat: StringOperationFilterInput
+}
+
+input UserContributionBoxsetMemberSortInput {
   id: SortEnumType @cost(weight: "10")
-  index: SortEnumType @cost(weight: "10")
+  boxset: UserContributionBoxsetSortInput @cost(weight: "10")
+  disc: UserContributionDiscSortInput @cost(weight: "10")
+  sortOrder: SortEnumType @cost(weight: "10")
+  existingDiscPath: SortEnumType @cost(weight: "10")
+  existingDiscName: SortEnumType @cost(weight: "10")
+  existingDiscFormat: SortEnumType @cost(weight: "10")
+}
+
+input UserContributionBoxsetSortInput {
+  id: SortEnumType @cost(weight: "10")
+  userId: SortEnumType @cost(weight: "10")
+  created: SortEnumType @cost(weight: "10")
+  status: SortEnumType @cost(weight: "10")
   title: SortEnumType @cost(weight: "10")
-  item: UserContributionDiscItemSortInput @cost(weight: "10")
+  sortTitle: SortEnumType @cost(weight: "10")
+  slug: SortEnumType @cost(weight: "10")
+  frontImageUrl: SortEnumType @cost(weight: "10")
+  backImageUrl: SortEnumType @cost(weight: "10")
+  asin: SortEnumType @cost(weight: "10")
+  upc: SortEnumType @cost(weight: "10")
+  releaseDate: SortEnumType @cost(weight: "10")
+  locale: SortEnumType @cost(weight: "10")
+  regionCode: SortEnumType @cost(weight: "10")
 }
 
 input UserContributionChapterFilterInput {
@@ -1214,6 +1661,7 @@ input UserContributionChapterFilterInput {
   encodedId: EncodedIdOperationFilterInput
   index: IntOperationFilterInput
   title: StringOperationFilterInput
+  startSeconds: FloatOperationFilterInput
   item: UserContributionDiscItemFilterInput
 }
 
@@ -1221,6 +1669,7 @@ input UserContributionChapterSortInput {
   id: SortEnumType @cost(weight: "10")
   index: SortEnumType @cost(weight: "10")
   title: SortEnumType @cost(weight: "10")
+  startSeconds: SortEnumType @cost(weight: "10")
   item: UserContributionDiscItemSortInput @cost(weight: "10")
 }
 
@@ -1230,14 +1679,20 @@ input UserContributionDiscFilterInput {
   encodedId: EncodedIdOperationFilterInput
   userContribution: UserContributionFilterInput
   contentHash: StringOperationFilterInput
+  partialAction: PartialStateActionOperationFilterInput
+  partialReason: StringOperationFilterInput
+  partialNote: StringOperationFilterInput
+  isPartial: BooleanOperationFilterInput
+  globalDiscId: StringOperationFilterInput
   format: StringOperationFilterInput
   name: StringOperationFilterInput
   slug: StringOperationFilterInput
   logsUploaded: BooleanOperationFilterInput
   manifestUploaded: BooleanOperationFilterInput
   manifestUserAgent: StringOperationFilterInput
-  existingDiscPath: StringOperationFilterInput
+  logUploadError: StringOperationFilterInput
   index: IntOperationFilterInput
+  existingDiscPath: StringOperationFilterInput
   items: ListEncodedIdFilterTypeOfUserContributionDiscItemFilterInput
 }
 
@@ -1304,14 +1759,20 @@ input UserContributionDiscSortInput {
   id: SortEnumType @cost(weight: "10")
   userContribution: UserContributionSortInput @cost(weight: "10")
   contentHash: SortEnumType @cost(weight: "10")
+  partialAction: SortEnumType @cost(weight: "10")
+  partialReason: SortEnumType @cost(weight: "10")
+  partialNote: SortEnumType @cost(weight: "10")
+  isPartial: SortEnumType @cost(weight: "10")
+  globalDiscId: SortEnumType @cost(weight: "10")
   format: SortEnumType @cost(weight: "10")
   name: SortEnumType @cost(weight: "10")
   slug: SortEnumType @cost(weight: "10")
   logsUploaded: SortEnumType @cost(weight: "10")
   manifestUploaded: SortEnumType @cost(weight: "10")
   manifestUserAgent: SortEnumType @cost(weight: "10")
-  existingDiscPath: SortEnumType @cost(weight: "10")
+  logUploadError: SortEnumType @cost(weight: "10")
   index: SortEnumType @cost(weight: "10")
+  existingDiscPath: SortEnumType @cost(weight: "10")
 }
 
 input UserContributionFilterInput {
@@ -1321,9 +1782,15 @@ input UserContributionFilterInput {
   userId: StringOperationFilterInput
   created: DateTimeOperationFilterInput
   status: UserContributionStatusOperationFilterInput
+  boxsetId: IntOperationFilterInput
+  boxset: UserContributionBoxsetFilterInput
   discs: ListEncodedIdFilterTypeOfUserContributionDiscFilterInput
   hashItems: ListEncodedIdFilterTypeOfUserContributionDiscHashItemFilterInput
   mediaType: StringOperationFilterInput
+  partialAction: PartialStateActionOperationFilterInput
+  partialReason: StringOperationFilterInput
+  partialNote: StringOperationFilterInput
+  isPartial: BooleanOperationFilterInput
   externalId: StringOperationFilterInput
   externalProvider: StringOperationFilterInput
   releaseDate: DateTimeOperationFilterInput
@@ -1338,6 +1805,7 @@ input UserContributionFilterInput {
   title: StringOperationFilterInput
   year: StringOperationFilterInput
   titleSlug: StringOperationFilterInput
+  isExistingRelease: BooleanOperationFilterInput
 }
 
 input UserContributionSortInput {
@@ -1345,7 +1813,13 @@ input UserContributionSortInput {
   userId: SortEnumType @cost(weight: "10")
   created: SortEnumType @cost(weight: "10")
   status: SortEnumType @cost(weight: "10")
+  boxsetId: SortEnumType @cost(weight: "10")
+  boxset: UserContributionBoxsetSortInput @cost(weight: "10")
   mediaType: SortEnumType @cost(weight: "10")
+  partialAction: SortEnumType @cost(weight: "10")
+  partialReason: SortEnumType @cost(weight: "10")
+  partialNote: SortEnumType @cost(weight: "10")
+  isPartial: SortEnumType @cost(weight: "10")
   externalId: SortEnumType @cost(weight: "10")
   externalProvider: SortEnumType @cost(weight: "10")
   releaseDate: SortEnumType @cost(weight: "10")
@@ -1360,6 +1834,7 @@ input UserContributionSortInput {
   title: SortEnumType @cost(weight: "10")
   year: SortEnumType @cost(weight: "10")
   titleSlug: SortEnumType @cost(weight: "10")
+  isExistingRelease: SortEnumType @cost(weight: "10")
 }
 
 input UserContributionStatusOperationFilterInput {
@@ -1367,6 +1842,36 @@ input UserContributionStatusOperationFilterInput {
   neq: UserContributionStatus @cost(weight: "10")
   in: [UserContributionStatus!] @cost(weight: "10")
   nin: [UserContributionStatus!] @cost(weight: "10")
+}
+
+input UserContributionSubtitleTrackFilterInput {
+  and: [UserContributionSubtitleTrackFilterInput!]
+  or: [UserContributionSubtitleTrackFilterInput!]
+  encodedId: EncodedIdOperationFilterInput
+  index: IntOperationFilterInput
+  title: StringOperationFilterInput
+  item: UserContributionDiscItemFilterInput
+}
+
+input UserContributionSubtitleTrackSortInput {
+  id: SortEnumType @cost(weight: "10")
+  index: SortEnumType @cost(weight: "10")
+  title: SortEnumType @cost(weight: "10")
+  item: UserContributionDiscItemSortInput @cost(weight: "10")
+}
+
+input UserMessageSortInput {
+  id: SortEnumType @cost(weight: "10")
+  contributionId: SortEnumType @cost(weight: "10")
+  boxsetId: SortEnumType @cost(weight: "10")
+  contribution: UserContributionSortInput @cost(weight: "10")
+  boxset: UserContributionBoxsetSortInput @cost(weight: "10")
+  fromUserId: SortEnumType @cost(weight: "10")
+  toUserId: SortEnumType @cost(weight: "10")
+  message: SortEnumType @cost(weight: "10")
+  isRead: SortEnumType @cost(weight: "10")
+  createdAt: SortEnumType @cost(weight: "10")
+  type: SortEnumType @cost(weight: "10")
 }
 
 "Defines when a policy shall be executed."
@@ -1379,6 +1884,14 @@ enum ApplyPolicy {
   VALIDATION
 }
 
+enum AttachDiscIdOutcome {
+  APPLIED
+  ALREADY_RECORDED
+  CONFLICT
+  NOT_FOUND
+  MISMATCH
+}
+
 enum ContributionHistoryType {
   CREATED
   STATUS_CHANGED
@@ -1387,9 +1900,10 @@ enum ContributionHistoryType {
   USER_MESSAGE
 }
 
-enum UserMessageType {
-  ADMIN_MESSAGE
-  USER_MESSAGE
+enum PartialStateAction {
+  KEEP
+  SET
+  CLEAR
 }
 
 enum SortEnumType {
@@ -1404,6 +1918,11 @@ enum UserContributionStatus {
   CHANGES_REQUESTED
   REJECTED
   IMPORTED
+}
+
+enum UserMessageType {
+  ADMIN_MESSAGE
+  USER_MESSAGE
 }
 
 "The authorize directive."
@@ -1425,229 +1944,6 @@ scalar EncodedId
 
 scalar EncodedIdFilter
 
-type BoxsetNotFoundError implements Error {
-  message: String!
-}
-
-type ContributionAlreadyInBoxsetError implements Error {
-  message: String!
-}
-
-type MismatchedReleaseSlugError implements Error {
-  message: String!
-}
-
-type InvalidBoxsetStatusError implements Error {
-  message: String!
-}
-
-type UserContributionBoxset {
-  id: Int!
-  userId: String!
-  created: DateTime!
-  status: UserContributionStatus!
-  title: String!
-  sortTitle: String
-  slug: String!
-  frontImageUrl: String
-  backImageUrl: String
-  asin: String
-  upc: String
-  releaseDate: DateTime
-  locale: String
-  regionCode: String
-  members(where: UserContributionBoxsetMemberFilterInput @cost(weight: "10") order: [UserContributionBoxsetMemberSortInput!] @cost(weight: "10")): [UserContributionBoxsetMember!]!
-  encodedId: EncodedId! @cost(weight: "10")
-}
-
-type UserContributionBoxsetMember {
-  id: Int!
-  boxset: UserContributionBoxset!
-  disc: UserContributionDisc
-  sortOrder: Int!
-  existingDiscPath: String
-  existingDiscName: String
-  existingDiscFormat: String
-}
-
-type CreateBoxsetPayload {
-  userContributionBoxset: UserContributionBoxset
-  errors: [CreateBoxsetError!]
-}
-
-type UpdateBoxsetPayload {
-  userContributionBoxset: UserContributionBoxset
-  errors: [UpdateBoxsetError!]
-}
-
-type DeleteBoxsetPayload {
-  userContributionBoxset: UserContributionBoxset
-  errors: [DeleteBoxsetError!]
-}
-
-type AddDiscToBoxsetPayload {
-  userContributionBoxset: UserContributionBoxset
-  errors: [AddDiscToBoxsetError!]
-}
-
-type RemoveDiscFromBoxsetPayload {
-  userContributionBoxset: UserContributionBoxset
-  errors: [RemoveDiscFromBoxsetError!]
-}
-
-type ReorderBoxsetMembersPayload {
-  userContributionBoxset: UserContributionBoxset
-  errors: [ReorderBoxsetMembersError!]
-}
-
-type AddExistingDiscToBoxsetPayload {
-  userContributionBoxset: UserContributionBoxset
-  errors: [AddExistingDiscToBoxsetError!]
-}
-
-type RemoveBoxsetMemberPayload {
-  userContributionBoxset: UserContributionBoxset
-  errors: [RemoveBoxsetMemberError!]
-}
-
-type ExistingDiscAlreadyInBoxsetError implements Error {
-  message: String!
-}
-
-type InvalidDiscPathError implements Error {
-  message: String!
-}
-
-union AddExistingDiscToBoxsetError = AuthenticationError | BoxsetNotFoundError | InvalidDiscPathError | ExistingDiscAlreadyInBoxsetError | InvalidBoxsetStatusError | MismatchedReleaseSlugError
-
-union RemoveBoxsetMemberError = AuthenticationError | BoxsetNotFoundError | InvalidIdError | InvalidOwnershipError | InvalidBoxsetStatusError
-
-"A connection to a list of items."
-type BoxsetContributionsConnection {
-  "Information to aid in pagination."
-  pageInfo: PageInfo!
-  "A list of edges."
-  edges: [BoxsetContributionsEdge!]
-  "A flattened list of the nodes."
-  nodes: [UserContributionBoxset!]
-  "Identifies the total count of items in the connection."
-  totalCount: Int! @cost(weight: "10")
-}
-
-"An edge in a connection."
-type BoxsetContributionsEdge {
-  "A cursor for use in pagination."
-  cursor: String!
-  "The item at the end of the edge."
-  node: UserContributionBoxset!
-}
-
-"A connection to a list of items."
-type MyBoxsetsConnection {
-  "Information to aid in pagination."
-  pageInfo: PageInfo!
-  "A list of edges."
-  edges: [MyBoxsetsEdge!]
-  "A flattened list of the nodes."
-  nodes: [UserContributionBoxset!]
-  "Identifies the total count of items in the connection."
-  totalCount: Int! @cost(weight: "10")
-}
-
-"An edge in a connection."
-type MyBoxsetsEdge {
-  "A cursor for use in pagination."
-  cursor: String!
-  "The item at the end of the edge."
-  node: UserContributionBoxset!
-}
-
-input CreateBoxsetInput {
-  input: BoxsetMutationRequestInput!
-}
-
-input UpdateBoxsetInput {
-  boxsetId: String!
-  input: BoxsetMutationRequestInput!
-}
-
-input DeleteBoxsetInput {
-  boxsetId: String!
-}
-
-input AddDiscToBoxsetInput {
-  boxsetId: String!
-  discId: String!
-}
-
-input RemoveDiscFromBoxsetInput {
-  boxsetId: String!
-  discId: String!
-}
-
-input ReorderBoxsetMembersInput {
-  boxsetId: String!
-  memberIds: [Int!]!
-}
-
-input AddExistingDiscToBoxsetInput {
-  boxsetId: String!
-  existingDiscPath: String!
-  discName: String!
-  discFormat: String!
-}
-
-input RemoveBoxsetMemberInput {
-  boxsetId: String!
-  memberId: Int!
-}
-
-input BoxsetMutationRequestInput {
-  title: String!
-  sortTitle: String
-  slug: String!
-  frontImageUrl: String
-  backImageUrl: String
-  asin: String
-  upc: String
-  releaseDate: DateTime
-  locale: String
-  regionCode: String
-}
-
-input UserContributionBoxsetFilterInput {
-  and: [UserContributionBoxsetFilterInput!]
-  or: [UserContributionBoxsetFilterInput!]
-  encodedId: EncodedIdOperationFilterInput @cost(weight: "10")
-  status: UserContributionStatusOperationFilterInput @cost(weight: "10")
-  title: StringOperationFilterInput @cost(weight: "10")
-  slug: StringOperationFilterInput @cost(weight: "10")
-  created: DateTimeOperationFilterInput @cost(weight: "10")
-}
-
-input UserContributionBoxsetSortInput {
-  id: SortEnumType @cost(weight: "10")
-  title: SortEnumType @cost(weight: "10")
-  status: SortEnumType @cost(weight: "10")
-  created: SortEnumType @cost(weight: "10")
-  slug: SortEnumType @cost(weight: "10")
-}
-
-input UserContributionBoxsetMemberFilterInput {
-  and: [UserContributionBoxsetMemberFilterInput!]
-  or: [UserContributionBoxsetMemberFilterInput!]
-  id: IntOperationFilterInput @cost(weight: "10")
-  sortOrder: IntOperationFilterInput @cost(weight: "10")
-  existingDiscPath: StringOperationFilterInput @cost(weight: "10")
-  existingDiscName: StringOperationFilterInput @cost(weight: "10")
-  existingDiscFormat: StringOperationFilterInput @cost(weight: "10")
-}
-
-input UserContributionBoxsetMemberSortInput {
-  id: SortEnumType @cost(weight: "10")
-  sortOrder: SortEnumType @cost(weight: "10")
-}
-
 "The `Long` scalar type represents non-fractional signed whole 64-bit numeric values. Long can represent values between -(2^63) and 2^63 - 1."
 scalar Long
 
@@ -1655,174 +1951,3 @@ scalar Long
 scalar TimeSpan
 
 scalar UUID @specifiedBy(url: "https:\/\/tools.ietf.org\/html\/rfc4122")
-
-type ApiKeyInfo {
-  name: String!
-  keyPrefix: String!
-  isActive: Boolean!
-  logUsage: Boolean!
-  roles: String
-  ownerEmail: String!
-  createdAt: DateTime!
-  expiresAt: DateTime
-  lastUsedAt: DateTime
-}
-
-input ApiKeyInfoFilterInput {
-  and: [ApiKeyInfoFilterInput!]
-  or: [ApiKeyInfoFilterInput!]
-  name: StringOperationFilterInput
-  keyPrefix: StringOperationFilterInput
-  isActive: BooleanOperationFilterInput
-  logUsage: BooleanOperationFilterInput
-  roles: StringOperationFilterInput
-  ownerEmail: StringOperationFilterInput
-  createdAt: DateTimeOperationFilterInput
-  expiresAt: DateTimeOperationFilterInput
-  lastUsedAt: DateTimeOperationFilterInput
-}
-
-input ApiKeyInfoSortInput {
-  name: SortEnumType
-  keyPrefix: SortEnumType
-  isActive: SortEnumType
-  logUsage: SortEnumType
-  roles: SortEnumType
-  ownerEmail: SortEnumType
-  createdAt: SortEnumType
-  expiresAt: SortEnumType
-  lastUsedAt: SortEnumType
-}
-
-type ApiKeyNotFoundError implements Error {
-  message: String!
-}
-
-"A connection to a list of items."
-type ApiKeysConnection {
-  "Information to aid in pagination."
-  pageInfo: PageInfo!
-  "A list of edges."
-  edges: [ApiKeysEdge!]
-  "A flattened list of the nodes."
-  nodes: [ApiKeyInfo!]
-}
-
-"An edge in a connection."
-type ApiKeysEdge {
-  "A cursor for use in pagination."
-  cursor: String!
-  "The item at the end of the edge."
-  node: ApiKeyInfo!
-}
-
-type ApiKeyUsageLogInfo {
-  apiKeyPrefix: String!
-  apiKeyName: String!
-  timestamp: DateTime!
-  operationName: String
-  fieldCost: Float!
-  typeCost: Float!
-  durationMs: Int!
-}
-
-input ApiKeyUsageLogInfoFilterInput {
-  and: [ApiKeyUsageLogInfoFilterInput!]
-  or: [ApiKeyUsageLogInfoFilterInput!]
-  apiKeyPrefix: StringOperationFilterInput
-  apiKeyName: StringOperationFilterInput
-  timestamp: DateTimeOperationFilterInput
-  operationName: StringOperationFilterInput
-  fieldCost: FloatOperationFilterInput
-  typeCost: FloatOperationFilterInput
-  durationMs: IntOperationFilterInput
-}
-
-input ApiKeyUsageLogInfoSortInput {
-  apiKeyPrefix: SortEnumType
-  apiKeyName: SortEnumType
-  timestamp: SortEnumType
-  operationName: SortEnumType
-  fieldCost: SortEnumType
-  typeCost: SortEnumType
-  durationMs: SortEnumType
-}
-
-"A connection to a list of items."
-type ApiKeyUsageLogsConnection {
-  "Information to aid in pagination."
-  pageInfo: PageInfo!
-  "A list of edges."
-  edges: [ApiKeyUsageLogsEdge!]
-  "A flattened list of the nodes."
-  nodes: [ApiKeyUsageLogInfo!]
-}
-
-"An edge in a connection."
-type ApiKeyUsageLogsEdge {
-  "A cursor for use in pagination."
-  cursor: String!
-  "The item at the end of the edge."
-  node: ApiKeyUsageLogInfo!
-}
-
-input FloatOperationFilterInput {
-  eq: Float
-  neq: Float
-  in: [Float]
-  nin: [Float]
-  gt: Float
-  ngt: Float
-  gte: Float
-  ngte: Float
-  lt: Float
-  nlt: Float
-  lte: Float
-  nlte: Float
-}
-
-input GenerateApiKeyInput {
-  name: String!
-  ownerEmail: String!
-  roles: [String!]
-  expiresAt: DateTime
-}
-
-type GenerateApiKeyPayload {
-  key: String!
-  keyPrefix: String!
-  name: String!
-  ownerEmail: String!
-}
-
-union RevokeApiKeyError = ApiKeyNotFoundError
-
-input RevokeApiKeyInput {
-  keyPrefix: String!
-}
-
-type RevokeApiKeyPayload {
-  apiKeyInfo: ApiKeyInfo
-  errors: [RevokeApiKeyError!]
-}
-
-union UpdateContributionError = ContributionNotFoundError | AuthenticationError | InvalidIdError | InvalidOwnershipError | InvalidContributionStatusError
-
-input UpdateContributionInput {
-  contributionId: String!
-  asin: String!
-  upc: String!
-  releaseDate: DateTime!
-  releaseTitle: String!
-  releaseSlug: String!
-  locale: String!
-  regionCode: String!
-  frontImageUrl: String
-  backImageUrl: String
-  deleteBackImage: Boolean!
-}
-
-type UpdateContributionPayload {
-  userContribution: UserContribution
-  errors: [UpdateContributionError!]
-}

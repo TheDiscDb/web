@@ -1,0 +1,75 @@
+@page "/partials"
+@using TheDiscDb.InputModels
+
+<PageTitle>Help complete the database - TheDiscDb</PageTitle>
+<TheDiscDb.Client.Controls.Breadcrumb PrimaryText="Help complete the database" Items='[("Home", "/"), ("Contribute", "/contribute")]' />
+<h1>Help complete the database</h1>
+<p>Find published releases missing discs or discs needing identification.</p>
+
+<form method="get" action="/partials" class="row g-3 mb-4">
+    <div class="col-md-4">
+        <label for="partial-category" class="form-label">Work needed</label>
+        <select id="partial-category" name="category" class="form-select">
+            <option value="all" selected="@(Category == "all")">All</option>
+            <option value="missing-discs" selected="@(Category == "missing-discs")">Missing discs</option>
+            <option value="declared-incomplete" selected="@(Category == "declared-incomplete")">Partial identification</option>
+            <option value="zero-identified" selected="@(Category == "zero-identified")">Zero identified items</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label for="partial-media" class="form-label">Media type</label>
+        <select id="partial-media" name="media" class="form-select">
+            <option value="">All supported types</option>
+            <option value="movie" selected="@(Media == "movie")">Movies</option>
+            <option value="series" selected="@(Media == "series")">TV series</option>
+            @if (Category != "missing-discs")
+            {
+                <option value="boxset" selected="@(Media == "boxset")">Boxsets</option>
+            }
+        </select>
+    </div>
+    @if (Category != "zero-identified")
+    {
+        <div class="col-md-3">
+            <label for="partial-reason" class="form-label">Reason</label>
+            <select id="partial-reason" name="reason" class="form-select">
+                <option value="">All reasons</option>
+                <optgroup label="Missing discs">
+                    @foreach (var value in Enum.GetValues<ReleasePartialReason>())
+                    {
+                        <option @key="value" value="@value" selected="@(Reason == value.ToString())">@PartialPresentation.Reason(value)</option>
+                    }
+                </optgroup>
+                <optgroup label="Partial identification">
+                    @foreach (var value in PartialPresentation.DiscReasonChoices.Where(r => r != DiscPartialReason.Other))
+                    {
+                        <option @key="value" value="@value" selected="@(Reason == value.ToString())">@PartialPresentation.Reason(value)</option>
+                    }
+                </optgroup>
+            </select>
+        </div>
+    }
+    <div class="col-md-2 align-self-end">
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </div>
+</form>
+
+@if (loadFailed)
+{
+    <p class="alert alert-warning" role="alert">Contributions needing help could not be loaded. Please try again later.</p>
+}
+else if (releases.Count == 0)
+{
+    <p>No published releases match these filters.</p>
+}
+else
+{
+    @foreach (var release in releases)
+    {
+        <PartialReleaseCard @key="release" Release="@release" Category="@Category" Reason="@Reason" />
+    }
+}
+@if (!loadFailed && totalCount > 0)
+{
+    <ResultsPager CurrentPage="@currentPage" TotalPages="@TotalPages" BaseUrl="@PagingUrl" />
+}

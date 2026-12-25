@@ -204,6 +204,26 @@ public class DiscSearchTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task SearchResults_LinkToPartialContributionsWhetherDiscIsKnown(bool found)
+    {
+        using var fixture = new Fixture(_ => Data(found ? [Media("movie", "Movie", [Release("one")])] : [], []));
+        var result = await fixture.Search.SearchAsync("ABC", CancellationToken.None);
+        using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var rendered = await renderer.RenderComponentAsync<DiscSearchResults>(ParameterView.FromDictionary(
+                new Dictionary<string, object?> { [nameof(DiscSearchResults.Result)] = result }));
+            return rendered.ToHtmlString();
+        });
+
+        await Assert.That(html).Contains("href=\"/partials\"");
+        await Assert.That(html).Contains("Help complete the database");
+    }
+
+    [Test]
     public async Task SearchAsync_MapsEveryReleaseAndBoxset_WithNaturalKeyLinks()
     {
         using var fixture = new Fixture(_ => Data(

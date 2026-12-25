@@ -12,6 +12,7 @@ public partial class ContributionMutations
     [Error(typeof(AuthenticationException))]
     [Error(typeof(InvalidIdException))]
     [Error(typeof(InvalidOwnershipException))]
+    [Error(typeof(InvalidOperationException))]
     [Authorize]
     public async Task<IReadOnlyList<UserContributionDisc>> ReorderDiscs(
         string contributionId,

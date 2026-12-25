@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TheDiscDb.Client.Pages.Contribute;
+using TheDiscDb.Components.Pages.Contribute;
 using TheDiscDb.InputModels;
 using TheDiscDb.Services;
 using TheDiscDb.Web.Data;
@@ -29,6 +30,8 @@ public partial class DiscDetails : ComponentBase, IAsyncDisposable
     private UserContributionDisc? Disc { get; set; }
     private IQueryable<UserContributionDiscItem>? Items { get; set; }
     private TheDiscDbUser? User { get; set; }
+    private PartialDraftInput partialInput = new();
+    private string? saveError;
 
     readonly string[] formats = [.. DiscFormatConstants.ContributionFormats];
 
@@ -49,6 +52,7 @@ public partial class DiscDetails : ComponentBase, IAsyncDisposable
                 if (this.Disc != null)
                 {
                     this.Items = this.Disc.Items.AsQueryable();
+                    partialInput = PartialDraftInput.From(this.Disc);
                 }
             }
 
@@ -71,8 +75,25 @@ public partial class DiscDetails : ComponentBase, IAsyncDisposable
 
     async Task HandleValidSubmit()
     {
+        saveError = null;
         if (this.Disc != null)
         {
+            if (string.IsNullOrEmpty(this.Disc.ExistingDiscPath))
+            {
+                try
+                {
+                    if (partialInput.Action == PartialStateAction.Clear)
+                        throw new ArgumentException("Change a published disc's partial status through Suggest Edits.");
+                    this.Disc.UpdatePartialState(partialInput.Action,
+                        partialInput.Action == PartialStateAction.Set ? partialInput.Reason : null,
+                        partialInput.Action == PartialStateAction.Set ? partialInput.Note : null);
+                }
+                catch (ArgumentException exception)
+                {
+                    saveError = exception.Message;
+                    return;
+                }
+            }
             await this.database.SaveChangesAsync();
         }
     }

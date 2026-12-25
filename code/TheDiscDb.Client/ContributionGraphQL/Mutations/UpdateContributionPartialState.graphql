@@ -1,0 +1,15 @@
+mutation UpdateContributionPartialState($input: UpdateContributionPartialStateInput!) {
+  updateContributionPartialState(input: $input) {
+    userContribution {
+      encodedId
+    }
+    errors {
+      ... on ArgumentError {
+        message
+      }
+      ... on InvalidOperationError {
+        message
+      }
+    }
+  }
+}

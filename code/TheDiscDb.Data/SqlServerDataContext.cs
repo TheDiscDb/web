@@ -150,6 +150,15 @@ public class SqlServerDataContext : DbContext
         mediaItem.HasMany(x => x.MediaItemGroups).WithOne(x => x.MediaItem);
 
         var release = modelBuilder.Entity<Release>();
+        release.OwnsOne(x => x.Partial, marker =>
+        {
+            // JSON names belong to the file contract, not this table-split value.
+            marker.OwnedEntityType.RemoveAnnotation("Relational:JsonPropertyName");
+            marker.Property(x => x.Reason).HasConversion<string>().HasColumnName("PartialReason").HasMaxLength(64).IsRequired();
+            marker.Property(x => x.Note).HasColumnName("PartialNote").HasMaxLength(1000);
+        });
+        release.ToTable("Releases", table => table.HasCheckConstraint("CK_Releases_Partial",
+            "([PartialReason] IS NULL AND [PartialNote] IS NULL) OR ([PartialReason] IS NOT NULL AND [PartialReason] IN ('OnlyOwnThisFormat','MissingDisc','DiscDamagedOrUnreadable','Other'))"));
         release.HasMany(x => x.Discs).WithOne(x => x.Release);
         release.HasMany(x => x.ReleaseGroups).WithOne(x => x.Release);
         release.HasMany(x => x.Contributors)
@@ -167,6 +176,14 @@ public class SqlServerDataContext : DbContext
             .IsUnique();
 
         var disc = modelBuilder.Entity<Disc>();
+        disc.OwnsOne(x => x.Partial, marker =>
+        {
+            marker.OwnedEntityType.RemoveAnnotation("Relational:JsonPropertyName");
+            marker.Property(x => x.Reason).HasConversion<string>().HasColumnName("PartialReason").HasMaxLength(64).IsRequired();
+            marker.Property(x => x.Note).HasColumnName("PartialNote").HasMaxLength(1000);
+        });
+        disc.ToTable("Discs", table => table.HasCheckConstraint("CK_Discs_Partial",
+            "([PartialReason] IS NULL AND [PartialNote] IS NULL) OR ([PartialReason] IS NOT NULL AND [PartialReason] IN ('OnlyIdentifyingMainFeature','ExtrasOutOfScope','LogsOnlyForOthersToComplete','Other'))"));
         disc.HasMany(x => x.Titles).WithOne(x => x.Disc);
         disc.HasMany(x => x.ReleaseDiscs).WithOne(x => x.Disc);
         disc.HasIndex(x => new { x.Format, x.ContentHash }).IsUnique();
@@ -259,6 +276,12 @@ public class SqlServerDataContext : DbContext
         groups.HasIndex(x => x.Slug).IsUnique();
 
         var userContribution = modelBuilder.Entity<UserContribution>();
+        userContribution.Property(x => x.PartialAction).HasConversion<string>().HasMaxLength(16).HasDefaultValue(PartialStateAction.Keep);
+        userContribution.Property(x => x.PartialReason).HasMaxLength(64);
+        userContribution.Property(x => x.PartialNote).HasMaxLength(1000);
+        userContribution.ToTable("UserContributions", table => table.HasCheckConstraint("CK_UserContributions_Partial",
+            "([IsPartial] = 0 AND [PartialAction] = 'Keep') OR " +
+            "([IsPartial] = 1 AND [PartialAction] = 'Set' AND [PartialReason] IS NOT NULL AND [PartialReason] IN ('OnlyOwnThisFormat','MissingDisc','DiscDamagedOrUnreadable','Other'))"));
         userContribution.HasKey(x => x.Id);
         userContribution.HasOne(x => x.Target)
             .WithOne()
@@ -288,6 +311,12 @@ public class SqlServerDataContext : DbContext
         userContribution.HasIndex(x => x.BoxsetId);
 
         var userDiscContribution = modelBuilder.Entity<UserContributionDisc>();
+        userDiscContribution.Property(x => x.PartialAction).HasConversion<string>().HasMaxLength(16).HasDefaultValue(PartialStateAction.Keep);
+        userDiscContribution.Property(x => x.PartialReason).HasMaxLength(64);
+        userDiscContribution.Property(x => x.PartialNote).HasMaxLength(1000);
+        userDiscContribution.ToTable("UserContributionDiscs", table => table.HasCheckConstraint("CK_UserContributionDiscs_Partial",
+            "([IsPartial] = 0 AND [PartialAction] = 'Keep') OR " +
+            "([IsPartial] = 1 AND [PartialAction] = 'Set' AND [PartialReason] IS NOT NULL AND [PartialReason] IN ('OnlyIdentifyingMainFeature','ExtrasOutOfScope','LogsOnlyForOthersToComplete','Other'))"));
         userDiscContribution.HasKey(x => x.Id);
         userDiscContribution.Property(x => x.Fingerprint).HasMaxLength(64);
         userDiscContribution.Property(x => x.ManifestUserAgent).HasMaxLength(1000);
@@ -436,6 +465,7 @@ public class SqlServerDataContext : DbContext
         suggestion.HasIndex(x => new { x.TargetEntityType, x.TargetEntityKey });
 
         var change = modelBuilder.Entity<EditSuggestionChange>();
+        change.Property(x => x.FileSyncPullRequestUrl).HasMaxLength(2048);
         change.HasKey(x => x.Id);
         change.Property(x => x.Type).IsRequired().HasMaxLength(80);
         change.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
@@ -527,100 +557,4 @@ public class SqlServerDataContext : DbContext
     public DbSet<EditSuggestionChange> EditSuggestionChanges { get; set; } = null!;
     public DbSet<EditSuggestionHistory> EditSuggestionHistory { get; set; } = null!;
     public DbSet<EditSuggestionMessage> EditSuggestionMessages { get; set; } = null!;
-}
-
-public class EngramDisc
-{
-    public int Id { get; set; }
-    public int? EngramReleaseId { get; set; }
-    public EngramRelease? EngramRelease { get; set; }
-    public string ContentHash { get; set; } = string.Empty;
-    public string VolumeLabel { get; set; } = string.Empty;
-    public string ContentType { get; set; } = string.Empty;
-    public int? DiscNumber { get; set; }
-    public int? TmdbId { get; set; }
-    public string? DetectedTitle { get; set; }
-    public int? DetectedSeason { get; set; }
-    public string? ClassificationSource { get; set; }
-    public double? ClassificationConfidence { get; set; }
-    public string? Upc { get; set; }
-    public string? ScanLogPath { get; set; }
-    public string EngramVersion { get; set; } = string.Empty;
-    public string ExportVersion { get; set; } = string.Empty;
-    public int ContributionTier { get; set; }
-    public DateTimeOffset ReceivedAt { get; set; }
-    public DateTimeOffset? UpdatedAt { get; set; }
-    public ICollection<EngramTitle> Titles { get; set; } = new List<EngramTitle>();
-}
-
-public class EngramRelease
-{
-    public int Id { get; set; }
-    public string ReleaseId { get; set; } = string.Empty;
-    public string? FrontImageUrl { get; set; }
-    public string? BackImageUrl { get; set; }
-    public DateTimeOffset ReceivedAt { get; set; }
-    public DateTimeOffset? UpdatedAt { get; set; }
-    public int? UserContributionId { get; set; }
-    public UserContribution? UserContribution { get; set; }
-    public ICollection<EngramDisc> Discs { get; set; } = new List<EngramDisc>();
-}
-
-public class EngramTitle
-{
-    public int Id { get; set; }
-    public int EngramDiscId { get; set; }
-    public int TitleIndex { get; set; }
-    public string? SourceFilename { get; set; }
-    public int? DurationSeconds { get; set; }
-    public long? SizeBytes { get; set; }
-    public int? ChapterCount { get; set; }
-    public int? SegmentCount { get; set; }
-    public string? SegmentMap { get; set; }
-    public string? TitleType { get; set; }
-    public string? Season { get; set; }
-    public string? Episode { get; set; }
-    public double? MatchConfidence { get; set; }
-    public string? MatchSource { get; set; }
-    public string? Edition { get; set; }
-    public EngramDisc Disc { get; set; } = null!;
-}
-
-public class UserContributionBoxset : IHasId
-{
-    [JsonIgnore]
-    public int Id { get; set; }
-    [NotMapped]
-    [GraphQLIgnore]
-    public string EncodedId { get; set; } = default!;
-    [JsonIgnore]
-    public string UserId { get; set; } = default!;
-
-    public DateTimeOffset Created { get; set; }
-    public UserContributionStatus Status { get; set; } = UserContributionStatus.Pending;
-
-    public string Title { get; set; } = string.Empty;
-    public string? SortTitle { get; set; }
-    public string Slug { get; set; } = string.Empty;
-    public string? FrontImageUrl { get; set; }
-    public string? BackImageUrl { get; set; }
-    public string? Asin { get; set; }
-    public string? Upc { get; set; }
-    public DateTimeOffset? ReleaseDate { get; set; }
-    public string? Locale { get; set; }
-    public string? RegionCode { get; set; }
-
-    public ICollection<UserContributionBoxsetMember> Members { get; set; } = new HashSet<UserContributionBoxsetMember>();
-}
-
-public class UserContributionBoxsetMember
-{
-    public int Id { get; set; }
-    public UserContributionBoxset Boxset { get; set; } = default!;
-    public UserContributionDisc? Disc { get; set; }
-    public int SortOrder { get; set; }
-
-    public string? ExistingDiscPath { get; set; }
-    public string? ExistingDiscName { get; set; }
-    public string? ExistingDiscFormat { get; set; }
 }

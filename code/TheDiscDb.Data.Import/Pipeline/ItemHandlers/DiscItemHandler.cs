@@ -35,6 +35,7 @@ public class DiscItemHandler : ItemHandler<Disc>
     public override void TryUpdate(Disc fromDatabase, Disc newValue)
     {
         fromDatabase.ContentHash = newValue.ContentHash;
+        fromDatabase.Partial = newValue.Partial;
         fromDatabase.GlobalDiscId = newValue.GlobalDiscId;
         fromDatabase.Fingerprint = newValue.Fingerprint;
         fromDatabase.Format = newValue.Format;

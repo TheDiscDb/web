@@ -3,6 +3,7 @@
 @using TheDiscDb.Client.Controls
 @using HighlightBlazor
 @using Syncfusion.Blazor.Popups
+@using TheDiscDb.InputModels
 
 @rendermode InteractiveServer
 
@@ -25,7 +26,7 @@
     }
     <span class="mx-2">|</span>
     <a href="/admin/contribution/@this.ContributionId/history">View History</a>
-    if(!string.IsNullOrEmpty(this.Contribution.FrontImageUrl))
+    if (!string.IsNullOrEmpty(Contribution.FrontImageUrl) || Contribution.PartialAction != PartialStateAction.Keep)
     {
         <section class="info-grid single-column">
             <article class="info-card release-summary-card">
@@ -79,6 +80,14 @@
 
                         <dt>EncodedId</dt>
                         <dd>@this.IdEncoder.Encode(Contribution.Id)</dd>
+                        @if (Contribution.PartialAction != PartialStateAction.Keep)
+                        {
+                            <dt>Partial Contribution</dt>
+                            <dd>
+                                <PartialDraftSummary Action="@Contribution.PartialAction" Reason="@Contribution.PartialReason"
+                                                     Note="@Contribution.PartialNote" ShowLabel="false" />
+                            </dd>
+                        }
                     </dl>
                 </div>
             </article>
@@ -93,7 +102,7 @@
                     <tr>
                         <th>Name</th>
                         <th>Format</th>
-                        <th>Logs</th>
+                        <th>Partial</th>
                         <th class="drag-col"></th>
                     </tr>
                 </thead>
@@ -110,17 +119,15 @@
                                 <div class="disc-name">
                                     <a href="/admin/contribution/@ContributionId/discs/@disc.Id" title="View Disc">@disc.Name</a>
                                 </div>
-                            </td>
-                            <td>@disc.Format</td>
-                            <td>
                                 @if (!string.IsNullOrEmpty(disc.ExistingDiscPath))
                                 {
                                     <span class="badge bg-light text-dark">Copied from another disc</span>
                                 }
-                                else
-                                {
-                                    <span>@(disc.LogsUploaded ? "Uploaded" : "Pending")</span>
-                                }
+                            </td>
+                            <td>@disc.Format</td>
+                            <td>
+                                <PartialDraftSummary IsDisc="true" Action="@disc.PartialAction" Reason="@disc.PartialReason"
+                                                     Note="@disc.PartialNote" DetailsOnly="true" />
                             </td>
                             <td class="drag-handle" title="Drag to reorder">⋮</td>
                         </tr>

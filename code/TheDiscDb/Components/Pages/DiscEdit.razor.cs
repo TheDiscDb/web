@@ -106,6 +106,18 @@ public partial class DiscEdit : AuthenticatedComponentBase
     // ContentHash is add-only: editable only when the disc currently has none.
     private bool CanAddContentHash => string.IsNullOrEmpty(originalContentHash);
 
+    private string FormatOptionValue(string format)
+    {
+        if (originalFormat != null &&
+            (string.Equals(originalFormat, format, StringComparison.OrdinalIgnoreCase) ||
+             (format == DiscFormatConstants.Uhd && string.Equals(originalFormat, DiscFormatConstants.FourK, StringComparison.OrdinalIgnoreCase))))
+        {
+            return originalFormat;
+        }
+
+        return format;
+    }
+
     private static string? NormalizeHash(string? hash)
         => string.IsNullOrWhiteSpace(hash) ? null : hash.Trim().ToUpperInvariant();
 

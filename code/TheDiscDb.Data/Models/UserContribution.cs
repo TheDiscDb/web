@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 using HotChocolate;
+using TheDiscDb.InputModels;
 
 public class UserContribution : IHasId, IContributionDisplay
 {
@@ -29,6 +30,15 @@ public class UserContribution : IHasId, IContributionDisplay
     public ICollection<UserContributionDiscHashItem> HashItems { get; set; } = new HashSet<UserContributionDiscHashItem>();
 
     public string MediaType { get; set; } = string.Empty;
+    public TheDiscDb.InputModels.PartialStateAction PartialAction { get; set; }
+    public string? PartialReason { get; set; }
+    public string? PartialNote { get; set; }
+    public bool IsPartial
+    {
+        get => PartialAction == PartialStateAction.Set;
+        set => PartialAction = value ? PartialStateAction.Set : PartialStateAction.Keep;
+    }
+
     public string ExternalId { get; set; } = string.Empty;
     public string ExternalProvider { get; set; } = string.Empty;
     public DateTimeOffset ReleaseDate { get; set; }
@@ -55,4 +65,20 @@ public class UserContribution : IHasId, IContributionDisplay
     [NotMapped]
     [GraphQLIgnore]
     public bool IsSingleDiscAddition => Target?.MediaType is "movie" or "series";
+
+    [GraphQLIgnore]
+    public void UpdatePartialState(PartialStateAction action, string? reason, string? note)
+    {
+        var marker = PartialDeclarations.ReleaseDraft(action, reason, note);
+        PartialAction = action;
+        if (marker != null)
+        {
+            PartialReason = marker.Reason.ToString();
+            PartialNote = marker.Note;
+        }
+    }
+
+    [GraphQLIgnore]
+    public ReleasePartialDeclaration? GetPartialDeclaration() => PartialDeclarations.ReleaseDraft(PartialAction,
+        IsPartial ? PartialReason : null, IsPartial ? PartialNote : null);
 }

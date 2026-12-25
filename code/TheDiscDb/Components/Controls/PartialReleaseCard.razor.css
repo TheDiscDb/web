@@ -1,0 +1,13 @@
+.partial-cover {
+    flex: 0 0 120px;
+}
+
+.partial-details {
+    min-width: 0;
+}
+
+@media (max-width: 575px) {
+    .partial-cover {
+        flex-basis: 72px;
+    }
+}

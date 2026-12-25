@@ -1,0 +1,52 @@
+@page "/contribution/{ContributionId}/partial"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inherits TheDiscDb.Components.AuthenticatedComponentBase
+@rendermode InteractiveServer
+
+<PageTitle>Partial contribution - TheDiscDb</PageTitle>
+@if (contribution != null)
+{
+    <TheDiscDb.Client.Controls.Breadcrumb PrimaryText="Partial contribution" Items="[GetRootContributionLink(), GetContributionLink(contribution)]" />
+}
+<h1>Missing discs and partial identification</h1>
+<p>Help others find the work that remains. Reasons and notes will be public after review. Completing part of the work does not automatically remove partial status.</p>
+@if (error != null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+@if (contribution != null)
+{
+    <EditForm Model="releaseInput" OnSubmit="SaveAsync" FormName="partial-draft">
+        @if (!contribution.IsExistingRelease && contribution.BoxsetId == null)
+        {
+            <section class="info-card mb-3">
+                <h2>Release missing discs</h2>
+                <PartialDraftFields Input="releaseInput" />
+            </section>
+        }
+        @foreach (var disc in contribution.Discs.OrderBy(d => d.Index))
+        {
+            <section class="info-card mb-3" @key="disc.Id">
+                <h2>@disc.Name</h2>
+                @if (string.IsNullOrEmpty(disc.ExistingDiscPath))
+                {
+                    <PartialDraftFields Input="discInputs[disc.Id]" IsDisc="true" />
+                    <p><a href="/contribution/@ContributionId/discs/@Encoder.Encode(disc.Id)/identify">Identify this disc</a></p>
+                }
+                else
+                {
+                    <p>This disc reuses shared identification. Change its partial status through the published disc's Suggest Edits page.</p>
+                }
+            </section>
+        }
+        @if (contribution.Status.IsEditableByOwner())
+        {
+            <button type="submit" class="btn btn-primary" disabled="@saving">Save and review</button>
+        }
+        <a class="btn btn-secondary" href="/contribution/@ContributionId">Back to contribution</a>
+    </EditForm>
+}
+else if (error == null)
+{
+    <p>Loading contribution...</p>
+}

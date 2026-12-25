@@ -6,6 +6,27 @@ namespace TheDiscDb.UnitTests.Server;
 public class DiscDetailNavigationTests
 {
     [Test]
+    [Arguments(false, "00001", "/00001/-/edit")]
+    [Arguments(true, "00001", "/00001/-/edit")]
+    [Arguments(false, "00001.mpls", "/00001/mpls/edit")]
+    public async Task IdentifyTitle_UsesRoutableExtensionFallback(bool boxset, string source, string suffix)
+    {
+        var page = new DiscDetail();
+        var disc = new ReleaseDisc { Index = 1 };
+        var release = new Release { Slug = "edition", Discs = [disc] };
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        typeof(DiscDetail).GetProperty("Disc", flags)!.SetValue(page, disc);
+        typeof(DiscDetail).GetProperty("DiscRelease", flags)!.SetValue(page, release);
+        if (boxset)
+            typeof(DiscDetail).GetProperty("BoxsetItem", flags)!.SetValue(page, new Boxset { Slug = "collection", Release = release });
+        else
+            typeof(DiscDetail).GetProperty("Item", flags)!.SetValue(page, new MediaItem { Type = "movie", Slug = "example" });
+        var url = (string)typeof(DiscDetail).GetMethod("GetTitleEditUrl", flags)!.Invoke(page, [new Title { SourceFile = source }])!;
+        await Assert.That(url.EndsWith(suffix, StringComparison.Ordinal)).IsTrue();
+        await Assert.That(url).DoesNotContain("//");
+    }
+
+    [Test]
     [Arguments("movie")]
     [Arguments("series")]
     public async Task MiddleDisc_UsesIndexOrderAcrossSeasonsAndGaps(string type)

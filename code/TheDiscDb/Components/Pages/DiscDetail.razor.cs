@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Http;
+using TheDiscDb.Client;
 using TheDiscDb.InputModels;
 
 namespace TheDiscDb.Components.Pages;
@@ -29,6 +30,9 @@ public partial class DiscDetail : ComponentBase
 
     [SupplyParameterFromQuery(Name = "editSubmitted")]
     public string? EditSubmittedSquid { get; set; }
+
+    [SupplyParameterFromQuery(Name = "showAllTitles")]
+    public bool ShowAllTitles { get; set; }
 
     private MediaItem? Item { get; set; }
     private Boxset? BoxsetItem { get; set; }
@@ -134,6 +138,13 @@ public partial class DiscDetail : ComponentBase
 
         return $"/{Type}/{Slug}/releases/{ReleaseSlug}/discs/{SlugOrIndexString}/edit";
     }
-}
 
-public sealed record DiscNavigation(string? PreviousUrl, string? NextUrl);
+    private string GetTitleEditUrl(Title title)
+    {
+        var discUrl = Item != null
+            ? BreadCrumbHelper.GetDiscLink(Item, DiscRelease!, Disc!).Url
+            : BreadCrumbHelper.GetBoxsetDiscLink(BoxsetItem!, Disc!).Url;
+        var extension = NavigationExtensions.GetExtension(title.SourceFile!);
+        return $"{discUrl}/{NavigationExtensions.GetFile(title.SourceFile!)}/{(string.IsNullOrEmpty(extension) ? "-" : extension)}/edit";
+    }
+}

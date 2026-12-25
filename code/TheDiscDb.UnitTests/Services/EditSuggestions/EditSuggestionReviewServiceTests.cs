@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using TheDiscDb.Data.Changes;
 using TheDiscDb.Data.Changes.ReleaseFields;
 using TheDiscDb.InputModels;
+using TheDiscDb.Data.Changes.Partial;
 using TheDiscDb.Services.EditSuggestions;
 using TheDiscDb.Web.Data;
 
@@ -13,6 +14,46 @@ public class EditSuggestionReviewServiceTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly CancellationToken CT = CancellationToken.None;
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task DiscPartialReview_CannotRebaseOntoReplacementCanonicalDisc(bool replaceReference)
+    {
+        await using var db = CreateDb();
+        SeedRelease(db);
+        var release = await db.Releases.SingleAsync();
+        var canonical = new Disc { Format = "Blu-ray", ContentHash = "original" };
+        var link = new ReleaseDisc { Slug = "disc", Index = 1, Disc = canonical };
+        release.Discs.Add(link);
+        await db.SaveChangesAsync();
+        var factory = new ChangeFactory([
+            new ChangeBuilder<DiscPartialUpdateDetails>(DiscPartialUpdate.Key, (details, options) => new DiscPartialUpdate(details, options))
+        ]);
+        var history = new EditSuggestionHistoryService(db);
+        var service = new EditSuggestionService(db, factory, history);
+        var review = new EditSuggestionReviewService(db, factory, history);
+        var original = new DiscPartialUpdateDetails("the-movie", null, "the-release", "disc", 1,
+            PartialStateAction.Keep, null, "Blu-ray", "original");
+        var proposed = original with { Action = PartialStateAction.Set, Partial = new(DiscPartialReason.ExtrasOutOfScope, "Extras remain unidentified") };
+        var suggestion = await service.SubmitAsync("owner", EditSuggestionSource.Web, null,
+            [new(DiscPartialUpdate.Key, JsonSerializer.Serialize(proposed, JsonOptions), JsonSerializer.Serialize(original, JsonOptions))], CT);
+        if (replaceReference)
+            link.Disc = new Disc { Format = "Blu-ray", ContentHash = "replacement" };
+        else
+            canonical.ContentHash = "replacement";
+        await db.SaveChangesAsync();
+        var change = suggestion.Changes.Single();
+
+        var approved = await review.ApproveChangeAsync(suggestion.Id, change.Id, "admin", null, CT);
+        await Assert.That(approved!.Status).IsEqualTo(EditSuggestionChangeStatus.Conflicted);
+        var resolved = await review.ResolveConflictAsync(suggestion.Id, change.Id, "admin", "Reviewed the conflict", CT);
+
+        await Assert.That(resolved!.Status).IsEqualTo(EditSuggestionChangeStatus.Conflicted);
+        await Assert.That(link.Disc!.Partial).IsNull();
+        await Assert.That(canonical.Partial).IsNull();
+        await Assert.That(resolved.OriginalSnapshotJson).IsEqualTo(JsonSerializer.Serialize(original, JsonOptions));
+    }
 
     private static SqlServerDataContext CreateDb()
     {

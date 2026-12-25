@@ -1,0 +1,14 @@
+.partial-status {
+    border-left: .25rem solid #d39e00;
+    padding: .75rem 1rem;
+    margin: 1rem 0;
+}
+
+.partial-status p {
+    margin: .4rem 0;
+}
+
+.public-note {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

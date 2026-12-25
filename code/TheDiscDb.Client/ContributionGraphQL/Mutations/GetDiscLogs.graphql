@@ -30,6 +30,10 @@ mutation GetDiscLogs($input: DiscLogsInput!) {
         manifestUploaded
         existingDiscPath
         encodedId
+        partialAction
+        isPartial
+        partialReason
+        partialNote
         items {
           description
           filename

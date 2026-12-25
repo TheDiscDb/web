@@ -16,6 +16,8 @@ public sealed class DiscHasItemsValidation(IDbContextFactory<SqlServerDataContex
         var emptyDiscs = new List<string>();
         foreach (var disc in contribution.Discs)
         {
+            if (disc.IsPartial && string.IsNullOrEmpty(disc.ExistingDiscPath))
+                continue;
             if (!await HasItemsAsync(database, disc.Id, disc.ExistingDiscPath, cancellationToken))
                 emptyDiscs.Add(disc.Name);
         }
