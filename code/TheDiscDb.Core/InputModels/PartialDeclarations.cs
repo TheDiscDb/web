@@ -3,39 +3,6 @@ namespace TheDiscDb.InputModels;
 using System;
 using System.Text.Json.Serialization;
 
-[JsonConverter(typeof(ReleasePartialReasonConverter))]
-public enum ReleasePartialReason
-{
-    OnlyOwnThisFormat = 1,
-    MissingDisc,
-    DiscDamagedOrUnreadable,
-    Other
-}
-
-[JsonConverter(typeof(DiscPartialReasonConverter))]
-public enum DiscPartialReason
-{
-    OnlyIdentifyingMainFeature = 1,
-    ExtrasOutOfScope,
-    LogsOnlyForOthersToComplete,
-    Other
-}
-
-[JsonConverter(typeof(PartialStateActionConverter))]
-public enum PartialStateAction { Keep, Set, Clear }
-
-public sealed class ReleasePartialReasonConverter() : JsonStringEnumConverter<ReleasePartialReason>(null, false);
-public sealed class DiscPartialReasonConverter() : JsonStringEnumConverter<DiscPartialReason>(null, false);
-public sealed class PartialStateActionConverter() : JsonStringEnumConverter<PartialStateAction>(null, false);
-
-public sealed record ReleasePartialDeclaration(
-    [property: JsonPropertyName("reason"), JsonRequired] ReleasePartialReason Reason,
-    [property: JsonPropertyName("note"), JsonRequired] string? Note);
-
-public sealed record DiscPartialDeclaration(
-    [property: JsonPropertyName("reason"), JsonRequired] DiscPartialReason Reason,
-    [property: JsonPropertyName("note"), JsonRequired] string? Note);
-
 public static class PartialDeclarations
 {
     public static ReleasePartialDeclaration? Normalize(ReleasePartialDeclaration? value)

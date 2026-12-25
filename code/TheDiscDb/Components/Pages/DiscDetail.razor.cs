@@ -148,5 +148,3 @@ public partial class DiscDetail : ComponentBase
         return $"{discUrl}/{NavigationExtensions.GetFile(title.SourceFile!)}/{(string.IsNullOrEmpty(extension) ? "-" : extension)}/edit";
     }
 }
-
-public sealed record DiscNavigation(string? PreviousUrl, string? NextUrl);
