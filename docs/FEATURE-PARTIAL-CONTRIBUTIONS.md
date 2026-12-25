@@ -177,6 +177,13 @@ for pending release/disc flags. Neither action clears an existing published decl
 Both save paths run their entire serializable transaction inside the configured
 EF execution strategy and reload tracked state before each retry.
 
+The submission checklist rechecks saved items for every disc and names failing
+discs on release and boxset reviews. A new standalone release disc marked partial
+may have no identified titles when scan/log evidence is present. Unmarked discs
+and boxset members must have at least one identified item. Copied discs are checked
+against the identified items on their published source disc; a draft partial flag
+or uploaded logs/manifests cannot bypass that source check.
+
 The bulk partial-status page saves only changed release/disc inputs, checks those
 inputs against their loaded baselines, and rejects stale edits to the same status.
 Independent changes from another editor are preserved; structural disc changes

@@ -403,12 +403,14 @@ builder.Services.AddSingleton<IContributionValidation, ExistingReleaseContributi
 builder.Services.AddSingleton<IContributionValidation, PartialContributionValidation>();
 builder.Services.AddSingleton<IContributionValidation, UniqueDiscSlugValidation>();
 builder.Services.AddSingleton<IContributionValidation, ReleaseHasDiscsValidation>();
+builder.Services.AddSingleton<IContributionValidation, DiscHasItemsValidation>();
 builder.Services.AddSingleton<IContributionValidation, ReleaseImageValidation>();
 
 builder.Services.AddSingleton<IBoxsetValidation, BoxsetHasMembersValidation>();
 builder.Services.AddSingleton<IBoxsetValidation, BoxsetHasImageValidation>();
 builder.Services.AddSingleton<IBoxsetValidation, BoxsetSlugValidation>();
 builder.Services.AddSingleton<IBoxsetValidation, BoxsetMemberDiscsValidation>();
+builder.Services.AddSingleton<IBoxsetValidation, DiscHasItemsValidation>();
 builder.Services.AddSingleton<IBoxsetValidation, BoxsetMemberReleaseSlugValidation>();
 
 var app = builder.Build();
