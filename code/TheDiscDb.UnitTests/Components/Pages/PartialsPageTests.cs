@@ -14,6 +14,65 @@ namespace TheDiscDb.UnitTests.Components.Pages;
 public class PartialsPageTests
 {
     [Test]
+    public async Task Projection_KeepsSharedDiscStatusAndIdentificationFlagsWithoutTitleGraphs()
+    {
+        var collection = new ServiceCollection().AddLogging();
+        collection.AddDbContextFactory<SqlServerDataContext>(options => options.UseInMemoryDatabase(Guid.NewGuid().ToString()));
+        await using var services = collection.BuildServiceProvider();
+        var factory = services.GetRequiredService<IDbContextFactory<SqlServerDataContext>>();
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            var identified = new Disc
+            {
+                Format = "Blu-ray", Partial = new(DiscPartialReason.Other, "<b>Bonus features remain.</b>"),
+                Titles = [new Title { Item = new DiscItemReference { Title = "Feature" } }]
+            };
+            var scanned = new Disc { Format = "UHD", Titles = [new Title { SourceFile = "00001.mpls" }] };
+            db.Releases.Add(new Release
+            {
+                Slug = "edition", Title = "Edition", Year = 2026,
+                MediaItem = new MediaItem { Type = "movie", Slug = "film", Title = "Film", FullTitle = "Film (2026)" },
+                Partial = new(ReleasePartialReason.MissingDisc, "An additional disc is missing."),
+                Discs = [
+                    new ReleaseDisc { Index = 1, Slug = "feature", Name = "Feature", Disc = identified },
+                    new ReleaseDisc { Index = 2, Name = "Extras", Disc = scanned },
+                    new ReleaseDisc { Index = 3, Name = "Shared feature", Disc = identified }
+                ]
+            });
+            await db.SaveChangesAsync();
+        }
+        await using var read = await factory.CreateDbContextAsync();
+        var query = Partials.FilterPublished(read.Releases.AsNoTracking(), "all", null, null);
+        var card = await Partials.ProjectCards(query).SingleAsync();
+
+        await Assert.That(card.ParentName).IsEqualTo("Film (2026)");
+        await Assert.That(card.Partial!.Reason).IsEqualTo(ReleasePartialReason.MissingDisc);
+        await Assert.That(card.Discs.Count).IsEqualTo(3);
+        await Assert.That(card.Discs.Single(d => d.Index == 2).NeedsIdentification).IsTrue();
+        await Assert.That(card.Discs.Single(d => d.Index == 1).NeedsIdentification).IsFalse();
+        await Assert.That(card.Discs.Single(d => d.Index == 3).Partial!.Note).IsEqualTo("<b>Bonus features remain.</b>");
+        await Assert.That(read.ChangeTracker.Entries().Any()).IsFalse();
+    }
+
+    [Test]
+    public async Task Query_TranslatesCombinedBranchesAndProjectsOnlyCardData()
+    {
+        await using var db = new SqlServerDataContext(new DbContextOptionsBuilder<SqlServerDataContext>()
+            .UseSqlServer("Server=localhost;Database=translation-only;Integrated Security=true;TrustServerCertificate=true").Options);
+        var query = Partials.FilterPublished(db.Releases.AsNoTracking(), "all", null, null)
+            .OrderBy(r => r.MediaItem != null ? r.MediaItem.Title : r.Boxset!.Title)
+            .ThenBy(r => r.Slug).ThenBy(r => r.Id).Skip(25).Take(25);
+        var sql = Partials.ProjectCards(query).AsSingleQuery().ToQueryString();
+
+        await Assert.That(sql).Contains("UNION");
+        await Assert.That(sql).Contains("NOT EXISTS");
+        await Assert.That(sql).Contains("OFFSET");
+        await Assert.That(sql).DoesNotContain("[SourceFile]");
+        await Assert.That(sql).DoesNotContain("[Plot]");
+        await Assert.That(sql).DoesNotContain("[SegmentMap]");
+    }
+
+    [Test]
     [Arguments("all", null, true, true)]
     [Arguments("missing-discs", null, true, false)]
     [Arguments("declared-incomplete", null, false, true)]
@@ -38,7 +97,7 @@ public class PartialsPageTests
         await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
         var html = await RenderAsync<PartialReleaseCard>(services, new()
         {
-            [nameof(PartialReleaseCard.Release)] = release,
+            [nameof(PartialReleaseCard.Release)] = Partials.ProjectCards(new[] { release }.AsQueryable()).Single(),
             [nameof(PartialReleaseCard.Category)] = category,
             [nameof(PartialReleaseCard.Reason)] = reason
         });
@@ -66,7 +125,10 @@ public class PartialsPageTests
             Discs = [new ReleaseDisc { Index = 3, Disc = new Disc() }]
         };
         await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
-        var html = await RenderAsync<PartialReleaseCard>(services, new() { [nameof(PartialReleaseCard.Release)] = release });
+        var html = await RenderAsync<PartialReleaseCard>(services, new()
+        {
+            [nameof(PartialReleaseCard.Release)] = Partials.ProjectCards(new[] { release }.AsQueryable()).Single()
+        });
 
         await Assert.That(html).Contains("href=\"/boxset/collection\"");
         await Assert.That(html).Contains("href=\"/boxset/collection/discs/3?showAllTitles=true#disc-items\"");
