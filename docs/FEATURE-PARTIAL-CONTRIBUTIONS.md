@@ -221,8 +221,7 @@ Media-type and reason filters narrow results independently. All combines matchin
 release and disc work without duplicating releases. A reason in All matches only
 the corresponding explicit partial statuses, not unrelated zero-identified discs.
 The hub
-queries only published releases/canonical discs, loads canonical titles with their
-identified items, and shows 25 releases per page with numbered navigation and a
+queries only published releases/canonical discs and shows 25 releases per page with numbered navigation and a
 page count. Paging preserves filters and clamps out-of-range requests to the last
 page. Cards show the release front cover and only links to the existing release,
 matching discs, and their relevant Add Disc or Identify titles actions.
@@ -231,6 +230,15 @@ shows unidentified source files as well as identified items. Each unidentified
 source file has an icon-only edit link to the existing title suggested-edit form.
 The Show all titles switch remains user-toggleable; ordinary disc links retain
 the identified-only default.
+
+The All query combines separate missing-disc, partial-identification, and
+zero-identification branches with `UNION`, preserving unique releases without a
+combined nested-existence `OR` predicate. The exact count remains a separate query.
+The bounded page projects only card fields and disc summaries in one statement;
+SQL computes the zero-identification flags with existence checks rather than
+materializing canonical titles or identified-item graphs. Release ordering remains
+parent title, release slug, then release ID. No cached status flags, new indexes,
+configuration settings, or database migrations are required for this optimization.
 
 Published release and disc edit pages show a compact read-only partial-status
 summary to contributors. Release and disc edit pages also offer a **Mark this

@@ -22,7 +22,7 @@
                 var discUrl = DiscUrl(disc);
                 <div @key="disc" class="mb-3">
                     <h3 class="h5"><a href="@discUrl">@disc.GetFullName()</a></h3>
-                    <PartialStatus DiscPartial="@disc.Disc?.Partial" NeedsIdentification="@PartialPresentation.NeedsIdentification(disc.Disc)" />
+                    <PartialStatus DiscPartial="@disc.Partial" NeedsIdentification="@disc.NeedsIdentification" />
                     <a href="@(discUrl + "?showAllTitles=true#disc-items")" class="btn btn-outline-primary">Identify titles</a>
                 </div>
             }

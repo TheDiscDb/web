@@ -18,7 +18,7 @@ public partial class Partials
 
     private const int PageSize = 25;
     private string Category => CategoryFilter is "missing-discs" or "declared-incomplete" or "zero-identified" ? CategoryFilter : "all";
-    private List<Release> releases = [];
+    private List<PartialReleaseCardData> releases = [];
     private int currentPage = 1;
     private int totalCount;
     private int TotalPages => totalCount == 0 ? 1 : 1 + (totalCount - 1) / PageSize;
@@ -35,16 +35,13 @@ public partial class Partials
             var query = FilterPublished(db.Releases.AsNoTracking(), Category, Media, Reason);
             totalCount = await query.CountAsync();
             currentPage = Math.Clamp(Page ?? 1, 1, TotalPages);
-            releases = await query
+            releases = await ProjectCards(query
                 .OrderBy(r => r.MediaItem != null ? r.MediaItem.Title : r.Boxset!.Title)
                 .ThenBy(r => r.Slug)
                 .ThenBy(r => r.Id)
                 .Skip((currentPage - 1) * PageSize)
-                .Take(PageSize)
-                .Include(r => r.MediaItem)
-                .Include(r => r.Boxset)
-                .Include(r => r.Discs).ThenInclude(d => d.Disc).ThenInclude(d => d!.Titles).ThenInclude(t => t.Item)
-                .AsSplitQuery()
+                .Take(PageSize))
+                .AsSingleQuery()
                 .ToListAsync();
         }
         catch (Exception ex)
@@ -77,13 +74,53 @@ public partial class Partials
         var includePartial = category is "all" or "declared-incomplete";
         var includeZero = category == "zero-identified" || (category == "all" && noReason);
 
-        return query.Where(r =>
-            (includeMissing && r.MediaItem != null && r.Partial != null &&
-                (noReason || (releaseReasonValid && r.Partial.Reason == releaseReason))) ||
-            (includePartial && r.Discs.Any(d => d.Disc != null && d.Disc.Partial != null &&
-                (noReason || (discReasonValid && d.Disc.Partial.Reason == discReason)))) ||
-            (includeZero && r.Discs.Any(d => d.Disc != null && !d.Disc.Titles.Any(t => t.Item != null))));
+        // Separate branches let SQL Server optimize the identification anti-join
+        // independently; UNION also keeps releases with multiple kinds of work unique.
+        IQueryable<Release>? matches = null;
+        if (includeMissing && (noReason || releaseReasonValid))
+        {
+            matches = query.Where(r => r.MediaItem != null && r.Partial != null &&
+                (noReason || r.Partial.Reason == releaseReason));
+        }
+        if (includePartial && (noReason || discReasonValid))
+        {
+            var partial = query.Where(r => r.Discs.Any(d => d.Disc != null && d.Disc.Partial != null &&
+                (noReason || d.Disc.Partial.Reason == discReason)));
+            matches = matches == null ? partial : matches.Union(partial);
+        }
+        if (includeZero)
+        {
+            var zero = query.Where(r => r.Discs.Any(d => d.Disc != null && !d.Disc.Titles.Any(t => t.Item != null)));
+            matches = matches == null ? zero : matches.Union(zero);
+        }
+        return matches ?? query.Where(r => false);
     }
+
+    public static IQueryable<PartialReleaseCardData> ProjectCards(IQueryable<Release> releases) =>
+        releases.Select(r => new PartialReleaseCardData
+        {
+            Id = r.Id,
+            Slug = r.Slug,
+            Title = r.Title,
+            Year = r.Year,
+            Partial = r.Partial,
+            IsMediaRelease = r.MediaItem != null,
+            MediaType = r.MediaItem != null ? r.MediaItem.Type : "boxset",
+            ParentSlug = (r.MediaItem != null ? r.MediaItem.Slug : null) ?? (r.Boxset != null ? r.Boxset.Slug : null),
+            ParentName = (r.MediaItem != null ? r.MediaItem.FullTitle ?? r.MediaItem.Title : null) ??
+                (r.Boxset != null ? r.Boxset.Title : null),
+            CoverUrl = r.ImageUrl ?? (r.Boxset != null ? r.Boxset.ImageUrl : null),
+            Discs = r.Discs.Select(d => new PartialDiscCardData
+            {
+                Id = d.Id,
+                Index = d.Index,
+                Slug = d.Slug,
+                Name = d.Name,
+                Format = d.Disc != null ? d.Disc.Format : null,
+                Partial = d.Disc != null ? d.Disc.Partial : null,
+                NeedsIdentification = d.Disc != null && !d.Disc.Titles.Any(t => t.Item != null)
+            }).ToList()
+        });
 
     private string PagingUrl => $"/partials?category={Category}&media={Uri.EscapeDataString(Media ?? "")}&reason={Uri.EscapeDataString(Reason ?? "")}";
 }
