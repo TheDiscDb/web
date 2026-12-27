@@ -22,16 +22,20 @@ public partial class UserDetails : ComponentBase, IAsyncDisposable
     private TheDiscDbUser? User { get; set; }
     private IQueryable<UserContribution>? Contributions { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
         if (DbFactory != null)
         {
+            if (this.database != null) await this.database.DisposeAsync();
             this.database = await DbFactory.CreateDbContextAsync();
+            this.User = null;
+            this.Contributions = null;
 
             if (!string.IsNullOrEmpty(UserId))
             {
                 this.User = await UserManager.FindByIdAsync(UserId);
-                this.Contributions = this.database.UserContributions.Where(c => c.UserId == UserId);
+                this.Contributions = (await this.database.UserContributions.AsNoTracking()
+                    .Include(c => c.Discs).Where(c => c.UserId == UserId).ToListAsync()).AsQueryable();
             }
         }
     }

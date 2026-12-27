@@ -121,6 +121,29 @@ data, and configured email notifications can still execute. This feature does
 not isolate SQL/blob storage, change Aspire's
 port configuration, or test the actual GitHub OAuth flow.
 
+### Admin review workflow
+
+Contribution review ages use the latest submission-for-review history event, not
+draft creation; older contributions without that event show **Unknown**. Unread
+message indicators use the shared admin inbox state. Opening contribution history
+acknowledges displayed messages for all administrators.
+
+Release and disc editors enable automatic slugs by default while preserving the
+stored slug until the name changes. Disable automatic slugs to edit them manually;
+re-enabling regenerates the slug. Naming suggestions are explicit **Apply**
+actions and never silently remove movie or show names.
+Saving either editor returns to the contribution details page after the changes
+have been saved.
+
+The edit-suggestion queue defaults to active items, oldest first. Username links
+filter active suggestions by that user. `/admin/changes/conflicted` holds Disc ID
+conflicts; mixed bundles appear in both queues. Detail navigation preserves the
+user, status and queue filters. Use **Ctrl+Left/Right** for previous/next and
+**Ctrl+Enter** to approve all pending changes. Shortcuts are disabled in editable
+fields, open dialogs and while processing. Successful approval advances to the
+next active suggestion, or returns to the filtered list; unresolved conflicts
+remain on the detail page.
+
 ### Six Labors license
 
 Release builds require a valid Six Labors license. For local builds, set the

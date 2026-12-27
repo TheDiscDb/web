@@ -1,0 +1,15 @@
+<div @ref="container" class="d-flex gap-2 align-items-center mb-3" aria-label="Review navigation">
+    <button type="button" class="btn btn-outline-primary" disabled="@(Busy || !HasPrevious)"
+            data-review-action="previous" @onclick="Previous" title="Previous active suggestion (Ctrl+Left)">Previous</button>
+    <button type="button" class="btn btn-outline-primary" disabled="@(Busy || !HasNext)"
+            data-review-action="next" @onclick="Next" title="Next active suggestion (Ctrl+Right)">Next</button>
+    @if (CanApprove)
+    {
+        <button type="button" class="btn btn-success" disabled="@Busy" data-review-action="approve"
+                @onclick="Approve" title="Approve all pending changes (Ctrl+Enter)">Approve All Pending</button>
+    }
+</div>
+@if (shortcutError != null)
+{
+    <p role="alert" class="text-warning">@shortcutError</p>
+}

@@ -30,7 +30,13 @@
     <PropertyColumn Property="@(c => c.Title)" Sortable="true" />
     <PropertyColumn Property="@(c => c.Created)" Sortable="true" Format="MM/dd/yyyy" />
     <TemplateColumn Title="User">
-        <a href="/admin/user/@context.UserId">@HttpUtility.UrlEncode(context.UserId.Split('-')[^1])</a>
+        <a href="/admin/user/@context.UserId">@UserName(context.UserId)</a>
+    </TemplateColumn>
+    <TemplateColumn Title="Review age" SortBy="@reviewAgeSort">
+        <SubmissionAge Timestamp="@ReviewMetadata(context.Id).SubmittedAt" />
+    </TemplateColumn>
+    <TemplateColumn Title="Messages">
+        <UnreadMessageIndicator HasUnreadMessages="@ReviewMetadata(context.Id).HasUnreadMessages" HistoryUrl="@($"/admin/contribution/{context.Id}/history")" />
     </TemplateColumn>
     <PropertyColumn Property="@(c => c.Status)" Sortable="true" />
     <PropertyColumn Property="@(c => c.Discs.Count)" Title="Discs" Sortable="true" />
@@ -45,7 +51,7 @@
     <PropertyColumn Property="@(b => b.Slug)" Sortable="true" />
     <PropertyColumn Property="@(b => b.Created)" Sortable="true" Format="MM/dd/yyyy" />
     <TemplateColumn Title="User">
-        <a href="/admin/user/@context.UserId">@HttpUtility.UrlEncode(context.UserId.Split('-')[^1])</a>
+        <a href="/admin/user/@context.UserId">@UserName(context.UserId)</a>
     </TemplateColumn>
     <PropertyColumn Property="@(b => b.Status)" Sortable="true" />
     <PropertyColumn Property="@(b => b.Members.Count)" Title="Discs" Sortable="true" />

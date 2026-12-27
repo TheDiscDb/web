@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.EntityFrameworkCore;
 using TheDiscDb.Services.Server;
+using TheDiscDb.Services;
+using TheDiscDb.Services.Admin;
 using TheDiscDb.Web.Data;
 
 namespace TheDiscDb.Components.Pages.Admin;
@@ -17,6 +19,15 @@ public partial class Index : ComponentBase
 
     [Inject]
     private NavigationManager Navigation { get; set; } = null!;
+
+    [Inject] private AdminUserNames UserNames { get; set; } = null!;
+    [Inject] private IPrincipalProvider PrincipalProvider { get; set; } = null!;
+    private IReadOnlyDictionary<string, string> names = new Dictionary<string, string>();
+    private IReadOnlyDictionary<int, ContributionReviewMetadata> metadata = new Dictionary<int, ContributionReviewMetadata>();
+    private string UserName(string id) => names.GetValueOrDefault(id, "Unknown user");
+    private ContributionReviewMetadata ReviewMetadata(int id) => metadata.GetValueOrDefault(id, new(null, false));
+    private Microsoft.AspNetCore.Components.QuickGrid.GridSort<UserContribution> reviewAgeSort =>
+        Microsoft.AspNetCore.Components.QuickGrid.GridSort<UserContribution>.ByAscending(item => ReviewMetadata(item.Id).SubmittedAt);
 
     // Persisted in the query string so the chosen status survives navigation away and back.
     [SupplyParameterFromQuery(Name = "status")]
@@ -65,6 +76,9 @@ public partial class Index : ComponentBase
             .OrderBy(b => b.Created)
             .ToListAsync();
         PendingBoxsets = boxsets.AsQueryable();
+        names = await UserNames.ResolveAsync(contributions.Select(item => item.UserId).Concat(boxsets.Select(item => item.UserId)));
+        metadata = await ContributionReviewMetadata.LoadAsync(contribDb, contributions.Select(item => item.Id),
+            PrincipalProvider.Principal ?? new System.Security.Claims.ClaimsPrincipal());
     }
 
     private void OnStatusChanged(UserContributionStatus value)

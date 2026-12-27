@@ -17,13 +17,16 @@
 
             foreach (char c in value)
             {
-                if (char.IsLetterOrDigit(c) || c == Dash)
+                if (c == Dash || char.IsWhiteSpace(c))
+                {
+                    if (s.Length > 0 && s[^1] != Dash)
+                    {
+                        s.Append(Dash);
+                    }
+                }
+                else if (char.IsLetterOrDigit(c))
                 {
                     s.Append(char.ToLower(c));
-                }
-                else if (char.IsWhiteSpace(c))
-                {
-                    s.Append(Dash);
                 }
                 else if (c == '&')
                 {
@@ -31,7 +34,7 @@
                 }
             }
 
-            return s.ToString();
+            return s.ToString().TrimEnd(Dash);
         }
     }
 }

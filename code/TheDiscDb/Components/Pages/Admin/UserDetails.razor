@@ -8,6 +8,12 @@
 {
     <h1>@this.User.UserName</h1>
     <h3>@this.User.Email</h3>
+    <dl>
+        <dt>Contribution category</dt>
+        <dd>@this.User.ContributionRank</dd>
+        <dt>Total contributions</dt>
+        <dd>@(Contributions?.Count() ?? 0)</dd>
+    </dl>
 
     <h2>Contributions</h2>
     <QuickGrid Items="Contributions" Class="striped-grid">
@@ -18,6 +24,5 @@
         <PropertyColumn Property="@(c => c.Created)" Sortable="true" Format="MM/dd/yyyy" />
         <PropertyColumn Property="@(c => c.Status)" Sortable="true" />
         <PropertyColumn Property="@(c => c.Discs.Count)" Title="Discs" Sortable="true" />
-        <PropertyColumn Property="@(c => !string.IsNullOrEmpty(c.FrontImageUrl))" Title="Cover Image" Sortable="true" />
     </QuickGrid>
 }

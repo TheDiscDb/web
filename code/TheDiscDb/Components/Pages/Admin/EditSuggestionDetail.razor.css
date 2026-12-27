@@ -1,3 +1,10 @@
 .rejection-reason {
     max-width: 300px;
 }
+.review-cover {
+    width: 156px;
+    height: auto;
+    max-height: 240px;
+    object-fit: contain;
+    margin-bottom: 1rem;
+}

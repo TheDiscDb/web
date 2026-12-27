@@ -87,14 +87,23 @@ else if (this.Contribution != null)
             </div>
             <div class="mb-3">
                 <label>Release Title<span class="required">*</span></label>
-                <InputText class="form-control" @bind-Value="request.ReleaseTitle" />
+                <InputText class="form-control" @bind-Value="request.ReleaseTitle" @oninput="ReleaseTitleChanged" />
                 <ValidationMessage For="@(() => request.ReleaseTitle)" />
             </div>
             <div class="mb-3">
                 <label>Release Slug<span class="required">*</span></label>
-                <InputText class="form-control" @bind-Value="request.ReleaseSlug" />
+                <InputText class="form-control" @bind-Value="request.ReleaseSlug" readonly="@autoSlug" />
                 <ValidationMessage For="@(() => request.ReleaseSlug)" />
             </div>
+            <div class="form-check mb-3">
+                <InputCheckbox id="release-auto-slug" class="form-check-input" @bind-Value="AutoSlug" />
+                <label for="release-auto-slug" class="form-check-label">Automatically generate slug from title</label>
+            </div>
+            @if (NamingSuggestion is { } suggestion)
+            {
+                <ContributionNamingSuggestion EntityName="release" NameLabel="Release title"
+                    SuggestedName="@suggestion.SuggestedName" SuggestedSlug="@suggestion.SuggestedSlug" OnApply="ApplyNamingSuggestion" />
+            }
             <div class="mb-3">
                 <label>Locale</label>
                 <InputText class="form-control" @bind-Value="request.Locale" />

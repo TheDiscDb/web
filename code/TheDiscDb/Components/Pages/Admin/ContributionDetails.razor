@@ -26,8 +26,7 @@
     }
     <span class="mx-2">|</span>
     <a href="/admin/contribution/@this.ContributionId/history">View History</a>
-    if (!string.IsNullOrEmpty(Contribution.FrontImageUrl) || Contribution.PartialAction != PartialStateAction.Keep)
-    {
+    <UnreadMessageIndicator HasUnreadMessages="@reviewMetadata.HasUnreadMessages" HistoryUrl="@($"/admin/contribution/{ContributionId}/history")" />
         <section class="info-grid single-column">
             <article class="info-card release-summary-card">
                 <div class="release-summary">
@@ -44,6 +43,8 @@
                     <dl>
                         <dt>Release title</dt>
                         <dd>@Contribution.ReleaseTitle</dd>
+                        <dt>Submitted for review</dt>
+                        <dd><SubmissionAge Timestamp="@reviewMetadata.SubmittedAt" /></dd>
 
                         <dt>Release date</dt>
                         <dd>@string.Format("{0:yyyy-MM-dd}", Contribution.ReleaseDate)</dd>
@@ -92,7 +93,6 @@
                 </div>
             </article>
         </section>
-    }
 
     <section class="info-card discs-card">
         @if (discList is { Count: > 0 })
@@ -102,6 +102,8 @@
                     <tr>
                         <th>Name</th>
                         <th>Format</th>
+                        <th>Slug</th>
+                        <th>Identified items</th>
                         <th>Partial</th>
                         <th class="drag-col"></th>
                     </tr>
@@ -125,6 +127,8 @@
                                 }
                             </td>
                             <td>@disc.Format</td>
+                            <td>@disc.Slug</td>
+                            <td>@disc.Items.Count(item => !string.IsNullOrWhiteSpace(item.Type))</td>
                             <td>
                                 <PartialDraftSummary IsDisc="true" Action="@disc.PartialAction" Reason="@disc.PartialReason"
                                                      Note="@disc.PartialNote" DetailsOnly="true" />
@@ -144,17 +148,6 @@
             <span>Copy</span>
         </button>
     </section>
-
-    @if (this.Contribution.Status != UserContributionStatus.Imported)
-    {
-        <section>
-            <SfButton OnClick="MarkAsImported"
-                      IconCss="e-icons e-circle-check"
-                      CssClass="e-success">
-                Mark as Imported
-            </SfButton>
-        </section>
-    }
 
     @if (this.Contribution.Status != UserContributionStatus.Approved && this.Contribution.Status != UserContributionStatus.Imported)
     {

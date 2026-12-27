@@ -1,0 +1,8 @@
+@if (Timestamp is { } timestamp)
+{
+    <time datetime="@timestamp.ToString("O")" title="@timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz")">@FormatAge(timestamp, DateTimeOffset.UtcNow)</time>
+}
+else
+{
+    <span title="No submission-for-review history is available">Unknown</span>
+}

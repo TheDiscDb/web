@@ -5,11 +5,19 @@
 
 @rendermode InteractiveServer
 
-<PageTitle>Admin - Edit Suggestions</PageTitle>
+<PageTitle>Admin - @(IsConflictQueue ? "Disc ID Conflicts" : "Edit Suggestions")</PageTitle>
 
-<TheDiscDb.Client.Controls.Breadcrumb Items="[GetRootAdminLink()]" PrimaryText="Edit Suggestions" />
+<TheDiscDb.Client.Controls.Breadcrumb Items="[GetRootAdminLink()]" PrimaryText="@(IsConflictQueue ? "Disc ID Conflicts" : "Edit Suggestions")" />
 
-<h1>Edit Suggestions</h1>
+<h1>@(IsConflictQueue ? "Disc ID Conflicts" : "Edit Suggestions")</h1>
+<div class="mb-3 d-flex gap-3">
+    <a href="@(new TheDiscDb.Services.Admin.AdminReviewFilter(UserId).ListUrl)">Edit suggestions</a>
+    <a href="@(new TheDiscDb.Services.Admin.AdminReviewFilter(UserId, null, true).ListUrl)">Disc ID conflicts</a>
+</div>
+@if (!string.IsNullOrEmpty(UserId))
+{
+    <p>Suggestions by <strong>@UserName(UserId)</strong> <a href="@(new TheDiscDb.Services.Admin.AdminReviewFilter(null, selectedStatus, IsConflictQueue).ListUrl)">Clear user filter</a></p>
+}
 
 @if (!string.IsNullOrEmpty(actionError))
 {
@@ -41,17 +49,17 @@
     <legend class="visually-hidden">Edit suggestion review</legend>
     <div class="d-flex gap-3 align-items-center mb-3">
         <label class="fw-bold">Status:</label>
-        <SfDropDownList TValue="EditSuggestionStatus"
-                        TItem="EditSuggestionStatus"
-                        DataSource="statusList"
-                        Value="selectedStatus"
-                        ValueChanged="OnStatusChanged"
-                        ValueExpression="@(() => selectedStatus)"
-                        Enabled="@(!ControlsDisabled)"
-                        Placeholder="Select status" />
+        <select class="form-select w-auto" value="@selectedStatus?.ToString()" disabled="@ControlsDisabled"
+                @onchange="@(args => OnStatusChanged(Enum.TryParse<EditSuggestionStatus>(args.Value?.ToString(), out var status) ? status : null))">
+            <option value="">All active</option>
+            @foreach (var status in Enum.GetValues<EditSuggestionStatus>())
+            {
+                <option value="@status">@status</option>
+            }
+        </select>
     </div>
 
-    @if (selectedStatus.IsReviewable())
+    @if (ReviewableList)
     {
         <div class="d-flex gap-2 align-items-center mb-3">
             <span aria-live="polite">@selection.Selected.Count selected</span>
@@ -75,7 +83,7 @@
     {
         <QuickGrid TGridItem="EditSuggestion" @ref="grid" ItemsProvider="LoadRows" ItemKey="@(s => s.Id)"
                    RowClass="GetRowClass" Class="striped-grid">
-            @if (selectedStatus.IsReviewable())
+            @if (ReviewableList)
             {
                 <TemplateColumn Title="Select">
                     <input type="checkbox" class="form-check-input"
@@ -86,8 +94,8 @@
                            @onclick="RecordModifiers" />
                 </TemplateColumn>
             }
-            <TemplateColumn Title="ID">
-                <a href="/admin/changes/@context.Id">@context.Id</a>
+            <TemplateColumn Title="Review">
+                <a href="@Filter.DetailUrl(context.Id)">Review</a>
             </TemplateColumn>
             <PropertyColumn Property="@(s => s.TargetEntityType)" Title="Entity" />
             <PropertyColumn Property="@(s => s.TargetEntityKey)" Title="Target" />
@@ -95,8 +103,15 @@
             <TemplateColumn Title="Changes">
                 @context.Changes.Count
             </TemplateColumn>
-            <PropertyColumn Property="@(s => s.Source)" Title="Source" />
-            <PropertyColumn Property="@(s => s.Created)" Title="Submitted" Format="g" Sortable="true" />
+            <TemplateColumn Title="User">
+                <a href="@UserFilterUrl(context.UserId)">@UserName(context.UserId)</a>
+            </TemplateColumn>
+            <TemplateColumn Title="Age" SortBy="@(GridSort<EditSuggestion>.ByAscending(s => s.Created))">
+                <SubmissionAge Timestamp="@context.Created" />
+            </TemplateColumn>
+            <TemplateColumn Title="Preview">
+                <ChangePreview Suggestion="@context" />
+            </TemplateColumn>
             <TemplateColumn Title="Status">
                 <span class="badge @GetStatusBadge(context.Status)">@context.Status</span>
             </TemplateColumn>

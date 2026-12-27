@@ -61,6 +61,8 @@ builder.Services.AddCors(options =>
         .WithMethods("GET", "POST", "OPTIONS"));
 });
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<TheDiscDb.Services.Admin.AdminUserNames>();
+builder.Services.AddScoped<TheDiscDb.Services.Admin.AdminReviewQueue>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

@@ -31,7 +31,7 @@ public partial class JsonDiff
         diffLines = ComputeDiff(OriginalJson, ProposedJson, ExcludeKeys, PreserveOnEmptyKeys);
     }
 
-    private static List<DiffLine> ComputeDiff(
+    public static List<DiffLine> ComputeDiff(
         string? originalJson,
         string? proposedJson,
         IReadOnlyCollection<string>? excludeKeys,
@@ -141,5 +141,5 @@ public partial class JsonDiff
         }
     }
 
-    private sealed record DiffLine(string Prefix, string Key, string Value, string CssClass);
+    public sealed record DiffLine(string Prefix, string Key, string Value, string CssClass);
 }

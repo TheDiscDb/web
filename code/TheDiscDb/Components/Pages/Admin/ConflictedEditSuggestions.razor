@@ -1,0 +1,5 @@
+@page "/admin/changes/conflicted"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = DefaultRoles.Administrator)]
+
+<EditSuggestions IsConflictQueue="true" />
