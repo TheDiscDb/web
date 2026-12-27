@@ -30,9 +30,6 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
     private IContributionHistoryService HistoryService { get; set; } = null!;
 
     [Inject]
-    private IContributionNotificationService NotificationService { get; set; } = null!;
-
-    [Inject]
     private IMessageService MessageService { get; set; } = null!;
 
     [Inject]
@@ -56,6 +53,7 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
     private UserContribution? Contribution { get; set; }
     private List<UserContributionDisc>? discList;
     private TheDiscDbUser? User { get; set; }
+    private ContributionReviewMetadata reviewMetadata = new(null, false);
 
     private UserContributionDisc? draggedDisc;
     private UserContributionDisc? dragOverDisc;
@@ -77,6 +75,9 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
 
             if (this.Contribution != null)
             {
+                var metadata = await ContributionReviewMetadata.LoadAsync(database, [this.Contribution.Id],
+                    PrincipalProvider.Principal ?? new System.Security.Claims.ClaimsPrincipal());
+                reviewMetadata = metadata[this.Contribution.Id];
                 this.discList = this.Contribution.Discs
                     .OrderBy(d => d.Index ?? int.MaxValue)
                     .ThenBy(d => d.Id)
@@ -164,26 +165,6 @@ public partial class ContributionDetails : ComponentBase, IAsyncDisposable
             await Clipboard.WriteTextAsync(PowershellCommand);
         }
     }
-    private async Task MarkAsImported(Microsoft.AspNetCore.Components.Web.MouseEventArgs args)
-    {
-        if (this.Contribution != null)
-        {
-            var oldStatus = this.Contribution.Status;
-            this.Contribution.Status = UserContributionStatus.Imported;
-            await this.database.SaveChangesAsync();
-            await HistoryService.RecordStatusChangedAsync(this.Contribution.Id, this.Contribution.UserId, oldStatus, UserContributionStatus.Imported);
-
-            try
-            {
-                await NotificationService.NotifyContributionImportedAsync(this.Contribution, this.User?.Email, this.ComponentCt);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Failed to send imported notification for contribution {Id}", this.Contribution.Id);
-            }
-        }
-    }
-
     // Status change dialog state
     private bool showStatusMessageDialog;
     private string statusMessage = string.Empty;

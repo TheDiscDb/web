@@ -34,14 +34,23 @@
             </div>
             <div class="mb-3">
                 <label>Disc Title</label>
-                <InputText class="form-control" @bind-Value="Disc.Name" />
+                <InputText class="form-control" @bind-Value="Disc.Name" @oninput="DiscTitleChanged" />
                 <ValidationMessage For="@(() => Disc.Name)" />
             </div>
             <div class="mb-3">
                 <label>Disc Slug</label>
-                <InputText class="form-control" @bind-Value="Disc.Slug" />
+                <InputText class="form-control" @bind-Value="Disc.Slug" readonly="@autoSlug" />
                 <ValidationMessage For="@(() => Disc.Slug)" />
             </div>
+            <div class="form-check mb-3">
+                <InputCheckbox id="disc-auto-slug" class="form-check-input" @bind-Value="AutoSlug" />
+                <label for="disc-auto-slug" class="form-check-label">Automatically generate slug from title</label>
+            </div>
+            @if (NamingSuggestion is { } suggestion)
+            {
+                <TheDiscDb.Client.Controls.ContributionNamingSuggestion EntityName="disc" NameLabel="Disc title"
+                    SuggestedName="@suggestion.SuggestedName" SuggestedSlug="@suggestion.SuggestedSlug" OnApply="ApplyNamingSuggestion" />
+            }
 
             @if (string.IsNullOrEmpty(Disc.ExistingDiscPath))
             {
@@ -71,6 +80,9 @@
             <PropertyColumn Property="@(c => c.SegmentCount)" Sortable="true" />
             <PropertyColumn Property="@(c => Truncate(c.SegmentMap, 10))" Sortable="true" Title="Segment Map" />
             <PropertyColumn Property="@(c => c.Description)" Sortable="true" />
+            <PropertyColumn Property="@(c => c.Chapters.Count(chapter => !string.IsNullOrWhiteSpace(chapter.Title)))" Title="Named chapters" Sortable="true" />
+            <PropertyColumn Property="@(c => c.AudioTracks.Count(track => !string.IsNullOrWhiteSpace(track.Title)))" Title="Named audio tracks" Sortable="true" />
+            <PropertyColumn Property="@(c => c.SubtitleTracks.Count(track => !string.IsNullOrWhiteSpace(track.Title)))" Title="Named subtitle tracks" Sortable="true" />
             <PropertyColumn Property="@(c => c.Season)" Sortable="true" />
             <PropertyColumn Property="@(c => c.Episode)" Sortable="true" />
         </QuickGrid>

@@ -1,0 +1,7 @@
+.change-preview {
+    max-width: 28rem;
+    overflow-wrap: anywhere;
+}
+.diff-removed { color: #b02a37; }
+.diff-added { color: #146c43; }
+code { color: inherit; }

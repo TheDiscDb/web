@@ -1,0 +1,24 @@
+@if (unavailable)
+{
+    <span class="text-warning">Preview unavailable; open details</span>
+}
+else if (fields.Count == 0)
+{
+    <span class="text-muted">No field changes</span>
+}
+else
+{
+    <div class="change-preview">
+        @foreach (var field in fields.Take(2))
+        {
+            @foreach (var line in field)
+            {
+                <div class="@line.CssClass" title="@($"{line.Key}: {line.Value}")"><code>@line.Prefix @line.Key: @Truncate(line.Value)</code></div>
+            }
+        }
+        @if (fields.Count > 2)
+        {
+            <small class="text-muted">+@(fields.Count - 2) more fields</small>
+        }
+    </div>
+}

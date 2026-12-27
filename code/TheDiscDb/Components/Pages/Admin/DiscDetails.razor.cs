@@ -19,6 +19,9 @@ public partial class DiscDetails : ComponentBase, IAsyncDisposable
     [Inject]
     private UserManager<TheDiscDbUser> UserManager { get; set; } = null!;
 
+    [Inject]
+    private NavigationManager Navigation { get; set; } = null!;
+
     [Parameter]
     public string? ContributionId { get; set; }
 
@@ -32,6 +35,34 @@ public partial class DiscDetails : ComponentBase, IAsyncDisposable
     private TheDiscDbUser? User { get; set; }
     private PartialDraftInput partialInput = new();
     private string? saveError;
+    private bool autoSlug = true;
+    private bool AutoSlug
+    {
+        get => autoSlug;
+        set
+        {
+            autoSlug = value;
+            if (value && Disc != null) Disc.Slug = Disc.Name.Slugify();
+        }
+    }
+    private ContributionNamingSuggestion? NamingSuggestion => ContributionInputGuard.GetNamingSuggestion(
+        Contribution?.Title, Disc?.Name, Disc?.Slug, title => title.Slugify());
+
+    private void DiscTitleChanged(ChangeEventArgs args)
+    {
+        if (Disc == null) return;
+        Disc.Name = args.Value?.ToString() ?? "";
+        if (autoSlug) Disc.Slug = Disc.Name.Slugify();
+    }
+
+    private void ApplyNamingSuggestion()
+    {
+        if (Disc != null && NamingSuggestion is { CanApply: true } suggestion)
+        {
+            Disc.Name = suggestion.SuggestedName!;
+            Disc.Slug = suggestion.SuggestedSlug!;
+        }
+    }
 
     readonly string[] formats = [.. DiscFormatConstants.ContributionFormats];
 
@@ -42,8 +73,13 @@ public partial class DiscDetails : ComponentBase, IAsyncDisposable
             this.database = await DbFactory.CreateDbContextAsync();
 
             this.Contribution = await database.UserContributions
+                .AsSplitQuery()
                 .Include(c => c.Discs)
-                .ThenInclude(d => d.Items)
+                    .ThenInclude(d => d.Items).ThenInclude(item => item.Chapters)
+                .Include(c => c.Discs)
+                    .ThenInclude(d => d.Items).ThenInclude(item => item.AudioTracks)
+                .Include(c => c.Discs)
+                    .ThenInclude(d => d.Items).ThenInclude(item => item.SubtitleTracks)
                 .FirstOrDefaultAsync(uc => uc.Id.ToString() == ContributionId);
 
             if (this.Contribution != null && !string.IsNullOrEmpty(this.DiscId))
@@ -95,6 +131,7 @@ public partial class DiscDetails : ComponentBase, IAsyncDisposable
                 }
             }
             await this.database.SaveChangesAsync();
+            Navigation.NavigateTo($"/admin/contribution/{ContributionId}");
         }
     }
 

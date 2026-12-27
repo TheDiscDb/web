@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TheDiscDb.Client;
+using TheDiscDb.Client.Pages.Contribute;
 using TheDiscDb.Components.Pages.Contribute;
 using TheDiscDb.Data.Import;
 using TheDiscDb.InputModels;
@@ -32,6 +33,8 @@ public partial class ContributionEdit : ComponentBase, IAsyncDisposable
 
     [Inject]
     private IServiceProvider ServiceProvider { get; set; } = null!;
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+    [Inject] private ILogger<ContributionEdit> Logger { get; set; } = null!;
 
     [Parameter]
     public string? ContributionId { get; set; }
@@ -50,6 +53,33 @@ public partial class ContributionEdit : ComponentBase, IAsyncDisposable
     private bool imageMessageIsError;
     private long imageVersion;
     private string? saveError;
+    private bool autoSlug = true;
+    private bool AutoSlug
+    {
+        get => autoSlug;
+        set
+        {
+            autoSlug = value;
+            if (value) request.ReleaseSlug = request.ReleaseTitle.Slugify();
+        }
+    }
+    private ContributionNamingSuggestion? NamingSuggestion => ContributionInputGuard.GetNamingSuggestion(
+        Contribution?.Title, request.ReleaseTitle, request.ReleaseSlug, title => title.Slugify());
+
+    private void ReleaseTitleChanged(ChangeEventArgs args)
+    {
+        request.ReleaseTitle = args.Value?.ToString() ?? "";
+        if (autoSlug) request.ReleaseSlug = request.ReleaseTitle.Slugify();
+    }
+
+    private void ApplyNamingSuggestion()
+    {
+        if (NamingSuggestion is { CanApply: true } suggestion)
+        {
+            request.ReleaseTitle = suggestion.SuggestedName!;
+            request.ReleaseSlug = suggestion.SuggestedSlug!;
+        }
+    }
     private PartialDraftInput partialInput = new();
     private bool CanEditReleasePartial => Contribution is
         { IsExistingRelease: false, BoxsetId: null } &&
@@ -126,11 +156,19 @@ public partial class ContributionEdit : ComponentBase, IAsyncDisposable
             this.Contribution.ReleaseTitle = request.ReleaseTitle;
             this.Contribution.Upc = request.Upc;
             this.Contribution.Status = request.Status;
-            await database.SaveChangesAsync();
-
-            if (oldStatus != request.Status)
+            try
             {
-                await HistoryService.RecordStatusChangedAsync(this.Contribution.Id, this.Contribution.UserId, oldStatus, request.Status);
+                await database.SaveChangesAsync();
+                if (oldStatus != request.Status)
+                {
+                    await HistoryService.RecordStatusChangedAsync(this.Contribution.Id, this.Contribution.UserId, oldStatus, request.Status);
+                }
+                Navigation.NavigateTo($"/admin/contribution/{Contribution.Id}");
+            }
+            catch (Exception exception)
+            {
+                Logger.LogError(exception, "Failed to save contribution {ContributionId}", Contribution.Id);
+                saveError = "Changes could not be fully saved. Reload the contribution before retrying.";
             }
         }
     }

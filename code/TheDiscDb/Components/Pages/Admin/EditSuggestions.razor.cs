@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.JSInterop;
 using TheDiscDb.Services.EditSuggestions;
+using TheDiscDb.Services.Admin;
 using TheDiscDb.Web.Data;
 
 namespace TheDiscDb.Components.Pages.Admin;
@@ -34,15 +35,24 @@ public partial class EditSuggestions : ComponentBase, IAsyncDisposable
 
     [Inject]
     private IJSRuntime JS { get; set; } = null!;
+    [Inject] private AdminUserNames UserNames { get; set; } = null!;
+    [Inject] private AdminReviewQueue ReviewQueue { get; set; } = null!;
+    [SupplyParameterFromQuery(Name = "userId")] public string? UserId { get; set; }
+    [Parameter] public bool IsConflictQueue { get; set; }
+    private AdminReviewFilter Filter => new(UserId, selectedStatus, IsConflictQueue);
+    private AdminReviewFilter? loadedFilter;
+    private IReadOnlyDictionary<string, string> names = new Dictionary<string, string>();
+    private string UserName(string id) => names.GetValueOrDefault(id, "Unknown user");
+    private string UserFilterUrl(string id) => new AdminReviewFilter(id, null, IsConflictQueue).ListUrl;
 
     // Persisted in the query string so the chosen status survives navigation away and back.
     [SupplyParameterFromQuery(Name = "status")]
     public string? StatusQuery { get; set; }
 
     private List<EditSuggestion>? suggestions;
-    private readonly EditSuggestionStatus[] statusList = Enum.GetValues<EditSuggestionStatus>();
-    private EditSuggestionStatus selectedStatus = EditSuggestionStatus.Pending;
-    private EditSuggestionStatus? loadedStatus;
+    private readonly EditSuggestionStatus?[] statusList = [null, .. Enum.GetValues<EditSuggestionStatus>().Select(status => (EditSuggestionStatus?)status)];
+    private EditSuggestionStatus? selectedStatus;
+    private bool ReviewableList => selectedStatus == null || selectedStatus.Value.IsReviewable();
     private QuickGrid<EditSuggestion>? grid;
     private ElementReference selectionContainer;
     private IJSObjectReference? selectionModule;
@@ -68,18 +78,18 @@ public partial class EditSuggestions : ComponentBase, IAsyncDisposable
     {
         selectedStatus = Enum.TryParse<EditSuggestionStatus>(this.StatusQuery, ignoreCase: true, out var parsed)
             ? parsed
-            : EditSuggestionStatus.Pending;
+            : null;
 
         // Only hit the database when the effective status actually changed (query navigation or
         // first load), not on every re-render.
-        if (this.loadedStatus != selectedStatus)
+        if (this.loadedFilter != Filter)
         {
-            this.loadedStatus = selectedStatus;
+            this.loadedFilter = Filter;
             await RefreshList();
         }
     }
 
-    private void OnStatusChanged(EditSuggestionStatus newStatus)
+    private void OnStatusChanged(EditSuggestionStatus? newStatus)
     {
         if (ControlsDisabled)
         {
@@ -88,20 +98,14 @@ public partial class EditSuggestions : ComponentBase, IAsyncDisposable
 
         // Update the URL; OnParametersSetAsync re-reads the query and refreshes the list.
         this.Navigation.NavigateTo(
-            this.Navigation.GetUriWithQueryParameter("status", newStatus.ToString()));
+            this.Navigation.GetUriWithQueryParameter("status", newStatus?.ToString()));
     }
 
     private async Task RefreshList()
     {
         selection.Clear();
-        await using var db = await DbFactory.CreateDbContextAsync();
-        suggestions = await db.EditSuggestions
-            .AsNoTracking()
-            .Include(s => s.Changes)
-            .Where(s => s.Status == selectedStatus)
-            .OrderByDescending(s => s.Created)
-            .ThenBy(s => s.Id)
-            .ToListAsync();
+        suggestions = await ReviewQueue.LoadAsync(Filter);
+        names = await UserNames.ResolveAsync(suggestions.Select(suggestion => suggestion.UserId).Append(UserId));
         refreshFailed = false;
         if (suggestions.Count == 0)
         {
@@ -148,7 +152,7 @@ public partial class EditSuggestions : ComponentBase, IAsyncDisposable
     [JSInvokable]
     public Task SelectSuggestionRow(int id, bool additive, bool shift) => InvokeAsync(() =>
     {
-        if (!ControlsDisabled && selectedStatus.IsReviewable())
+        if (!ControlsDisabled && ReviewableList)
         {
             selection.SelectRow(id, additive, shift);
             StateHasChanged();

@@ -19,6 +19,44 @@ public class AdminPartialContributionTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
+    public async Task AdminNaming_PreservesStoredSlugThenSupportsAutomaticManualAndSuggestedNames(bool release)
+    {
+        await using var services = CreateServices();
+        var id = await SeedAsync(services);
+        await using (var db = await services.GetRequiredService<IDbContextFactory<SqlServerDataContext>>().CreateDbContextAsync())
+        {
+            var contribution = await db.UserContributions.Include(item => item.Discs).SingleAsync();
+            contribution.ReleaseSlug = "stored-custom";
+            contribution.Discs.Single().Slug = "stored-custom";
+            await db.SaveChangesAsync();
+        }
+        await using var renderer = CreateRenderer(services);
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var page = await RenderAsync(renderer, id, release);
+            string Slug() => release ? Field<EditContributionRequest>(page, "request").ReleaseSlug :
+                ((UserContributionDisc)page.GetType().GetProperty("Disc", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page)!).Slug!;
+            await Assert.That(Slug()).IsEqualTo("stored-custom");
+            var titleMethod = page.GetType().GetMethod(release ? "ReleaseTitleChanged" : "DiscTitleChanged",
+                BindingFlags.Instance | BindingFlags.NonPublic)!;
+            titleMethod.Invoke(page, [new ChangeEventArgs { Value = "Example -- Blu-ray" }]);
+            await Assert.That(Slug()).IsEqualTo("example-blu-ray");
+            var auto = page.GetType().GetProperty("AutoSlug", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            auto.SetValue(page, false);
+            titleMethod.Invoke(page, [new ChangeEventArgs { Value = "Example Collector Edition" }]);
+            await Assert.That(Slug()).IsEqualTo("example-blu-ray");
+            auto.SetValue(page, true);
+            await Assert.That(Slug()).IsEqualTo("example-collector-edition");
+            page.GetType().GetMethod("ApplyNamingSuggestion", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, null);
+            await Assert.That(Slug()).IsEqualTo("collector-edition");
+            await SaveAsync(page, release);
+            await Assert.That(services.GetRequiredService<NavigationManager>().Uri).EndsWith($"/admin/contribution/{id}");
+        });
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
     public async Task AdminEdit_SavesAndRemovesPartialDeclaration_WithRememberedReason(bool release)
     {
         await using var services = CreateServices();
@@ -138,6 +176,7 @@ public class AdminPartialContributionTests
             services.AddIdentityCore<TheDiscDbUser>().AddEntityFrameworkStores<SqlServerDataContext>();
             services.AddSingleton(new IdEncoder(new SqidsEncoder<int>()));
             services.AddScoped<IContributionHistoryService, ContributionHistoryService>();
+            services.AddSingleton<NavigationManager, AdminTestNavigation>();
         });
 
     private static TrackNamingPageTests.TestHtmlRenderer CreateRenderer(ServiceProvider services) =>
@@ -191,4 +230,10 @@ public class AdminPartialContributionTests
     private static Task SaveAsync(ComponentBase page, bool release) =>
         (Task)page.GetType().GetMethod("HandleValidSubmit", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(page, release ? [new EditContext(new object())] : null)!;
+
+    private sealed class AdminTestNavigation : NavigationManager
+    {
+        public AdminTestNavigation() => Initialize("https://localhost/", "https://localhost/");
+        protected override void NavigateToCore(string uri, NavigationOptions options) => Uri = ToAbsoluteUri(uri).ToString();
+    }
 }

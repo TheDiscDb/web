@@ -15,6 +15,17 @@
 else
 {
     <h1>Edit Suggestion #@suggestion.Id</h1>
+    <ReviewNavigation Busy="@ControlsBusy" HasPrevious="@(neighbors.PreviousId != null)" HasNext="@(neighbors.NextId != null)"
+        CanApprove="@(CanReview && suggestion.Changes.Any(change => change.Status == EditSuggestionChangeStatus.Pending))"
+        Previous="@(() => NavigateNeighbor(false))" Next="@(() => NavigateNeighbor(true))" Approve="ApproveAll" />
+    @if (frontImageUrl != null)
+    {
+        <a href="@frontImageUrl" target="_blank"><img class="review-cover" src="@frontImageUrl" alt="Front cover of the release being edited" /></a>
+    }
+    else
+    {
+        <p class="text-muted">Front cover unavailable.</p>
+    }
 
     @if (!string.IsNullOrEmpty(actionMessage))
     {
@@ -36,7 +47,7 @@ else
             <dd class="col-sm-9">@(suggestion.Summary ?? "(none)")</dd>
 
             <dt class="col-sm-3">Submitted</dt>
-            <dd class="col-sm-9">@suggestion.Created.ToString("g") by <code>@suggestion.UserId</code></dd>
+            <dd class="col-sm-9"><SubmissionAge Timestamp="@suggestion.Created" /> by <a href="@newUserFilterUrl">@UserName(suggestion.UserId)</a></dd>
 
             <dt class="col-sm-3">Source</dt>
             <dd class="col-sm-9">@suggestion.Source</dd>
@@ -44,7 +55,7 @@ else
             @if (suggestion.ReviewedAt.HasValue)
             {
                 <dt class="col-sm-3">Reviewed</dt>
-                <dd class="col-sm-9">@suggestion.ReviewedAt.Value.ToString("g") by <code>@suggestion.ReviewedByUserId</code></dd>
+                <dd class="col-sm-9">@suggestion.ReviewedAt.Value.ToString("g") by @UserName(suggestion.ReviewedByUserId)</dd>
             }
         </dl>
     </section>
@@ -54,13 +65,6 @@ else
         <div class="alert alert-secondary">
             This suggestion is <strong>@suggestion.Status</strong> and standard review is complete.
             Administrators can still reject an approved change below to correct its status.
-        </div>
-    }
-
-    @if (CanReview && suggestion.Changes.Any(c => c.Status == EditSuggestionChangeStatus.Pending))
-    {
-        <div class="mb-3">
-            <button class="btn btn-success" @onclick="ApproveAll" disabled="@isProcessing">Approve All Pending</button>
         </div>
     }
 
@@ -80,7 +84,7 @@ else
                            placeholder="Reason for rejection (required)"
                            @bind="suggestionRejectionReason" />
                     <button class="btn btn-sm btn-danger"
-                            disabled="@(isProcessing || string.IsNullOrWhiteSpace(suggestionRejectionReason))"
+                            disabled="@(ControlsBusy || string.IsNullOrWhiteSpace(suggestionRejectionReason))"
                             @onclick="RejectSuggestion">
                         Reject Suggestion
                     </button>
@@ -137,14 +141,14 @@ else
             {
                 <div class="card-footer">
                     <div class="d-flex gap-2 align-items-center">
-                        <button class="btn btn-sm btn-success" disabled="@isProcessing"
+                        <button class="btn btn-sm btn-success" disabled="@ControlsBusy"
                                 @onclick="() => ApproveChange(change.Id)">
                             Approve
                         </button>
                         <input class="form-control form-control-sm rejection-reason"
                                placeholder="Rejection reason (required to reject)"
                                @bind="rejectionReasons[change.Id]" />
-                        <button class="btn btn-sm btn-danger" disabled="@(isProcessing || !HasRejectionReason(change.Id))"
+                        <button class="btn btn-sm btn-danger" disabled="@(ControlsBusy || !HasRejectionReason(change.Id))"
                                 @onclick="() => RejectChange(change.Id)">
                             Reject
                         </button>
@@ -181,13 +185,13 @@ else
                                     <option value="@candidate.ReleaseDiscId">@CandidateLabel(candidate)</option>
                                 }
                             </select>
-                            <button class="btn btn-sm btn-success" disabled="@isProcessing"
+                            <button class="btn btn-sm btn-success" disabled="@ControlsBusy"
                                     @onclick="() => AttributeDiscId(change.Id)">
                                 Attribute Disc ID
                             </button>
                             @if (!string.IsNullOrEmpty(discConflict.TargetCurrentGlobalDiscId))
                             {
-                                <button class="btn btn-sm btn-primary" disabled="@isProcessing"
+                                <button class="btn btn-sm btn-primary" disabled="@ControlsBusy"
                                         @onclick="() => SwapDiscId(change.Id)">
                                     Swap (assign here, move current to sibling)
                                 </button>
@@ -195,7 +199,7 @@ else
                             <input class="form-control form-control-sm w-auto"
                                    placeholder="Rejection reason"
                                    @bind="rejectionReasons[change.Id]" />
-                            <button class="btn btn-sm btn-danger" disabled="@isProcessing"
+                            <button class="btn btn-sm btn-danger" disabled="@ControlsBusy"
                                     @onclick="() => RejectConflictedChange(change.Id)">
                                 Reject
                             </button>
@@ -207,7 +211,7 @@ else
                     <div class="card-footer d-flex gap-2 align-items-center">
                         <input class="form-control form-control-sm w-auto"
                                placeholder="Resolution note" @bind="conflictResolution" />
-                        <button class="btn btn-sm btn-warning" disabled="@isProcessing"
+                        <button class="btn btn-sm btn-warning" disabled="@ControlsBusy"
                                 @onclick="() => ResolveConflict(change.Id)">
                             Resolve &amp; Apply
                         </button>
@@ -226,7 +230,7 @@ else
                                placeholder="Reason for status correction (required)"
                                @bind="rejectionReasons[change.Id]" />
                         <button class="btn btn-sm btn-danger"
-                                disabled="@(isProcessing || !HasRejectionReason(change.Id))"
+                                disabled="@(ControlsBusy || !HasRejectionReason(change.Id))"
                                 @onclick="() => RejectChange(change.Id)">
                             Reject Change
                         </button>
