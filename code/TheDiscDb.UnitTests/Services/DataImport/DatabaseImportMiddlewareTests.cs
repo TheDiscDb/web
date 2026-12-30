@@ -11,6 +11,78 @@ using TheDiscDb.Web.Data;
 public class DatabaseImportMiddlewareTests
 {
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Process_NewRelease_ReusesExistingContributorWithoutPendingDuplicate(bool scoped)
+    {
+        var factory = new InMemoryContextFactory();
+        await using var middleware = CreateMiddleware(factory);
+        await middleware.Process(CreateSeriesItem(1), default);
+        int parentId;
+        int contributorId;
+        await using (var seed = factory.CreateDbContext())
+        {
+            var contributor = new Contributor { Name = "PumpKnot" };
+            seed.Contributors.Add(contributor);
+            await seed.SaveChangesAsync();
+            contributorId = contributor.Id;
+            parentId = (await seed.MediaItems.SingleAsync()).Id;
+        }
+
+        var incoming = CreateSeriesItem(2);
+        incoming.MediaItem.Releases.Single().Contributors.Add(new Contributor { Name = "PumpKnot" });
+        if (scoped)
+        {
+            incoming.ReleaseScope = new ReleaseImportScope(
+                string.Empty, incoming.MediaItem.Releases.Single().Slug!, parentId);
+        }
+
+        await middleware.Process(incoming, default);
+
+        await using var database = factory.CreateDbContext();
+        await Assert.That(await database.Contributors.CountAsync()).IsEqualTo(1);
+        var release = await database.Releases.Include(value => value.Contributors)
+            .SingleAsync(value => value.Slug == "2001-dvd-disc-002");
+        await Assert.That(release.Contributors.Single().Id).IsEqualTo(contributorId);
+        await Assert.That(await database.Releases.CountAsync()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Process_ExistingRelease_ReplacesAndClearsContributorLinks()
+    {
+        var factory = new InMemoryContextFactory();
+        await using var middleware = CreateMiddleware(factory);
+        await using (var seed = factory.CreateDbContext())
+        {
+            seed.Contributors.AddRange(
+                new Contributor { Name = "Original" },
+                new Contributor { Name = "PumpKnot" });
+            await seed.SaveChangesAsync();
+        }
+        var original = CreateSeriesItem(1);
+        original.MediaItem.Releases.Single().Contributors.Add(new Contributor { Name = "Original" });
+        await middleware.Process(original, default);
+        var update = CreateSeriesItem(1);
+        update.MediaItem.Releases.Single().Contributors.Add(new Contributor { Name = "PumpKnot" });
+
+        await middleware.Process(update, default);
+
+        await using (var database = factory.CreateDbContext())
+        {
+            var release = await database.Releases.Include(value => value.Contributors).SingleAsync();
+            await Assert.That(release.Contributors.Single().Name).IsEqualTo("PumpKnot");
+            await Assert.That(await database.Contributors.CountAsync()).IsEqualTo(2);
+        }
+
+        await middleware.Process(CreateSeriesItem(1), default);
+
+        await using var check = factory.CreateDbContext();
+        var cleared = await check.Releases.Include(value => value.Contributors).SingleAsync();
+        await Assert.That(cleared.Contributors.Count).IsEqualTo(0);
+        await Assert.That(await check.Contributors.CountAsync()).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task Process_PartialDeclarationsRoundTripAndClearWithoutDeletingSharedDisc()
     {
         var factory = new InMemoryContextFactory();
