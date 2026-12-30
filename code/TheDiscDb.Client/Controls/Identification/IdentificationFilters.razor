@@ -1,0 +1,39 @@
+<div class="filter-panel">
+    @if (Collapsible)
+    {
+        <h3 class="filter-panel-heading @(filtersExpanded ? null : "collapsed")">
+            <button type="button" class="filter-panel-toggle" aria-expanded="@(filtersExpanded ? "true" : "false")" @onclick="ToggleFilters">
+                Filters
+                <i class="e-icons @(filtersExpanded ? "e-chevron-up" : "e-chevron-down")" aria-hidden="true"></i>
+            </button>
+        </h3>
+    }
+    else
+    {
+        <h3 class="filter-panel-heading">Filters</h3>
+    }
+    @if (!Collapsible || filtersExpanded)
+    {
+        <div class="filter-controls">
+            @if (Lengths.Count >= 2)
+            {
+                <div class="filter-group length-filter">
+                    <div class="filter-label-row">
+                        <label>Length: @FormatLength(Lengths[Range[0]]) – @FormatLength(Lengths[Range[1]])</label>
+                        <SfButton CssClass="e-small e-flat" IconCss="e-icons e-undo" OnClick="ResetLength" title="Reset length filter" />
+                    </div>
+                    <SfSlider TValue="int[]" Value="@Range" Type="SliderType.Range" Min="0" Max="@(Lengths.Count - 1)" ValueChanged="ChangeRange">
+                        <SliderEvents TValue="int[]" OnTooltipChange="Tooltip" />
+                        <SliderTooltip IsVisible="true" ShowOn="TooltipShowOn.Always" Placement="TooltipPlacement.Before" />
+                    </SfSlider>
+                </div>
+            }
+            <div class="filter-group search-filter">
+                <SfTextBox Placeholder="Search all fields..." Value="@Search" Input="SearchInput" ValueChange="SearchChanged" CssClass="e-field" ShowClearButton="true" />
+            </div>
+            <div class="filter-group reset-sort-group">
+                <SfButton Disabled="@(!HasCustomSort)" OnClick="OnResetSort">Reset sort</SfButton>
+            </div>
+        </div>
+    }
+</div>

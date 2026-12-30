@@ -1,0 +1,10 @@
+.identification-grid { width: 100%; min-width: 0; margin-top: .5rem; overflow-x: auto; }
+.identification-grid ::deep .quickgrid { width: 100%; }
+.action-buttons { display: flex; gap: .25rem; }
+.title-button { border: 0; background: none; color: var(--bs-link-color); padding: 0; cursor: pointer; text-align: left; }
+.pending-suggestion { font-size: .85rem; }
+.badge { margin-left: .4rem; }
+
+@media (max-width: 767.98px) {
+    .identification-grid { margin-top: .25rem; }
+}

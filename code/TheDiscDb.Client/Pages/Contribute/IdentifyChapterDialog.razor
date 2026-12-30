@@ -29,14 +29,7 @@
             {
                 <div class="alert alert-warning" role="alert">@ClipboardWarning</div>
             }
-            <ol>
-                @foreach (var chapter in Item.Chapters)
-                {
-                    <li>
-                        <InputText @bind-Value="chapter.Title" class="form-control" />
-                    </li>
-                }
-            </ol>
+            <TheDiscDb.Client.Controls.Identification.IdentificationLabelInputs Labels="ChapterLabels" LabelChanged="ChangeChapter" />
             <div class="e-footer-content">
                 <div class="button-container">
                     <button type="button" class="e-btn e-normal" @onclick="OnCancel">Cancel</button>
@@ -46,36 +39,3 @@
         </EditForm>
     </ChildContent>
 </SfDialog>
-
-@code {
-    private SfDialog? dialog;
-
-    [Parameter, EditorRequired]
-    public ItemIdentification Item { get; set; } = null!;
-
-    [Parameter]
-    public bool ClipboardHasChapters { get; set; }
-
-    [Parameter]
-    public string? ClipboardWarning { get; set; }
-
-    [Parameter]
-    public bool Visible { get; set; }
-
-    [Parameter]
-    public EventCallback<bool> VisibleChanged { get; set; }
-
-    [Parameter]
-    public EventCallback<MenuEventArgs> OnCopy { get; set; }
-
-    [Parameter]
-    public EventCallback OnPaste { get; set; }
-
-    [Parameter]
-    public EventCallback OnSave { get; set; }
-
-    [Parameter]
-    public EventCallback OnCancel { get; set; }
-
-    public Task HideAsync() => this.dialog?.HideAsync() ?? Task.CompletedTask;
-}

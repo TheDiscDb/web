@@ -350,6 +350,7 @@ public class PublishedPartialStatusTests
             ]));
             collection.AddScoped<IEditSuggestionHistoryService, EditSuggestionHistoryService>();
             collection.AddScoped<IEditSuggestionService, EditSuggestionService>();
+            collection.AddScoped<IDiscPendingSuggestionService, DiscPendingSuggestionService>();
             configure?.Invoke(collection);
         });
         await using var db = await services.GetRequiredService<IDbContextFactory<SqlServerDataContext>>().CreateDbContextAsync();

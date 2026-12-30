@@ -1,0 +1,9 @@
+<SfDialog Target="body" Width="400px" Visible="@Visible" VisibleChanged="VisibilityChanged" CssClass="e-edit-dialog" IsModal="true" ShowCloseIcon="true" Header="@Header">
+    <ChildContent>
+        <IdentificationLabelInputs Labels="draft" LabelChanged="ChangeLabel" />
+        <div class="e-footer-content">
+            <button type="button" class="e-btn" @onclick="CancelAsync">Cancel</button>
+            <button type="button" class="e-btn e-primary" @onclick="SaveAsync">Save</button>
+        </div>
+    </ChildContent>
+</SfDialog>

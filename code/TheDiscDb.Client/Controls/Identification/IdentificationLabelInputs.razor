@@ -1,0 +1,9 @@
+@foreach (var label in Labels)
+{
+    <div @key="label.Index" class="label-row">
+        <label>
+            <span>@label.Index. @label.Context</span>
+            <input class="form-control" value="@label.Text" @oninput="args => Change(label, args)" />
+        </label>
+    </div>
+}

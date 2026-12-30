@@ -901,6 +901,7 @@ pre code {
 }
 
 .identify-title-page .quickgrid .col-title,
+.identification-grid .quickgrid .col-title,
 .naming-helper-page .quickgrid .col-title {
     display: flex;
     min-width: 0;
@@ -917,22 +918,26 @@ pre code {
 }
 
 .identify-title-page .quickgrid .col-title:hover,
+.identification-grid .quickgrid .col-title:hover,
 .naming-helper-page .quickgrid .col-title:hover {
     background-color: rgba(128, 128, 128, 0.2);
 }
 
 .identify-title-page .quickgrid .col-title:active,
+.identification-grid .quickgrid .col-title:active,
 .naming-helper-page .quickgrid .col-title:active {
     background-color: rgba(128, 128, 128, 0.5);
 }
 
 .identify-title-page .quickgrid .col-title:focus-visible,
+.identification-grid .quickgrid .col-title:focus-visible,
 .naming-helper-page .quickgrid .col-title:focus-visible {
     outline: 1px dotted currentColor;
     outline-offset: 2px;
 }
 
 .identify-title-page .quickgrid .col-title-text,
+.identification-grid .quickgrid .col-title-text,
 .naming-helper-page .quickgrid .col-title-text {
     text-overflow: ellipsis;
     overflow: hidden;
@@ -940,6 +945,7 @@ pre code {
 }
 
 .identify-title-page .quickgrid th .sort-indicator,
+.identification-grid .quickgrid th .sort-indicator,
 .naming-helper-page .quickgrid th .sort-indicator {
     width: 1rem;
     height: 1rem;
@@ -950,12 +956,15 @@ pre code {
 
 .identify-title-page .quickgrid th.col-sort-desc .sort-indicator,
 .identify-title-page .quickgrid th.col-sort-asc .sort-indicator,
+.identification-grid .quickgrid th.col-sort-desc .sort-indicator,
+.identification-grid .quickgrid th.col-sort-asc .sort-indicator,
 .naming-helper-page .quickgrid th.col-sort-desc .sort-indicator,
 .naming-helper-page .quickgrid th.col-sort-asc .sort-indicator {
     background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M 2 3.25 L 12 20.75 L 22 3.25 L 12 10 z" /></svg>');
 }
 
 .identify-title-page .quickgrid th.col-sort-asc .sort-indicator,
+.identification-grid .quickgrid th.col-sort-asc .sort-indicator,
 .naming-helper-page .quickgrid th.col-sort-asc .sort-indicator {
     transform: scaleY(-1);
 }

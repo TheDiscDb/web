@@ -1,11 +1,9 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using TheDiscDb.Data.Changes.DiscFields;
+using TheDiscDb.Components.Controls;
 using TheDiscDb.InputModels;
 using TheDiscDb.Services.EditSuggestions;
 using TheDiscDb.Services.Server;
@@ -35,6 +33,9 @@ public partial class DiscEdit : AuthenticatedComponentBase
     public IEditSuggestionService EditSuggestionService { get; set; } = null!;
 
     [Inject]
+    public IDiscPendingSuggestionService PendingSuggestions { get; set; } = null!;
+
+    [Inject]
     public NavigationManager Navigation { get; set; } = null!;
 
     [Inject]
@@ -61,12 +62,14 @@ public partial class DiscEdit : AuthenticatedComponentBase
 
     private string? summary;
     private string? submitMessage;
-    private bool submitSuccess;
     private bool isSubmitting;
+    private bool hasSubmitted;
     private bool isReviewing;
-    private List<DiscFieldDiff> pendingDiffs = [];
-
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private DiscIdentificationDraft? identification;
+    private DiscFieldsDetails? originalDisc;
+    private IReadOnlyList<DiscDraftChange> pendingChanges = [];
+    private IReadOnlyList<DiscPendingSuggestion> outstandingSuggestions = [];
+    private string? pendingLookupError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -101,22 +104,31 @@ public partial class DiscEdit : AuthenticatedComponentBase
         originalFormat = editFormat;
         originalContentHash = editContentHash;
         originalGlobalDiscId = Disc.GlobalDiscId;
+        originalDisc = DiscFieldsUpdate.SnapshotFrom(Disc, IsBoxset() ? null : Slug, IsBoxset() ? Slug : null,
+            Release.Slug ?? string.Empty);
+        identification = new(Disc, IsBoxset() ? null : Slug, IsBoxset() ? Slug : null, Release.Slug ?? string.Empty);
+        await LoadPendingSuggestions();
+    }
+
+    private async Task LoadPendingSuggestions()
+    {
+        try
+        {
+            var userId = await GetCurrentUserIdAsync();
+            if (!string.IsNullOrEmpty(userId))
+            {
+                outstandingSuggestions = await PendingSuggestions.GetAsync(userId, Disc!.DiscId);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to load outstanding suggestions for disc {Disc}", SlugOrIndex);
+            pendingLookupError = "Your pending suggestions could not be loaded. Check My Changes before submitting overlapping edits.";
+        }
     }
 
     // ContentHash is add-only: editable only when the disc currently has none.
     private bool CanAddContentHash => string.IsNullOrEmpty(originalContentHash);
-
-    private string FormatOptionValue(string format)
-    {
-        if (originalFormat != null &&
-            (string.Equals(originalFormat, format, StringComparison.OrdinalIgnoreCase) ||
-             (format == DiscFormatConstants.Uhd && string.Equals(originalFormat, DiscFormatConstants.FourK, StringComparison.OrdinalIgnoreCase))))
-        {
-            return originalFormat;
-        }
-
-        return format;
-    }
 
     private static string? NormalizeHash(string? hash)
         => string.IsNullOrWhiteSpace(hash) ? null : hash.Trim().ToUpperInvariant();
@@ -174,19 +186,25 @@ public partial class DiscEdit : AuthenticatedComponentBase
     {
         return editName != originalName
             || editFormat != originalFormat
-            || (CanAddContentHash && ProposedContentHash != originalContentHash);
+            || (CanAddContentHash && ProposedContentHash != originalContentHash)
+            || identification?.Titles.Any(t => t.HasChanges) == true;
     }
 
     private bool IsValid()
     {
         return !string.IsNullOrWhiteSpace(editName)
             && !string.IsNullOrWhiteSpace(editFormat)
-            && !ContentHashInputInvalid;
+            && !ContentHashInputInvalid
+            && identification?.Titles.All(t => t.IsValid) == true;
     }
 
     private void ShowReview()
     {
-        pendingDiffs = ComputeDiffs();
+        if (!HasChanges() || !IsValid())
+        {
+            return;
+        }
+        pendingChanges = BuildChanges();
         isReviewing = true;
     }
 
@@ -196,10 +214,10 @@ public partial class DiscEdit : AuthenticatedComponentBase
         submitMessage = null;
     }
 
-    private List<DiscFieldDiff> ComputeDiffs()
+    private IReadOnlyList<DiscDraftChange> BuildChanges()
     {
-        var diffs = new List<DiscFieldDiff>();
-
+        var changes = new List<DiscDraftChange>();
+        var diffs = new List<DiscDraftField>();
         AddDiffIfChanged(diffs, "Name", originalName, editName);
         AddDiffIfChanged(diffs, "Format", originalFormat, editFormat);
         if (CanAddContentHash)
@@ -207,20 +225,27 @@ public partial class DiscEdit : AuthenticatedComponentBase
             AddDiffIfChanged(diffs, "Content Hash", originalContentHash, ProposedContentHash);
         }
 
-        return diffs;
+        if (diffs.Count > 0)
+        {
+            var original = originalDisc!;
+            var proposed = original with { Name = editName, Format = editFormat, ContentHash = ProposedContentHash };
+            changes.Add(DiscDraftChange.Create("Disc Details", diffs, DiscFieldsUpdate.Key, original, proposed));
+        }
+        changes.AddRange(identification!.BuildChanges());
+        return changes;
     }
 
-    private static void AddDiffIfChanged(List<DiscFieldDiff> diffs, string fieldName, string? current, string? proposed)
+    private static void AddDiffIfChanged(List<DiscDraftField> diffs, string fieldName, string? current, string? proposed)
     {
         if (current != proposed)
         {
-            diffs.Add(new DiscFieldDiff(fieldName, current ?? "(empty)", proposed ?? "(empty)"));
+            diffs.Add(new(fieldName, current, proposed));
         }
     }
 
     private async Task HandleSubmit()
     {
-        if (Disc == null || Release == null || Item == null)
+        if (isSubmitting || hasSubmitted || !isReviewing || !IsValid() || pendingChanges.Count == 0)
         {
             return;
         }
@@ -234,28 +259,12 @@ public partial class DiscEdit : AuthenticatedComponentBase
             if (string.IsNullOrEmpty(userId))
             {
                 submitMessage = "You must be signed in to submit suggestions.";
-                submitSuccess = false;
                 return;
             }
 
-            string? mediaItemSlug = IsBoxset() ? null : Slug;
-            string? boxsetSlug = IsBoxset() ? Slug : null;
-
-            var originalSnapshot = DiscFieldsUpdate.SnapshotFrom(Disc, mediaItemSlug, boxsetSlug, Release.Slug ?? string.Empty);
-            var snapshotJson = JsonSerializer.Serialize(originalSnapshot, JsonOptions);
-
-            var proposed = new DiscFieldsDetails(
-                mediaItemSlug, boxsetSlug, Release.Slug ?? string.Empty,
-                Disc.Slug, Disc.Index,
-                editName, editFormat, ProposedContentHash);
-            var proposedJson = JsonSerializer.Serialize(proposed, JsonOptions);
-
-            var changes = new List<SubmitChangeInput>
-            {
-                new(DiscFieldsUpdate.Key, proposedJson, snapshotJson),
-            };
-
+            var changes = pendingChanges.Select(c => c.Input).ToList();
             var result = await EditSuggestionService.SubmitAsync(userId, EditSuggestionSource.Web, summary, changes);
+            hasSubmitted = true;
 
             var sqid = IdEncoder.Encode(result.Id);
             var discUrl = GetDiscUrl() + $"?editSubmitted={sqid}";
@@ -264,7 +273,6 @@ public partial class DiscEdit : AuthenticatedComponentBase
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to submit disc edit suggestions");
-            submitSuccess = false;
             submitMessage = "Something went wrong while submitting your suggestion. Please try again.";
         }
         finally
@@ -308,6 +316,27 @@ public partial class DiscEdit : AuthenticatedComponentBase
 
     private bool IsBoxset() =>
         Type?.Equals("boxset", StringComparison.OrdinalIgnoreCase) == true;
-}
 
-internal sealed record DiscFieldDiff(string FieldName, string? CurrentValue, string? ProposedValue);
+    private void IdentificationChanged(DiscIdentificationEdit edit)
+    {
+        var title = identification!.Titles.Single(t => t.Key == edit.Key);
+        if (edit.Fields is { } fields)
+        {
+            title.Proposed = title.Proposed with
+            {
+                ItemTitle = fields.Title, ItemType = fields.Type, ItemDescription = fields.Description,
+                ItemSeason = fields.Season, ItemEpisode = fields.Episode
+            };
+        }
+        foreach (var label in edit.Chapters ?? [])
+        {
+            title.Chapters.Single(c => c.Original.ChapterIndex == label.Index).Title = label.Text;
+        }
+        foreach (var label in edit.Tracks ?? [])
+        {
+            title.Tracks.Single(t => t.Original.TrackIndex == label.Index - 1).Description = label.Text;
+        }
+    }
+
+    private string GetSuggestionUrl(int id) => $"/changes/my/{IdEncoder.Encode(id)}";
+}
