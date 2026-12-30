@@ -108,6 +108,9 @@ namespace TheDiscDb.Data.Import.Pipeline
                             .AsSplitQuery()
                             .FirstOrDefaultAsync(s => s.Type == item.MediaItem.Type && s.Slug == item.MediaItem.Slug);
 
+                // Resolve before merging: DetectChanges can track new releases and their
+                // contributors, leaving duplicate Added entities even after replacement.
+                await this.ResolveContributors(item.MediaItem, cancellationToken);
                 if (fromDatabase != null)
                 {
                     this.mediaItemHandler.TryUpdate(fromDatabase, item.MediaItem);
@@ -115,7 +118,7 @@ namespace TheDiscDb.Data.Import.Pipeline
                     {
                         await this.CanonicalizeReleaseDiscs(release.Discs, canonicalByHashAndFormat, cancellationToken);
                     }
-                    await HandleContributorsOnUpdate(fromDatabase, item.MediaItem, cancellationToken);
+                    HandleContributorsOnUpdate(fromDatabase, item.MediaItem);
                     item.MediaItem = fromDatabase; // allows changes made in other middleware to be tracked by the DB
                 }
                 else
@@ -124,7 +127,6 @@ namespace TheDiscDb.Data.Import.Pipeline
                     {
                         item.MediaItem.DateAdded = DateTime.UtcNow;
                     }
-                    await this.HandleContributorsOnAdd(item.MediaItem, cancellationToken);
                     this.GetDbContext().MediaItems.Add(item.MediaItem);
                 }
 
@@ -374,8 +376,9 @@ namespace TheDiscDb.Data.Import.Pipeline
                 .Select(link => link.Group!.Name!));
             await this.CanonicalizeReleaseDiscs(
                 release.Discs, new Dictionary<string, Disc>(StringComparer.OrdinalIgnoreCase), cancellationToken, scope);
+            await this.ResolveContributors(incoming, cancellationToken);
             this.mediaItemHandler.TryUpdate(parent, incoming);
-            await this.HandleContributorsOnUpdate(parent, incoming, cancellationToken);
+            HandleContributorsOnUpdate(parent, incoming);
             item.MediaItem = parent;
             await this.NormalizeReleaseDiscGlobalIds(release.Discs, cancellationToken);
             await this.NormalizeReleaseDiscFingerprint(release.Discs, cancellationToken);
@@ -651,68 +654,16 @@ namespace TheDiscDb.Data.Import.Pipeline
             }
         }
 
-        private async Task HandleContributorsOnUpdate(MediaItem fromDatabase, MediaItem newItem, CancellationToken cancellationToken)
+        private static void HandleContributorsOnUpdate(MediaItem fromDatabase, MediaItem newItem)
         {
-            // Track contributors seen across releases to avoid duplicate inserts
-            // (handles both within-release and cross-release duplicates)
-            var seenContributors = new Dictionary<string, Contributor>(StringComparer.OrdinalIgnoreCase);
-
             // this is called after the releases have been cleaned up for updates, so we can assume the releases match
             foreach (var fromDatabaseRelease in fromDatabase.Releases)
             {
                 var newRelease = newItem.Releases.FirstOrDefault(r => r.Slug == fromDatabaseRelease.Slug);
                 if (newRelease != null)
                 {
-                    var resolvedContributors = new List<Contributor>();
-                    foreach (var contributor in newRelease.Contributors)
-                    {
-                        if (contributor.Name == null)
-                        {
-                            continue;
-                        }
-
-                        // Already resolved this contributor name — reuse the same entity
-                        if (seenContributors.TryGetValue(contributor.Name, out var seen))
-                        {
-                            resolvedContributors.Add(seen);
-                            continue;
-                        }
-
-                        var databaseContributor = fromDatabaseRelease.Contributors
-                            .FirstOrDefault(c => c.Name == contributor.Name);
-
-                        if (databaseContributor == null || databaseContributor.Id == 0)
-                        {
-                            // Not in this release or pending add — check globally
-                            var existingContributor = await this.GetDbContext().Contributors
-                                .FirstOrDefaultAsync(c => c.Name == contributor.Name, cancellationToken);
-                            if (existingContributor != null)
-                            {
-                                seenContributors[contributor.Name] = existingContributor;
-                                resolvedContributors.Add(existingContributor);
-                            }
-                            else
-                            {
-                                using var scope = this.scopeFactory.CreateScope();
-                                var userManager = scope.ServiceProvider.GetRequiredService<UserManager<TheDiscDbUser>>();
-                                var user = await userManager.FindByNameAsync(contributor.Name);
-                                if (user != null)
-                                {
-                                    contributor.UserId = user.Id;
-                                }
-                                seenContributors[contributor.Name] = contributor;
-                                resolvedContributors.Add(contributor);
-                            }
-                        }
-                        else
-                        {
-                            // Tracked database contributor — reuse it
-                            seenContributors[databaseContributor.Name] = databaseContributor;
-                            resolvedContributors.Add(databaseContributor);
-                        }
-                    }
-
-                    // Rebuild the collection on the database entity with resolved, deduplicated entities
+                    // A newly merged release may be the incoming instance itself.
+                    var resolvedContributors = newRelease.Contributors.ToList();
                     fromDatabaseRelease.Contributors.Clear();
                     foreach (var contributor in resolvedContributors)
                     {
@@ -722,7 +673,7 @@ namespace TheDiscDb.Data.Import.Pipeline
             }
         }
 
-        private async Task HandleContributorsOnAdd(MediaItem mediaItem, CancellationToken cancellationToken)
+        private async Task ResolveContributors(MediaItem mediaItem, CancellationToken cancellationToken)
         {
             // Track contributors seen across releases to avoid duplicate inserts
             // (handles both within-release and cross-release duplicates)
