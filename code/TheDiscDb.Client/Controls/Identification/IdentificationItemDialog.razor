@@ -1,0 +1,27 @@
+<SfDialog Target="body" Width="390px" Visible="@Visible" VisibleChanged="VisibilityChanged" CssClass="e-edit-dialog" IsModal="true" ShowCloseIcon="true" Header="Identify Item">
+    <ChildContent>
+        <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <div class="field-container"><label>Title<input class="form-control" value="@draft.Title" @oninput="TitleChanged" /></label></div>
+            <div class="field-container">
+                <label>Type
+                    <select class="form-select" value="@draft.Type" @onchange="TypeChanged">
+                        <option value="">Select type</option>
+                        @foreach (var type in IdentificationPresentation.Types(MediaType, Fields.Type))
+                        { <option @key="type" value="@type">@type</option> }
+                    </select>
+                </label>
+            </div>
+            @if (string.Equals(MediaType, "series", StringComparison.OrdinalIgnoreCase) || string.Equals(draft.Type, "Episode", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(draft.Season) || !string.IsNullOrEmpty(draft.Episode))
+            {
+                <div class="field-container"><label>Season Number<input class="form-control" value="@draft.Season" @oninput="SeasonChanged" /></label></div>
+                <div class="field-container"><label>Episode Number<input class="form-control" value="@draft.Episode" @oninput="EpisodeChanged" /></label></div>
+            }
+            <div class="field-container"><label>Description (optional)<textarea class="form-control" value="@draft.Description" @oninput="DescriptionChanged"></textarea></label></div>
+            @if (error != null) { <div class="alert alert-warning" role="alert">@error</div> }
+            <div class="e-footer-content">
+                <button type="button" class="e-btn" @onclick="CancelAsync">Cancel</button>
+                <button type="submit" class="e-btn e-primary">Save</button>
+            </div>
+        </form>
+    </ChildContent>
+</SfDialog>

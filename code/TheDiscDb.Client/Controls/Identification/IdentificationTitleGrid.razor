@@ -1,0 +1,71 @@
+<IdentificationFilters Collapsible="true" Lengths="lengths" Range="range" RangeChanged="ChangeRange" Search="@search"
+                       SearchChangedCallback="ChangeSearch" HasCustomSort="hasSort" OnResetSort="ResetSort" />
+<div class="identification-grid">
+    <QuickGrid @key="version" Items="FilteredRows" Class="striped-grid" QueryParameterNameOptions="QueryNames" ItemKey="@(row => row.Key)">
+        @if (Rows.Any(r => r.ChapterCount.HasValue))
+        {
+            <PropertyColumn Property="@(r => r.ChapterCount)" Title="ChapterCount" Sortable="true">
+                <HeaderTemplate Context="column"><IdentificationSortHeader Column="column" OnSort="SortColumnAsync" /></HeaderTemplate>
+            </PropertyColumn>
+        }
+        <TemplateColumn Title="Display Size" Sortable="true" SortBy="SizeSort">
+            <HeaderTemplate Context="column"><IdentificationSortHeader Column="column" OnSort="SortColumnAsync" /></HeaderTemplate>
+            <ChildContent>@context.DisplaySize</ChildContent>
+        </TemplateColumn>
+        <TemplateColumn Title="Length" Sortable="true" SortBy="DurationSort">
+            <HeaderTemplate Context="column"><IdentificationSortHeader Column="column" OnSort="SortColumnAsync" /></HeaderTemplate>
+            <ChildContent>@context.Duration</ChildContent>
+        </TemplateColumn>
+        <TemplateColumn Title="Segment Map" Sortable="true" SortBy="SegmentSort">
+            <HeaderTemplate Context="column"><IdentificationSortHeader Column="column" OnSort="SortColumnAsync" /></HeaderTemplate>
+            <ChildContent><span title="@context.SegmentMap">@MakeMkv.IdentifyTitlePresentation.SegmentMapText(context.SegmentMap)</span></ChildContent>
+        </TemplateColumn>
+        <TemplateColumn Title="Playlist" Sortable="true" SortBy="SourceSort">
+            <HeaderTemplate Context="column"><IdentificationSortHeader Column="column" OnSort="SortColumnAsync" /></HeaderTemplate>
+            <ChildContent>@context.Source</ChildContent>
+        </TemplateColumn>
+        @if (Rows.Any(r => !string.IsNullOrEmpty(r.Comment)))
+        {
+            <PropertyColumn Property="@(r => r.Comment)" Title="Comment" Sortable="true">
+                <HeaderTemplate Context="column"><IdentificationSortHeader Column="column" OnSort="SortColumnAsync" /></HeaderTemplate>
+            </PropertyColumn>
+        }
+        <TemplateColumn Title="Name" Sortable="true" SortBy="NameSort">
+            <HeaderTemplate Context="column"><IdentificationSortHeader Column="column" OnSort="SortColumnAsync" /></HeaderTemplate>
+            <ChildContent>
+            @if (!string.IsNullOrWhiteSpace(context.Fields.Title))
+            {
+                <button type="button" class="title-button" @onclick="() => OnEditItem.InvokeAsync(context.Key)">@context.Fields.Title</button>
+            }
+            @if (context.IsStaged) { <span class="badge text-bg-info">Staged</span> }
+            @foreach (var link in context.PendingLinks)
+            {
+                <div @key="link.Url" class="pending-suggestion">
+                    <i class="e-icons e-warning me-1" aria-hidden="true"></i><a class="pending-link" href="@link.Url" title="View outstanding suggestion">@link.Text</a>
+                </div>
+            }
+            </ChildContent>
+        </TemplateColumn>
+        @if (string.Equals(MediaType, "series", StringComparison.OrdinalIgnoreCase) || Rows.Any(r => !string.IsNullOrEmpty(r.Fields.Season) || !string.IsNullOrEmpty(r.Fields.Episode)))
+        {
+            <PropertyColumn Property="@(r => r.Fields.Season)" Title="Season" />
+            <PropertyColumn Property="@(r => r.Fields.Episode)" Title="Episode" />
+        }
+        <PropertyColumn Property="@(r => r.Fields.Type)" Title="Type" Sortable="true">
+            <HeaderTemplate Context="column"><IdentificationSortHeader Column="column" OnSort="SortColumnAsync" /></HeaderTemplate>
+        </PropertyColumn>
+        <TemplateColumn>
+            <div class="action-buttons">
+                <button type="button" class="e-btn e-small" title="Edit identification" @onclick="() => OnEditItem.InvokeAsync(context.Key)"><i class="e-icons e-edit"></i></button>
+                @if (context.HasAudio) { <button type="button" class="e-btn e-small" title="Name audio tracks" @onclick="() => OnEditAudio.InvokeAsync(context.Key)"><i class="e-icons e-audio"></i></button> }
+                @if (context.HasSubtitles) { <button type="button" class="e-btn e-small" title="Name subtitle tracks" @onclick="() => OnEditSubtitles.InvokeAsync(context.Key)"><i class="e-icons e-translate"></i></button> }
+                @if (!string.IsNullOrEmpty(context.ChapterEditUrl))
+                {
+                    <a class="e-btn e-small" href="@context.ChapterEditUrl" title="Edit chapter names (opens separate form)"><i class="e-icons e-changes-track" aria-hidden="true"></i></a>
+                }
+                else if (context.HasChapters) { <button type="button" class="e-btn e-small" title="Name chapters" @onclick="() => OnEditChapters.InvokeAsync(context.Key)"><i class="e-icons e-changes-track"></i></button> }
+            </div>
+        </TemplateColumn>
+    </QuickGrid>
+    @if (!FilteredRows.Any()) { <p>No titles match these filters.</p> }
+</div>

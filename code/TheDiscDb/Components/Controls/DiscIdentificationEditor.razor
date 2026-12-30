@@ -1,0 +1,34 @@
+@using TheDiscDb.Client.Controls.Identification
+
+<section class="info-card pt-3">
+    @if (Draft.Titles.Count == 0)
+    {
+        <p>No published title data is available for this disc.</p>
+    }
+    else
+    {
+        <IdentificationTitleGrid Rows="@Rows" MediaType="@MediaType"
+                                 OnEditItem="EditItem" OnEditChapters="EditChapters"
+                                 OnEditAudio="EditAudio" OnEditSubtitles="EditSubtitles" />
+    }
+</section>
+
+@if (activeTitle != null)
+{
+    @if (dialog == DialogKind.Item)
+    {
+        <IdentificationItemDialog @key="dialogKey" Visible="true" Fields="@Fields(activeTitle)" MediaType="@MediaType"
+                                  OnSave="SaveItem" OnCancel="Close" VisibleChanged="VisibilityChanged" />
+    }
+    else if (dialog == DialogKind.Chapters)
+    {
+        <IdentificationChapterDialog @key="dialogKey" Visible="true" Labels="@ChapterLabels"
+                                     OnSave="SaveChapters" OnCancel="Close" VisibleChanged="VisibilityChanged" />
+    }
+    else
+    {
+        <IdentificationTrackDialog @key="dialogKey" Visible="true" Labels="@TrackLabels"
+                                   Header="@(dialog == DialogKind.Audio ? "Name Audio Tracks" : "Name Subtitle Tracks")"
+                                   OnSave="SaveTracks" OnCancel="Close" VisibleChanged="VisibilityChanged" />
+    }
+}

@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.QuickGrid;
 using StrawberryShake;
-using Syncfusion.Blazor.Inputs;
 using Syncfusion.Blazor.Notifications;
 using Syncfusion.Blazor.SplitButtons;
 using TheDiscDb.Client.Contributions;
@@ -1004,21 +1003,9 @@ public partial class IdentifyDiscItems : CancellableComponentBase
         ApplyFilters();
     }
 
-    private void ResetLengthFilter()
+    private void OnSharedSearchChanged(string value)
     {
-        this.lengthRange = [0, this.sortedUniqueLengths.Length - 1];
-        ApplyFilters();
-    }
-
-    private void OnSearchInput(InputEventArgs args)
-    {
-        this.searchText = args.Value ?? string.Empty;
-        ApplyFilters();
-    }
-
-    private void OnSearchValueChange(ChangedEventArgs args)
-    {
-        this.searchText = args.Value ?? string.Empty;
+        searchText = value;
         ApplyFilters();
     }
 
@@ -1162,18 +1149,6 @@ public partial class IdentifyDiscItems : CancellableComponentBase
         return (long)(size * multiplier);
     }
 
-    private void OnLengthTooltipChange(SliderTooltipEventArgs<int[]> args)
-    {
-        if (this.sortedUniqueLengths.Length == 0)
-        {
-            return;
-        }
-
-        int lowIndex = Math.Clamp(args.Value[0], 0, this.sortedUniqueLengths.Length - 1);
-        int highIndex = Math.Clamp(args.Value[1], 0, this.sortedUniqueLengths.Length - 1);
-        args.Text = $"{FormatSecondsToLength(this.sortedUniqueLengths[lowIndex])} - {FormatSecondsToLength(this.sortedUniqueLengths[highIndex])}";
-    }
-
     static int ParseLengthToSeconds(string? length)
     {
         if (string.IsNullOrWhiteSpace(length))
@@ -1189,11 +1164,4 @@ public partial class IdentifyDiscItems : CancellableComponentBase
         return -1;
     }
 
-    static string FormatSecondsToLength(int totalSeconds)
-    {
-        var ts = TimeSpan.FromSeconds(totalSeconds);
-        return ts.Hours > 0
-            ? ts.ToString(@"h\:mm\:ss")
-            : ts.ToString(@"m\:ss");
-    }
 }

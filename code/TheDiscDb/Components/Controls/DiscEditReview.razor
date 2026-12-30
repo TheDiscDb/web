@@ -1,0 +1,26 @@
+@using TheDiscDb.Services.EditSuggestions
+
+@foreach (var group in Changes.GroupBy(c => c.Group))
+{
+    <section class="card mb-3" @key="group.Key">
+        <div class="card-header">
+            <h2 class="h5 mb-0">@group.Key</h2>
+        </div>
+        <div class="card-body">
+            <TheDiscDb.Client.Controls.JsonDiff
+                OriginalJson="@SerializeFields(group, proposed: false)"
+                ProposedJson="@SerializeFields(group, proposed: true)" />
+        </div>
+    </section>
+}
+
+<div class="mb-3">
+    <label for="disc-edit-summary">Summary <span class="text-muted">(optional - briefly describe your changes)</span></label>
+    <input id="disc-edit-summary" type="text" class="form-control" value="@Summary" @oninput="args => SummaryChanged.InvokeAsync(args.Value?.ToString())" disabled="@IsSubmitting" />
+</div>
+<div class="d-flex gap-2">
+    <button type="button" class="btn btn-primary" disabled="@(IsSubmitting || Changes.Count == 0)" @onclick="OnSubmit">
+        @(IsSubmitting ? "Submitting..." : "Submit Changes")
+    </button>
+    <button type="button" class="btn btn-outline-secondary" disabled="@IsSubmitting" @onclick="OnBack">Back to Edit</button>
+</div>

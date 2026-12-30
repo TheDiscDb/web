@@ -67,6 +67,7 @@ public static class EditSuggestionsServiceCollectionExtensions
         services.AddScoped<IEditSuggestionHistoryService, EditSuggestionHistoryService>();
         services.AddScoped<IEditSuggestionRecipientResolver, EditSuggestionRecipientResolver>();
         services.AddScoped<IEditSuggestionService, EditSuggestionService>();
+        services.AddScoped<IDiscPendingSuggestionService, DiscPendingSuggestionService>();
         services.AddScoped<IEditSuggestionReviewService, EditSuggestionReviewService>();
         services.AddScoped<IEditSuggestionBulkReviewService, EditSuggestionBulkReviewService>();
         services.AddScoped<IEditSuggestionSyncService, EditSuggestionSyncService>();

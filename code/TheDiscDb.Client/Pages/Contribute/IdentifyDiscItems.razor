@@ -106,34 +106,9 @@
     }
     else
     {
-        <div class="filter-panel">
-            <h3 class="filter-panel-heading">Filters</h3>
-            <div class="filter-controls">
-                @if (sortedUniqueLengths.Length >= 2)
-                {
-                    <div class="filter-group length-filter">
-                        <div class="filter-label-row">
-                            <label>Length: @FormatSecondsToLength(sortedUniqueLengths[lengthRange[0]]) – @FormatSecondsToLength(sortedUniqueLengths[lengthRange[1]])</label>
-                            <SfButton CssClass="e-small e-flat" IconCss="e-icons e-undo" OnClick="ResetLengthFilter" title="Reset length filter" />
-                        </div>
-                        <SfSlider TValue="int[]" Value="@lengthRange" Type="SliderType.Range"
-                                  Min="0" Max="@(sortedUniqueLengths.Length - 1)"
-                                  ValueChanged="OnLengthRangeChanged">
-                            <SliderEvents TValue="int[]" OnTooltipChange="OnLengthTooltipChange" />
-                            <SliderTooltip IsVisible="true" ShowOn="TooltipShowOn.Always" Placement="TooltipPlacement.Before" />
-                        </SfSlider>
-                    </div>
-                }
-                <div class="filter-group search-filter">
-                    <SfTextBox Placeholder="Search all fields..." Value="@searchText" Input="OnSearchInput"
-                               ValueChange="OnSearchValueChange"
-                               CssClass="e-field" ShowClearButton="true" />
-                </div>
-                <div class="filter-group reset-sort-group">
-                    <SfButton Disabled="@(!this.hasCustomSort)" OnClick="ResetSort">Reset sort</SfButton>
-                </div>
-            </div>
-        </div>
+        <TheDiscDb.Client.Controls.Identification.IdentificationFilters Lengths="sortedUniqueLengths"
+            Range="lengthRange" RangeChanged="OnLengthRangeChanged" Search="@searchText"
+            SearchChangedCallback="OnSharedSearchChanged" HasCustomSort="hasCustomSort" OnResetSort="ResetSort" />
 
         @if (disc != null && string.IsNullOrEmpty(disc.ExistingDiscPath))
         {

@@ -1,0 +1,50 @@
+@using TheDiscDb.InputModels
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label class="form-label" for="disc-edit-name">Name</label>
+        <input id="disc-edit-name" type="text" class="form-control" value="@Name" @oninput="args => NameChanged.InvokeAsync(args.Value?.ToString())" placeholder="Disc name" />
+        @if (string.IsNullOrWhiteSpace(Name))
+        {
+            <div class="text-danger small">Name is required.</div>
+        }
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="disc-edit-format">Format</label>
+        <select id="disc-edit-format" class="form-select" value="@Format" @onchange="args => FormatChanged.InvokeAsync(args.Value?.ToString())">
+            <option value="@FormatOptionValue(DiscFormatConstants.Uhd)">@DiscFormatConstants.FourK</option>
+            <option value="@FormatOptionValue(DiscFormatConstants.BluRay)">@DiscFormatConstants.BluRay</option>
+            <option value="@FormatOptionValue(DiscFormatConstants.Dvd)">@DiscFormatConstants.Dvd</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="disc-edit-hash">Content Hash</label>
+        @if (CanAddContentHash)
+        {
+            <input id="disc-edit-hash" type="text" class="form-control" value="@ContentHash" @oninput="args => ContentHashChanged.InvokeAsync(args.Value?.ToString())" placeholder="32-character disc hash" />
+            @if (ContentHashInputInvalid)
+            {
+                <div class="text-danger small">Content hash must be 32 hexadecimal characters.</div>
+            }
+            else
+            {
+                <div class="form-text">Optional. Add the disc's content hash if you know it.</div>
+            }
+        }
+        else
+        {
+            <input id="disc-edit-hash" type="text" class="form-control" value="@ContentHash" readonly disabled />
+            <div class="form-text">Set during import; can't be changed.</div>
+        }
+    </div>
+</div>
+@if (!string.IsNullOrEmpty(GlobalDiscId))
+{
+    <div class="row g-3 mt-1">
+        <div class="col-md-6">
+            <label class="form-label" for="disc-edit-id">Disc ID</label>
+            <input id="disc-edit-id" type="text" class="form-control" value="@GlobalDiscId" readonly disabled />
+            <div class="form-text">Globally-stable Disc ID (AACS/DVD). Added via a Disc ID contribution.</div>
+        </div>
+    </div>
+}
