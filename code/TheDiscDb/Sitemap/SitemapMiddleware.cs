@@ -2,12 +2,14 @@
 
 using System;
 using System.Collections.Generic;
-using System.Security;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Caching.Memory;
 
 public static class MiddlewareExtensions
@@ -17,6 +19,9 @@ public static class MiddlewareExtensions
 
 public class SitemapMiddleware
 {
+    private const string SitemapNamespace = "http://www.sitemaps.org/schemas/sitemap/0.9";
+    private const int FlushBatchSize = 128;
+
     // Matches /sitemap-{stem}.xml (e.g. /sitemap-movies-discs.xml, /sitemap-movies-discs-2.xml),
     // but not the bare "/sitemap.xml" index itself (no leading hyphen there).
     private static readonly Regex CategorySitemapPattern = new(@"^/sitemap-(?<stem>[a-z0-9-]+)\.xml$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -118,8 +123,17 @@ public class SitemapMiddleware
     private async Task WriteSitemapIndexAsync(HttpContext context)
     {
         SitemapCacheEntry cacheEntry = await this.GetOrBuildSitemapCacheAsync(context);
-        string xml = BuildSitemapIndexXml(this.GetSiteBaseUrl(context.Request), cacheEntry.OrderedStems);
-        await WriteStringContentAsync(context, xml, "application/xml");
+        string siteBase = this.GetSiteBaseUrl(context.Request);
+        await WriteXmlAsync(context, "sitemapindex", async writer =>
+        {
+            foreach (string stem in cacheEntry.OrderedStems)
+            {
+                context.RequestAborted.ThrowIfCancellationRequested();
+                await writer.WriteStartElementAsync(null, "sitemap", SitemapNamespace);
+                await writer.WriteElementStringAsync(null, "loc", SitemapNamespace, $"{siteBase}/sitemap-{stem}.xml");
+                await writer.WriteEndElementAsync();
+            }
+        });
     }
 
     private async Task WriteCategorySitemapAsync(HttpContext context, string stem)
@@ -132,68 +146,84 @@ public class SitemapMiddleware
             return;
         }
 
-        string xml = BuildSitemapXml(nodes);
-        await WriteStringContentAsync(context, xml, "application/xml");
+        await WriteSitemapXmlAsync(context, nodes);
     }
 
     private async Task WriteGroupsSitemapAsync(HttpContext context)
     {
         string cacheKey = $"groups-sitemap-{context.Request.Host}";
-        string xml = await this.GetOrBuildAsync(cacheKey, context, async () =>
+        var nodes = await this.GetOrBuildAsync(cacheKey, context,
+            () => this.generator.BuildGroupsMap(this.GetSiteBaseUrl(context.Request), context.RequestAborted));
+
+        await WriteSitemapXmlAsync(context, nodes);
+    }
+
+    private static Task WriteSitemapXmlAsync(HttpContext context, IEnumerable<SitemapNode> nodes)
+    {
+        return WriteXmlAsync(context, "urlset", async writer =>
         {
-            IEnumerable<SitemapNode> validUrls = await this.generator.BuildGroupsMap(this.GetSiteBaseUrl(context.Request), context.RequestAborted);
-            return BuildSitemapXml(validUrls);
+            int count = 0;
+            foreach (SitemapNode node in nodes)
+            {
+                context.RequestAborted.ThrowIfCancellationRequested();
+                await writer.WriteStartElementAsync(null, "url", SitemapNamespace);
+                await writer.WriteElementStringAsync(null, "loc", SitemapNamespace, node.Url);
+
+                if (node.Frequency.HasValue)
+                {
+                    await writer.WriteElementStringAsync(null, "changefreq", SitemapNamespace, node.Frequency.Value.ToString().ToLowerInvariant());
+                }
+
+                if (node.LastModified.HasValue)
+                {
+                    await writer.WriteElementStringAsync(null, "lastmod", SitemapNamespace,
+                        node.LastModified.Value.ToLocalTime().ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture));
+                }
+
+                if (node.Priority.HasValue)
+                {
+                    await writer.WriteElementStringAsync(null, "priority", SitemapNamespace, node.Priority.Value.ToString(CultureInfo.InvariantCulture));
+                }
+
+                await writer.WriteEndElementAsync();
+                if (++count % FlushBatchSize == 0)
+                {
+                    await FlushXmlAsync(writer, context);
+                }
+            }
+        });
+    }
+
+    private static async Task WriteXmlAsync(HttpContext context, string rootElement, Func<XmlWriter, Task> writeContent)
+    {
+        context.RequestAborted.ThrowIfCancellationRequested();
+        context.Response.StatusCode = StatusCodes.Status200OK;
+        context.Response.ContentType = "application/xml";
+        context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+
+        await using var writer = XmlWriter.Create(context.Response.Body, new XmlWriterSettings
+        {
+            Async = true,
+            Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            CloseOutput = false,
+            WriteEndDocumentOnClose = false
         });
 
-        await WriteStringContentAsync(context, xml, "application/xml");
+        await writer.WriteStartDocumentAsync();
+        await writer.WriteStartElementAsync(null, rootElement, SitemapNamespace);
+        await FlushXmlAsync(writer, context);
+        await writeContent(writer);
+        context.RequestAborted.ThrowIfCancellationRequested();
+        await writer.WriteEndElementAsync();
+        await writer.WriteEndDocumentAsync();
+        await FlushXmlAsync(writer, context);
     }
 
-    private static string BuildSitemapXml(IEnumerable<SitemapNode> nodes)
+    private static async Task FlushXmlAsync(XmlWriter writer, HttpContext context)
     {
-        StringBuilder stringBuilder = new StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\r\n");
-
-        foreach (SitemapNode node in nodes)
-        {
-            stringBuilder.AppendLine("<url>");
-            stringBuilder.AppendFormat("<loc>{0}</loc>\r\n", SecurityElement.Escape(node.Url));
-
-            if (node.Frequency.HasValue)
-            {
-                stringBuilder.AppendFormat("<changefreq>{0}</changefreq>\r\n", node.Frequency.Value.ToString().ToLower());
-            }
-
-            if (node.LastModified.HasValue)
-            {
-                stringBuilder.AppendFormat("<lastmod>{0}</lastmod>", node.LastModified.Value.ToLocalTime().ToString("yyyy-MM-ddTHH:mm:sszzz"));
-            }
-
-            if (node.Priority.HasValue)
-            {
-                stringBuilder.AppendFormat("<priority>{0}</priority>\r\n", node.Priority);
-            }
-
-            stringBuilder.AppendLine("</url>");
-        }
-
-        stringBuilder.Append("</urlset>");
-
-        return stringBuilder.ToString();
-    }
-
-    private static string BuildSitemapIndexXml(string siteBase, IEnumerable<string> stems)
-    {
-        StringBuilder stringBuilder = new StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\r\n");
-
-        foreach (string stem in stems)
-        {
-            stringBuilder.AppendLine("<sitemap>");
-            stringBuilder.AppendFormat("<loc>{0}</loc>\r\n", SecurityElement.Escape($"{siteBase}/sitemap-{stem}.xml"));
-            stringBuilder.AppendLine("</sitemap>");
-        }
-
-        stringBuilder.Append("</sitemapindex>");
-
-        return stringBuilder.ToString();
+        context.RequestAborted.ThrowIfCancellationRequested();
+        await writer.FlushAsync();
+        await context.Response.Body.FlushAsync(context.RequestAborted);
     }
 
     private Task WriteRobotsAsync(HttpContext context)
